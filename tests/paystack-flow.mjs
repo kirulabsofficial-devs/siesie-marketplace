@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
+import { ghanaPhone, sendAdminAlerts } from '../supabase/functions/_shared/alerts.ts';
 
 const SECRET = 'sk_test_siesie_flow';
 const db = new PGlite();
@@ -101,7 +102,7 @@ try {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema storage;
-    create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     grant usage on schema auth to anon,authenticated;
     grant execute on function auth.uid() to anon,authenticated;
@@ -112,7 +113,7 @@ try {
     grant select,insert,update,delete on storage.objects to anon,authenticated;
   `);
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
-  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: '0241234567', area: 'East Legon' })]);
+  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$3,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: '0241234567', area: 'East Legon' }), `${who}@example.com`]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
   for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
   await action('worker', 'register_worker', {
@@ -311,6 +312,60 @@ try {
   assert.equal((await processPayouts(deps)).sent, 1, 'Switching to Paystack sends the payouts still waiting');
   assert.equal((await job(m2)).status, 'closed');
   pass('Manual mode queues payouts for admins to send, tells them once, and records each transaction ID exactly once');
+
+  // ── Admin notices and alerts ──────────────────────────────────────────────
+  const j9Title = (await job(j9)).data.title;
+  let adminTexts = await notices('admin');
+  assert.equal(adminTexts.filter((t) => /sent their ID for verification\.$/.test(t)).length, 1);
+  assert.equal(adminTexts.filter((t) => t === `New dispute on “${j9Title}”. The payment is on hold until an admin decides.`).length, 1, 'One notice per dispute, however often the job changes afterwards');
+  await assert.rejects(as('customer', "select public.siesie_alerts('claim','{}')"), /permission denied/);
+  await assert.rejects(as(null, "select public.siesie_alerts('claim','{}')"), /permission denied/);
+  const outbox = []; let down = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body), channel = url.includes('resend') ? 'email' : 'sms';
+    outbox.push({ url, channel, headers: init.headers, body });
+    if (down.includes(channel)) return new Response(JSON.stringify({ message: 'Provider down' }), { status: 503 });
+    return channel === 'email' ? Response.json({ id: 'em_' + outbox.length }) : Response.json({ status: 'success', data: [{ recipient: body.recipients[0], id: 'sms_' + outbox.length }] });
+  };
+  const alertDeps = { rpc: async (name, input) => (await as('service', 'select public.siesie_alerts($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result, fetch: fakeFetch };
+  const alertConfig = { siteUrl: 'https://siesie.app', resendKey: 're_test', emailFrom: 'Siesie <alerts@siesie.app>', arkeselKey: 'ark_test', smsSender: 'Siesie' };
+  const unalerted = async () => Number((await db.query('select count(*) from public.siesie_notices where user_id=$1 and alerted_at is null', [ids.admin])).rows[0].count);
+  const waiting = await unalerted();
+  assert.ok(waiting >= 5);
+  assert.deepEqual(await sendAdminAlerts(alertDeps, { siteUrl: 'https://siesie.app' }), { admins: 0, email: 0, sms: 0, failed: 0 });
+  assert.equal(await unalerted(), waiting, 'Nothing is claimed until a channel is configured');
+  assert.deepEqual(await sendAdminAlerts(alertDeps, alertConfig), { admins: 1, email: 1, sms: 1, failed: 0 });
+  const [email, sms] = outbox;
+  assert.equal(email.url, 'https://api.resend.com/emails'); assert.equal(email.headers.Authorization, 'Bearer re_test'); assert.match(email.headers['Idempotency-Key'], /^siesie-alert-[0-9a-f]{64}$/);
+  assert.deepEqual(email.body.to, ['admin@example.com']); assert.equal(email.body.from, 'Siesie <alerts@siesie.app>');
+  assert.equal(email.body.subject, `Siesie: ${waiting} things need your attention`);
+  assert.ok(email.body.text.includes(`New dispute on “${j9Title}”`) && email.body.text.includes(`https://siesie.app/admin/disputes/${j9}`));
+  assert.ok(email.body.text.includes('https://siesie.app/admin/verifications'));
+  assert.equal(sms.url, 'https://sms.arkesel.com/api/v2/sms/send'); assert.equal(sms.headers['api-key'], 'ark_test');
+  assert.equal(sms.body.sender, 'Siesie'); assert.deepEqual(sms.body.recipients, ['233241234567']);
+  assert.ok(sms.body.message.length <= 160 && /^[\x20-\x7E]+$/.test(sms.body.message), 'One plain-text SMS part');
+  assert.ok(sms.body.message.startsWith(`Siesie admin: ${waiting} new alerts. Latest: `) && sms.body.message.endsWith(' siesie.app/admin'));
+  assert.equal(await unalerted(), 0);
+  assert.deepEqual(await sendAdminAlerts(alertDeps, alertConfig), { admins: 0, email: 0, sms: 0, failed: 0 }, 'Each notice is alerted once');
+
+  const a1 = await paidJob(120);
+  await action('customer', 'dispute', { jobId: a1, reason: 'poor_quality', details: 'The grout is already cracking badly.', evidence: [] });
+  down = ['email', 'sms'];
+  assert.deepEqual(await sendAdminAlerts(alertDeps, alertConfig), { admins: 1, email: 0, sms: 0, failed: 1 });
+  assert.equal(await unalerted(), 1, 'An alert no channel delivered is released for the next run');
+  down = [];
+  outbox.length = 0;
+  assert.deepEqual(await sendAdminAlerts(alertDeps, alertConfig), { admins: 1, email: 1, sms: 1, failed: 0 });
+  const a1Title = (await job(a1)).data.title;
+  assert.equal(outbox[0].body.subject, `Siesie: New dispute on “${a1Title}”. The payment is on hold until an admin decides.`);
+  assert.equal(outbox[1].body.message, `Siesie admin: New dispute on "${a1Title}". The payment is on hold until an admin decides. siesie.app/admin`);
+  await db.query("select siesie_private.notify_admins('Refunding unapplied payment sie_test (GH₵ 90.00) needs attention.', null)");
+  down = ['email'];
+  assert.deepEqual(await sendAdminAlerts(alertDeps, alertConfig), { admins: 1, email: 0, sms: 1, failed: 0 });
+  assert.equal(await unalerted(), 0, 'An alert that reached the admin by SMS is not repeated by email');
+  assert.match(outbox.at(-1).body.message, /\(GHS 90\.00\)/);
+  assert.equal(ghanaPhone('+233 24 123 4567'), '233241234567'); assert.equal(ghanaPhone('024-123-4567'), '233241234567'); assert.equal(ghanaPhone('12345'), null);
+  pass('Admins are notified of disputes and verifications, and alerted once by email and SMS, retrying only undelivered alerts');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

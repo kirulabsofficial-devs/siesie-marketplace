@@ -4,8 +4,10 @@ import { Bell } from "lucide-react";
 import { markNoticesRead, useDb } from "../data/store";
 import { ago } from "../lib/format";
 import { cn } from "../lib/cn";
+import type { Notice } from "../data/types";
 
-export function NoticeBell({ userId, jobBase, onCobalt }: { userId: string; jobBase: string; onCobalt?: boolean }) {
+/** `jobBase` links each notice to its job page; pass `linkFor` instead where notices belong to different pages (admins). */
+export function NoticeBell({ userId, jobBase = "", linkFor, onCobalt }: { userId: string; jobBase?: string; linkFor?: (n: Notice) => string; onCobalt?: boolean }) {
   const notices = useDb((d) => d.notices.filter((n) => n.to === userId).slice(0, 8));
   const unread = notices.filter((n) => !n.read).length;
   const [open, setOpen] = useState(false);
@@ -43,12 +45,12 @@ export function NoticeBell({ userId, jobBase, onCobalt }: { userId: string; jobB
         <div className="animate-rise absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-tile)] bg-tile text-ink shadow-2xl ring-1 ring-grout-deep">
           <p className="border-b border-grout px-4 py-2.5 font-bold">Notifications</p>
           {notices.length === 0 ? (
-            <p className="px-4 py-6 text-ink-soft">Nothing yet. Updates about your jobs show up here.</p>
+            <p className="px-4 py-6 text-ink-soft">{linkFor ? "Nothing yet. Payouts, disputes and verifications that need you show up here." : "Nothing yet. Updates about your jobs show up here."}</p>
           ) : (
             <ul className="max-h-96 divide-y divide-grout overflow-auto">
               {notices.map((n) => (
                 <li key={n.id}>
-                  <Link to={n.jobId ? `${jobBase}/${n.jobId}` : jobBase} onClick={() => setOpen(false)} className="block px-4 py-3 hover:bg-tile-dim">
+                  <Link to={linkFor ? linkFor(n) : n.jobId ? `${jobBase}/${n.jobId}` : jobBase} onClick={() => setOpen(false)} className="block px-4 py-3 hover:bg-tile-dim">
                     <p className="text-[0.9375rem] leading-snug">{n.text}</p>
                     <p className="mt-1 text-xs text-ink-soft">{ago(n.at)}</p>
                   </Link>

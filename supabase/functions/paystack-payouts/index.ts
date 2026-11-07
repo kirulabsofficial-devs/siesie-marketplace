@@ -1,10 +1,18 @@
 import { processPayouts, recordPayout, resolveDispute, retryPayout } from "../_shared/payments.ts";
-import { browserHeaders, DbError, failure, paymentDeps, readJson, sameSecret, userFrom } from "../_shared/edge.ts";
+import { sendAdminAlerts } from "../_shared/alerts.ts";
+import { alertConfig, alertDeps, browserHeaders, DbError, failure, paymentDeps, readJson, sameSecret, userFrom } from "../_shared/edge.ts";
 
 // Sends workers their share. Called every 10 minutes by the pg_cron job in
 // supabase/cron.sql, and straight after a customer confirms so payouts don't wait.
+// Each of those runs also emails/texts admins about new notices (when configured).
 // Admins also use it to retry a failed transfer, record a payout they sent by hand
 // (manual mode) or settle a dispute.
+const alerts = () =>
+  sendAdminAlerts(alertDeps(), alertConfig()).catch((error) => {
+    console.error("Admin alerts failed:", error);
+    return null;
+  });
+
 Deno.serve(async (req: Request) => {
   const cronSecret = Deno.env.get("SIESIE_CRON_SECRET");
   const fromCron = !!cronSecret && sameSecret(req.headers.get("x-siesie-cron"), cronSecret);
@@ -18,7 +26,8 @@ Deno.serve(async (req: Request) => {
     const action = typeof body.action === "string" ? body.action : "process";
     if (fromCron) {
       if (action !== "process") return reply(400, { error: "The scheduled job can only process payouts." });
-      return reply(200, await processPayouts(paymentDeps()));
+      const payouts = await processPayouts(paymentDeps());
+      return reply(200, { ...payouts, alerts: await alerts() });
     }
     const user = await userFrom(req);
     if (!user) return reply(401, { error: "Log in to continue." });
@@ -26,6 +35,7 @@ Deno.serve(async (req: Request) => {
     // Any signed-in user may nudge the queue; it only sends payouts that are already due.
     if (action === "process") {
       await processPayouts(deps);
+      await alerts();
       return reply(200, { ok: true });
     }
     const jobId = typeof body.jobId === "string" ? body.jobId : "";

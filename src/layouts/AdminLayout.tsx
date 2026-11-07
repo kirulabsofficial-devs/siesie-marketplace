@@ -3,14 +3,27 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { BadgeCheck, Gauge, LogOut, Menu, ReceiptText, Scale, Send, Settings, X } from "lucide-react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
+import { NoticeBell } from "../components/NoticeBell";
 import { SiteFooter } from "../components/SiteFooter";
-import { signOut, useDb } from "../data/store";
+import { getDb, signOut, useDb } from "../data/store";
 import { cn } from "../lib/cn";
+import type { Notice } from "../data/types";
+
+/** Admin notices open the page where the admin acts on them. */
+function adminLink(n: Notice) {
+  if (!n.jobId) return "/admin/verifications";
+  const job = getDb().jobs.find((j) => j.id === n.jobId);
+  if (job?.payout && job.payout.status !== "sent") return "/admin/payouts";
+  if (job?.dispute) return `/admin/disputes/${job.id}`;
+  return "/admin/transactions";
+}
 
 export function AdminLayout() {
+  const userId = useDb((d) => d.session?.userId);
   const counts = useDb((d) => ({
     verify: d.workers.filter((w) => w.verification === "pending").length,
-    payouts: d.jobs.filter((j) => j.status === "confirmed").length,
+    // Includes payouts from dispute decisions, whose jobs are already closed.
+    payouts: d.jobs.filter((j) => j.payout && j.payout.status !== "sent").length,
     disputes: d.jobs.filter((j) => j.status === "disputed").length,
   }));
   const [open, setOpen] = useState(false);
@@ -92,6 +105,8 @@ export function AdminLayout() {
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-grout/90 px-4 py-2 backdrop-blur-xl lg:hidden">
             <Brand to="/admin" suffix="Admin" />
+            <div className="ml-auto flex items-center gap-1">
+            {userId && <NoticeBell userId={userId} linkFor={adminLink} />}
             <button
               className="press grid size-11 place-items-center rounded-full text-ink-mid hover:bg-white/70"
               onClick={() => setOpen((o) => !o)}
@@ -100,12 +115,17 @@ export function AdminLayout() {
             >
               {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
             </button>
+            </div>
           </header>
 
           {open && <div className="animate-drawer border-b border-slate-200 bg-grout p-3 lg:hidden">{nav}</div>}
 
+          <div className="sticky top-0 z-30 hidden h-14 items-center justify-end border-b border-slate-200 bg-canvas/90 px-8 backdrop-blur-xl lg:flex">
+            {userId && <NoticeBell userId={userId} linkFor={adminLink} />}
+          </div>
+
           {/* flex column so the footer settles at the bottom on short pages. */}
-          <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:min-h-dvh">
+          <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:min-h-[calc(100dvh-3.5rem)]">
             <main key={pathname} id="main" className="animate-page mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-16 sm:px-8 sm:py-10">
               <Outlet />
             </main>

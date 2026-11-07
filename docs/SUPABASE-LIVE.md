@@ -123,6 +123,30 @@ update public.siesie_settings set payout_mode = 'paystack' where id;
 
 Payouts already waiting in Admin → Payouts are then sent by the next payout run. To go back, set `payout_mode = 'manual'`. Payouts already being sent are still checked with Paystack.
 
+## 5. Admin notifications and alerts
+
+Everyone gets notifications inside the site, under the bell in the top bar. While the site is open, it checks for new ones every 20 seconds and whenever the tab regains focus. Admins are notified when:
+
+- a payout is due (manual mode) or a Paystack transfer fails;
+- a customer opens a dispute;
+- a professional sends their ID for verification;
+- a refund needs attention.
+
+Each admin notification opens the page where the admin deals with it.
+
+Admins can also get these by **email** and **SMS**, so nobody has to keep the site open. The payout run checks every 10 minutes, and also right after a customer confirms a job. It sends each admin one email and/or one text summarising notifications from the last day that they haven't been alerted about. If neither channel delivers an alert, the next run tries again. An alert that got through by either channel is not repeated. Emails go to the admin's login address, and texts go to the phone number on their profile (Ghana numbers only).
+
+Each channel is off until its secret is set. Add these under Edge Functions → Secrets:
+
+| Secret | Value |
+| --- | --- |
+| `RESEND_API_KEY` | API key from [Resend](https://resend.com) → API Keys (sending access is enough). |
+| `ALERT_EMAIL_FROM` | Optional. Defaults to `Siesie <alerts@siesie.app>`. The domain must be verified in Resend → Domains (add the DNS records it shows wherever siesie.app's DNS is managed). |
+| `ARKESEL_API_KEY` | API key from [Arkesel](https://arkesel.com) → SMS API. |
+| `ARKESEL_SENDER_ID` | Optional. Defaults to `Siesie`. It must be a sender ID Arkesel has approved for your account. |
+
+Alert texts are kept to one 160-character SMS, so each alert costs one SMS credit per admin. No redeploy is needed after adding the secrets. The next payout run uses them, and the run's response in `net._http_response` includes an `alerts` count.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

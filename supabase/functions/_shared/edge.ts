@@ -1,10 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
+import type { AlertConfig, AlertDeps } from "./alerts.ts";
 
 // Secrets live in Edge Function secrets, never in VITE_ variables:
 //   PAYSTACK_SECRET_KEY  sk_test_… or sk_live_…
 //   SITE_ORIGINS         comma-separated origins allowed to call from a browser
 //   SIESIE_CRON_SECRET   shared with the pg_cron job in supabase/cron.sql
+//   Admin alerts (optional): RESEND_API_KEY, ALERT_EMAIL_FROM, ARKESEL_API_KEY, ARKESEL_SENDER_ID
 
 export class ConfigError extends Error {}
 export class DbError extends Error {
@@ -29,6 +31,30 @@ export function paymentDeps(): Deps {
       return data;
     },
     paystack: paystackApi(secret),
+    log: (message) => console.error(message),
+  };
+}
+
+/** Admin alert settings. Each channel is off until its key is set. */
+export function alertConfig(): AlertConfig {
+  const site = (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).find((s) => s.startsWith("https://"));
+  return {
+    siteUrl: site || "https://siesie.app",
+    resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
+    emailFrom: Deno.env.get("ALERT_EMAIL_FROM") || "Siesie <alerts@siesie.app>",
+    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || undefined,
+    smsSender: Deno.env.get("ARKESEL_SENDER_ID") || "Siesie",
+  };
+}
+
+export function alertDeps(): AlertDeps {
+  const client = service();
+  return {
+    rpc: async (action, input) => {
+      const { data, error } = await client.rpc("siesie_alerts", { action, input });
+      if (error) throw new DbError(error.message, error.code === "42501");
+      return data;
+    },
     log: (message) => console.error(message),
   };
 }

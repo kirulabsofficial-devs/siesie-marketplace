@@ -259,7 +259,10 @@ try {
   await adminPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
   await adminPage.getByRole('button',{name:'Log in',exact:true}).click();
   await adminPage.waitForURL(base+'/admin');
-  await adminPage.goto(base+'/admin/payouts');
+  await adminPage.getByRole('button',{name:'Notifications, 1 unread',exact:true}).click();
+  await adminPage.getByRole('link',{name:/^Send GH₵ 315\.00 to the worker for “Retile our bathroom”, then record the transaction in Payouts\./}).click();
+  await adminPage.waitForURL(base+'/admin/payouts');
+  await adminPage.getByRole('button',{name:'Notifications',exact:true}).waitFor();
   await adminPage.getByRole('heading',{name:'Payouts to send',exact:true}).waitFor();
   await adminPage.getByText('MTN Mobile Money · 0241234567 · Test Pro').first().waitFor();
   await adminPage.getByRole('button',{name:'Record payout',exact:true}).click();
