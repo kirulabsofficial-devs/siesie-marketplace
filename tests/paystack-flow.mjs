@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
 import { ghanaPhone, sendAdminAlerts } from '../supabase/functions/_shared/alerts.ts';
+import { flushEmails } from '../supabase/functions/_shared/mail/outbox.ts';
 
 const SECRET = 'sk_test_siesie_flow';
 const db = new PGlite();
@@ -366,6 +367,75 @@ try {
   assert.match(outbox.at(-1).body.message, /\(GHS 90\.00\)/);
   assert.equal(ghanaPhone('+233 24 123 4567'), '233241234567'); assert.equal(ghanaPhone('024-123-4567'), '233241234567'); assert.equal(ghanaPhone('12345'), null);
   pass('Admins are notified of disputes and verifications, and alerted once by email and SMS, retrying only undelivered alerts');
+
+  // ── Customer and pro emails ───────────────────────────────────────────────
+  const declinedId = `SS-FLOW${String(++bookings).padStart(4, '0')}-0001`;
+  await action('customer', 'request_booking', { id: declinedId, workerId: ids.worker, service: 'tiling', title: 'Patio tiles', scope: 'Lay tiles on the small patio at the back of the house.', area: 'East Legon', address: 'Private street address', preferredDate: tomorrow, photos: [] });
+  await action('worker', 'decline', { jobId: declinedId, reason: 'Fully booked this month.' });
+  await db.query("update public.siesie_workers set verification='pending' where id=$1", [ids.worker]);
+  await action('admin', 'verify_worker', { workerId: ids.worker, approve: false, note: 'The Ghana Card photo is blurry, please retake it.' });
+  await assert.rejects(as('customer', 'select * from public.siesie_emails'), /permission denied/);
+  await assert.rejects(as('customer', "select public.siesie_mail('claim','{}')"), /permission denied/);
+  const queue = async () => (await db.query('select id, kind, user_id, job_id, data, status, attempts, last_error from public.siesie_emails order by created_at, kind')).rows;
+  const kindsFor = (rows, jobId) => rows.filter((r) => r.job_id === jobId).map((r) => r.kind).sort();
+  let mail = await queue();
+  assert.deepEqual(kindsFor(mail, j1), ['new_booking', 'payment_receipt', 'payment_secured', 'payout_receipt', 'quote_received', 'work_completed'], 'One email per key moment, even though webhooks were replayed');
+  assert.deepEqual(kindsFor(mail, j2), ['new_booking', 'payment_receipt', 'payment_secured', 'payment_unapplied', 'quote_received']);
+  assert.deepEqual(kindsFor(mail, j4), ['booking_cancelled', 'new_booking', 'payment_unapplied', 'quote_received']);
+  assert.deepEqual(kindsFor(mail, j9), ['dispute_opened', 'dispute_resolved', 'dispute_resolved', 'new_booking', 'payment_receipt', 'payment_secured', 'payout_receipt', 'quote_received', 'refund_receipt']);
+  assert.deepEqual(kindsFor(mail, declinedId), ['booking_declined', 'new_booking']);
+  assert.deepEqual(mail.filter((r) => !r.job_id).map((r) => r.kind), ['verification_approved', 'verification_rejected']);
+  const receipt = mail.find((r) => r.job_id === j1 && r.kind === 'payment_receipt');
+  assert.equal(receipt.user_id, ids.customer); assert.equal(receipt.data.payment.amount, 200); assert.equal(receipt.data.workerName, 'Kwame Mensah');
+  assert.equal(mail.find((r) => r.job_id === j1 && r.kind === 'new_booking').user_id, ids.worker);
+  assert.equal(mail.find((r) => r.job_id === j9 && r.kind === 'refund_receipt').data.refund.amount, 80);
+
+  const resend = { sent: [], plan: [] }; // per send: 'ok' | 500 | 422
+  const resendFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    resend.sent.push({ url, headers: init.headers, body });
+    const outcome = resend.plan.shift() ?? 'ok';
+    if (outcome !== 'ok') return new Response(JSON.stringify({ message: outcome === 422 ? 'Invalid `to` field.' : 'Internal error' }), { status: outcome });
+    return Response.json({ id: `re_${resend.sent.length}` });
+  };
+  const mailDeps = { rpc: async (name, input) => (await as('service', 'select public.siesie_mail($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result, fetch: resendFetch, pause: async () => {} };
+  const mailConfig = { resendKey: 're_test', from: 'Siesie <hello@siesie.app>', replyTo: 'kirulabsofficial@gmail.com', site: 'https://siesie.app' };
+  assert.deepEqual(await flushEmails(mailDeps, { ...mailConfig, resendKey: undefined }), { claimed: 0, sent: 0, skipped: 0, retry: 0, failed: 0 }, 'Nothing is claimed until Resend is configured');
+  await db.query("update auth.users set email=null where id=$1", [ids.other]);
+  await db.query("select siesie_private.queue_email($1,'quote_received',null,'{}'::jsonb)", [ids.other]);
+  await db.query("select siesie_private.queue_email($1,'mystery',null,'{}'::jsonb)", [ids.customer]);
+  await db.query("select siesie_private.queue_email($1,'verification_approved',null,'{}'::jsonb)", [ids.worker]);
+  await db.query("update public.siesie_emails set created_at=now()-interval '4 days' where kind='verification_approved' and data='{}'::jsonb");
+  resend.plan.push(500, 422);
+  let flushed = await flushEmails(mailDeps, mailConfig);
+  assert.equal(flushed.claimed, 20); assert.equal(flushed.retry, 1); assert.equal(flushed.failed, 1); assert.equal(flushed.sent, 18);
+  mail = await queue();
+  assert.equal(mail.filter((r) => r.status === 'queued' && r.attempts === 1).length, 1, 'A 500 goes back in the queue');
+  assert.match(mail.find((r) => r.status === 'failed' && r.last_error?.startsWith('Resend 422')).last_error, /Invalid/);
+  assert.equal(mail.find((r) => r.kind === 'verification_approved' && Object.keys(r.data).length === 0).status, 'failed', 'Emails older than 3 days are given up on');
+  while ((flushed = await flushEmails(mailDeps, mailConfig)).claimed) {}
+  mail = await queue();
+  assert.equal(mail.find((r) => r.user_id === ids.other).status, 'skipped');
+  assert.equal(mail.find((r) => r.kind === 'mystery').status, 'failed');
+  assert.ok(mail.every((r) => ['sent', 'skipped', 'failed'].includes(r.status)));
+  const firstSend = resend.sent[0];
+  assert.equal(firstSend.url, 'https://api.resend.com/emails'); assert.equal(firstSend.headers.Authorization, 'Bearer re_test');
+  assert.equal(new Set(resend.sent.map((s) => s.headers['Idempotency-Key'])).size, resend.sent.length - 1, 'The retried email reuses its idempotency key');
+  assert.equal(firstSend.body.from, 'Siesie <hello@siesie.app>'); assert.equal(firstSend.body.reply_to, 'kirulabsofficial@gmail.com');
+  const sentReceipt = resend.sent.find((s) => s.body.tags[0].value === 'payment_receipt');
+  assert.deepEqual(sentReceipt.body.to, ['customer@example.com']);
+  assert.match(sentReceipt.body.subject, /^Receipt: GH₵ \d/);
+  assert.ok(sentReceipt.body.html.includes('https://siesie.app/email/kente-strip.png') && sentReceipt.body.html.includes('https://siesie.app/jobs/'));
+  assert.ok(sentReceipt.body.text.includes('Total paid: GH₵'));
+  const payoutMail = resend.sent.find((s) => s.body.tags[0].value === 'payout_receipt' && s.body.subject.includes('GH₵ 180.00'));
+  assert.deepEqual(payoutMail.body.to, ['worker@example.com']); assert.ok(payoutMail.body.html.includes('/work/earnings'));
+  for (const s of resend.sent) {
+    assert.ok(!/undefined|NaN|\[object Object\]/.test(s.body.html + s.body.text + s.body.subject), `No placeholder leaks in ${s.body.tags[0].value}`);
+    assert.ok(Buffer.byteLength(s.body.html) < 60_000, 'Under Gmail\'s clipping size');
+  }
+  await db.query("update public.siesie_emails set status='sending', claimed_at=now()-interval '11 minutes' where kind='booking_declined'");
+  assert.equal((await flushEmails(mailDeps, mailConfig)).claimed, 1, 'A send that never reported back is picked up again');
+  pass('Customers and pros are emailed once at each key moment, with receipts, retries and nothing sent twice');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

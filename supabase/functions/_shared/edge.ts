@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
+import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 
 // Secrets live in Edge Function secrets, never in VITE_ variables:
 //   PAYSTACK_SECRET_KEY  sk_test_… or sk_live_…
@@ -35,11 +36,35 @@ export function paymentDeps(): Deps {
   };
 }
 
+/** The site's public address: the first https origin in SITE_ORIGINS. */
+const siteUrl = () => (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).find((s) => s.startsWith("https://")) || "https://siesie.app";
+
+/** Customer and pro emails. Off until RESEND_API_KEY is set. */
+export function mailConfig(): MailConfig {
+  return {
+    resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
+    from: Deno.env.get("MAIL_FROM") || "Siesie <hello@siesie.app>",
+    replyTo: Deno.env.get("MAIL_REPLY_TO") || SUPPORT_EMAIL,
+    site: siteUrl(),
+  };
+}
+
+export function mailDeps(): MailDeps {
+  const client = service();
+  return {
+    rpc: async (action, input) => {
+      const { data, error } = await client.rpc("siesie_mail", { action, input });
+      if (error) throw new DbError(error.message, error.code === "42501");
+      return data;
+    },
+    log: (message) => console.error(message),
+  };
+}
+
 /** Admin alert settings. Each channel is off until its key is set. */
 export function alertConfig(): AlertConfig {
-  const site = (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).find((s) => s.startsWith("https://"));
   return {
-    siteUrl: site || "https://siesie.app",
+    siteUrl: siteUrl(),
     resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
     emailFrom: Deno.env.get("ALERT_EMAIL_FROM") || "Siesie <alerts@siesie.app>",
     arkeselKey: Deno.env.get("ARKESEL_API_KEY") || undefined,

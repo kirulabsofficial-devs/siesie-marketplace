@@ -13,3 +13,7 @@ verify_jwt = false
 
 [functions.paystack-payouts]
 verify_jwt = false
+
+# Customer and pro emails. Only the pg_net kick and pg_cron call it, with the cron secret.
+[functions.siesie-mail]
+verify_jwt = false

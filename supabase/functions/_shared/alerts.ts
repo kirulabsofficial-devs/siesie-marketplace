@@ -8,6 +8,9 @@
  */
 
 import type { Rpc } from "./payments.ts";
+import { renderEmail, type Brand } from "./mail/layout.ts";
+import { firstName, when } from "./mail/templates.ts";
+import { siesieBrand } from "./mail/outbox.ts";
 
 export interface AlertConfig {
   /** Base URL for links in alerts, e.g. https://siesie.app */
@@ -42,19 +45,27 @@ export function ghanaPhone(phone: string | null | undefined): string | null {
   return null;
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
 /** Plain GSM-7 text keeps an SMS to one 160-character part; curly quotes and ₵ would halve that. */
 const gsm = (s: string) => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/GH₵\s?/g, "GHS ").replace(/₵/g, "GHS").replace(/…/g, "...").replace(/[^\x20-\x7E\n]/g, "");
 
-export function emailFor(admin: AdminNotices, siteUrl: string) {
+/** The admin email: every new notice, each linking to the page where the admin acts on it. */
+export function adminDigest(admin: Pick<AdminNotices, "name" | "notices">, brand: Brand) {
   const n = admin.notices.length;
-  const subject = n === 1 ? `Siesie: ${clip(admin.notices[0].text, 80)}` : `Siesie: ${n} things need your attention`;
-  const lines = admin.notices.map((x) => `• ${x.text}\n  ${siteUrl}${x.path}`);
-  const text = `Hi ${admin.name},\n\n${lines.join("\n\n")}\n\nYou get these alerts because you are a Siesie admin.\n`;
-  const items = admin.notices.map((x) => `<li style="margin:0 0 12px">${escapeHtml(x.text)}<br><a href="${escapeHtml(siteUrl + x.path)}">Open in Siesie</a></li>`).join("");
-  const html = `<p>Hi ${escapeHtml(admin.name)},</p><ul style="padding-left:18px">${items}</ul><p style="color:#666;font-size:13px">You get these alerts because you are a Siesie admin.</p>`;
-  return { subject, text, html };
+  const first = firstName(admin.name);
+  return renderEmail(
+    {
+      subject: n === 1 ? `Siesie: ${clip(admin.notices[0].text, 80)}` : `Siesie: ${n} things need your attention`,
+      preheader: n === 1 ? admin.notices[0].text : `${clip(admin.notices[n - 1].text, 90)} And ${n - 1} more.`,
+      category: "admin",
+      title: n === 1 ? "This needs you" : `${n} things need you`,
+      greeting: first ? `Hi ${first},` : "Hello,",
+      body: [n === 1 ? "This came up on Siesie and needs an admin." : "These came up on Siesie and need an admin. Each one opens the page where you deal with it."],
+      list: admin.notices.map((x) => ({ text: x.text, href: brand.site + x.path, meta: when(x.at) })),
+      reason: "You're getting this because you're a Siesie admin.",
+    },
+    brand,
+  );
 }
 
 export function smsFor(admin: AdminNotices, siteUrl: string) {
@@ -72,7 +83,7 @@ async function sha256Hex(s: string) {
 }
 
 async function sendEmail(f: typeof fetch, config: AlertConfig, admin: AdminNotices) {
-  const { subject, text, html } = emailFor(admin, config.siteUrl);
+  const { subject, text, html } = adminDigest(admin, siesieBrand(config.siteUrl));
   // Resend drops a repeat of the same request for 24 hours, so a retry after a timeout can't send twice.
   const key = await sha256Hex(admin.userId + admin.notices.map((x) => x.id).sort().join(","));
   const res = await f("https://api.resend.com/emails", {

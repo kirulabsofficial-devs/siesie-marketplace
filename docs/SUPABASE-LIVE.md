@@ -147,6 +147,41 @@ Each channel is off until its secret is set. Add these under Edge Functions → 
 
 Alert texts are kept to one 160-character SMS, so each alert costs one SMS credit per admin. No redeploy is needed after adding the secrets. The next payout run uses them, and the run's response in `net._http_response` includes an `alerts` count.
 
+## 6. Emails to customers and pros
+
+Siesie emails people at the key moments of a booking, from `Siesie <hello@siesie.app>` through Resend (the same `RESEND_API_KEY` as admin alerts). Replies go to the support address.
+
+| Who | Email |
+| --- | --- |
+| Pro | New job request, request withdrawn, paid (you can start), problem reported, dispute decision, payout receipt, verification approved or needs a fix |
+| Customer | Price received, pro can't take it, payment receipt, check the work, dispute decision, refund receipt, refund of a payment the booking couldn't take |
+
+Database triggers add each email to `public.siesie_emails` in the same transaction as the booking change, with a snapshot of the details at that moment. The `siesie-mail` Edge Function renders and sends them, straight away through a pg_net trigger and every 5 minutes through pg_cron. Each email is sent at most once (Resend's idempotency key is the email's id). Failures are retried up to 6 times over 3 days.
+
+Setup, after section 4's `cron.sql`:
+
+1. Run `supabase/migrations/202611070002_emails.sql` once.
+2. `supabase functions deploy siesie-mail --no-verify-jwt`
+3. Run `supabase/mail.sql` in the SQL editor.
+
+Optional secrets: `MAIL_FROM` (default `Siesie <hello@siesie.app>`) and `MAIL_REPLY_TO` (default the support email in `src/config.ts`). To see what was sent: `select kind, status, attempts, last_error, created_at from public.siesie_emails order by created_at desc limit 20;`
+
+**Design.** Every email is a card with a kente strip down its left edge, woven from the logo's warp and weft blocks. Receipts sit on a printed slip with a stamp. The layout is in `supabase/functions/_shared/mail/layout.ts` and the wording in `templates.ts`. `npm run email:preview` renders every email with sample data to `test-results/email-previews/` (open `index.html`). The images live in `public/email/` (`npm run email:assets` rebuilds them) and are loaded from `https://siesie.app/email/`.
+
+### Sign-up and password-reset emails
+
+Supabase's built-in mailer only allows a few emails an hour, so send Auth emails through Resend too:
+
+1. In Resend, create another API key with **Sending access** for siesie.app, named something like `supabase-auth`.
+2. In Supabase → Authentication → Emails → **SMTP Settings**, enable custom SMTP:
+   - Sender email `no-reply@siesie.app`, sender name `Siesie`
+   - Host `smtp.resend.com`, port `465`, username `resend`, password: that API key
+3. Under **Templates**, open **Confirm signup**. Set the subject to `Confirm your email for Siesie` and replace the message body with the whole of `supabase/templates/confirm-signup.html`. Do the same for **Reset password**, with the subject `Reset your Siesie password` and `supabase/templates/reset-password.html`.
+4. Under Authentication → **Rate Limits**, raise the email limit to suit your sign-ups (custom SMTP starts at 30 an hour).
+5. Under Authentication → **URL Configuration**, make sure the Site URL and redirect URLs include the domain people use, for example `https://siesie.app/login**` and `https://www.siesie.app/login**`.
+
+`npm run email:auth` regenerates the two template files after a design change.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.
