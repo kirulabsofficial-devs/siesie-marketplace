@@ -15,16 +15,22 @@
 - `call-ice` is deployed with JWT verification enabled. `SITE_ORIGINS` is set to `https://siesie-marketplace.vercel.app`. The function checks the current user and call membership before issuing relay credentials.
 - Remote call checks pass: production-origin preflight returns 204, an unapproved origin returns 403, and a request without a user session returns 401.
 - Supabase Site URL is `https://siesie-marketplace.vercel.app`; login callbacks are restricted to `https://siesie-marketplace.vercel.app/login**`.
+- Customer and pro emails went live on 7 November 2026:
+  - `202611070002_emails.sql` is applied, `siesie-mail` and `paystack-payouts` are deployed, and `supabase/mail.sql` is installed. Emails send as soon as they're queued, and a schedule catches up every 5 minutes.
+  - `siesie-mail` returns 403 without the cron secret, and a run started from the database returns 200.
+  - Only the service role can read the email queue or run `siesie_mail`.
+  - The owner set up Resend SMTP and both Auth templates in the dashboard the same day.
+- Admin alerts: `202611070001_admin_alerts.sql` is applied, and email alerts reached both admins. `ARKESEL_API_KEY` is set, and both admin profiles have Ghana phone numbers.
 
 ## Remote setup still needed
 
 - Sign in to the Vercel account that owns Siesie and deploy `live-dist` or the source with the root Vercel configuration. The new code is not yet published to the production domain. `Siesie-Live-Vercel.zip` contains the final tested live build. Vercel Drop creates new projects; use the CLI linked to the existing project when updating its current domain.
-- Configure custom SMTP for public confirmation/reset email delivery.
+- Check that a real sign-up confirmation and a password reset arrive in the Siesie design and that their links return to `/login`. Set the Supabase Site URL to `https://siesie.app` and allow `https://siesie.app/login**` and `https://www.siesie.app/login**`, if that isn't done yet.
 - Set up Cloudflare TURN and save its key ID and API token in Supabase Edge Function secrets. The user confirmed TURN is not set up yet. No subscription or paid service has been purchased.
 - Reconcile CLI migration history before any future `supabase db push`; the existing schema was installed manually and must not be recreated.
 - On two actual devices/networks, verify signup/confirmation/reset, verification image access, booking/quote updates, messages and relay-based voice/video calls. These remote checks are not yet complete.
-- Customer and pro emails and receipts (added 7 November 2026): run `supabase/migrations/202611070002_emails.sql`, deploy `siesie-mail`, run `supabase/mail.sql`, and set up Resend SMTP and the two Auth templates. See section 6 of SUPABASE-LIVE.md.
-- Admin notifications and email/SMS alerts (added 7 November 2026): run `supabase/migrations/202611070001_admin_alerts.sql`, redeploy `paystack-payouts`, and optionally set the Resend/Arkesel secrets. See section 5 of SUPABASE-LIVE.md.
+- SMS alerts to admins: Arkesel must approve the sender ID `Siesie`, or set `ARKESEL_SENDER_ID` to one it has approved. Buy SMS credit. Until then, texts may fail, but email alerts still go out. See section 5 of SUPABASE-LIVE.md.
+- Resend's free plan sends about 100 emails a day, shared by customer emails, admin alerts and Auth emails. Upgrade before bookings regularly approach that.
 - Payments (added 17 October 2026; manual payouts for Paystack Starter accounts added 6 November 2026): run `supabase/migrations/202610170001_paystack.sql` and then `202611060001_manual_payouts.sql`, set `PAYSTACK_SECRET_KEY`, deploy the three payment functions, set the Paystack webhook URL and run `supabase/cron.sql`. See section 4 of SUPABASE-LIVE.md. The integration is tested locally against a fake Paystack only; run a full test-mode payment, payout and refund before switching to live keys.
 
 ## Recovery
