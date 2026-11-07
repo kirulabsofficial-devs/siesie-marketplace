@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { findCustomer, findWorker, jobCommissionPct, resolveDispute, useDb } from "../../data/store";
+import { findCustomer, findWorker, jobCommissionPct, manualPayouts, resolveDispute, useDb } from "../../data/store";
 import { Button, DefinitionRow, Dialog, Field, PageHeader, StatusPill, Tile } from "../../components/ui";
 import { JobDetails, Receipt, Timeline } from "../../components/JobParts";
 import { useAction, useToast } from "../../components/Toast";
@@ -36,7 +36,7 @@ export function AdminDispute() {
     setBusy(true);
     try {
       if (LIVE_BACKEND) {
-        if (await run(() => resolveDispute(job.id, workerGross, note, ""), "Decision recorded. Paystack is moving the money.")) setReviewing(false);
+        if (await run(() => resolveDispute(job.id, workerGross, note, ""), manualPayouts(db) ? "Decision recorded. Any worker share is now in Payouts for you to send." : "Decision recorded. Paystack is moving the money.")) setReviewing(false);
         return;
       }
       const ref = workerGross > 0 ? await simulateTransfer() : "";
@@ -51,7 +51,7 @@ export function AdminDispute() {
       <div className="flex min-w-0 flex-col gap-5"><DisputeEvidence job={job} /><JobDetails job={job} showAddress /><Timeline job={job} /></div>
       <aside className="flex min-w-0 flex-col gap-5">
         <Tile className="p-5"><h2 className="font-bold">Contact both parties</h2><a className="mt-3 block text-cobalt underline" href={`tel:${customer?.phone}`}>{customer?.name} · customer</a><a className="mt-2 block text-cobalt underline" href={`tel:${worker?.phone}`}>{worker?.name} · worker</a></Tile>
-        {job.dispute!.resolution ? <Tile className="p-5"><h2 className="text-lg font-bold">Decision recorded</h2><p className="mt-3 whitespace-pre-line">{job.dispute!.resolution.note}</p><dl className="mt-4 divide-y divide-grout"><DefinitionRow term="Customer refund">{money(job.dispute!.resolution.toCustomer)}</DefinitionRow><DefinitionRow term="Worker allocation">{money(job.dispute!.resolution.toWorker)}</DefinitionRow></dl></Tile> : <Tile className="p-5"><h2 className="text-xl font-bold">Resolve this dispute</h2><p className="mt-2 text-sm text-ink-soft">{LIVE_BACKEND ? "Refunds go back to the customer's original payment through Paystack. The worker's share, less commission, is sent automatically." : "Test mode. Refunds and transfers are simulated."}</p><form className="mt-5 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) setReviewing(true); }}>
+        {job.dispute!.resolution ? <Tile className="p-5"><h2 className="text-lg font-bold">Decision recorded</h2><p className="mt-3 whitespace-pre-line">{job.dispute!.resolution.note}</p><dl className="mt-4 divide-y divide-grout"><DefinitionRow term="Customer refund">{money(job.dispute!.resolution.toCustomer)}</DefinitionRow><DefinitionRow term="Worker allocation">{money(job.dispute!.resolution.toWorker)}</DefinitionRow></dl></Tile> : <Tile className="p-5"><h2 className="text-xl font-bold">Resolve this dispute</h2><p className="mt-2 text-sm text-ink-soft">{LIVE_BACKEND ? `Refunds go back to the customer's original payment through Paystack. The worker's share, less commission, ${manualPayouts(db) ? "is added to Payouts for you to send." : "is sent automatically."}` : "Test mode. Refunds and transfers are simulated."}</p><form className="mt-5 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) setReviewing(true); }}>
           <Field label="Decision">{(p) => <select {...p} className="field" value={outcome} onChange={(e) => setOutcome(e.target.value)}><option value="refund">Full refund to customer</option><option value="release">Full release to worker</option><option value="split">Split payment</option></select>}</Field>
           {outcome === "split" && <Field label="Worker allocation before fee (GH₵)">{(p) => <input {...p} className="field figure" type="number" min="0.01" max={total - 0.01} step="0.01" value={split} onChange={(e) => setSplit(e.target.value)} required />}</Field>}
           <Field label="Reason for the decision" hint="Shared with both parties. Explain the evidence and allocation.">{(p) => <textarea {...p} className="field" minLength={15} maxLength={1200} value={note} onChange={(e) => setNote(e.target.value)} required />}</Field>
@@ -61,7 +61,7 @@ export function AdminDispute() {
       </aside>
     </div>
     <Dialog open={reviewing} onClose={() => { if (!busy) setReviewing(false); }} title="Confirm dispute decision">
-      <p className="mb-3 whitespace-pre-line">{note}</p>{allocation}<p className="mt-4 text-sm text-ink-soft">{LIVE_BACKEND ? "This closes the case. Paystack refunds the customer and sends the worker's share. Real money moves and you can't undo it." : "This closes the case and records the simulated refund and payout."}</p><Button className="mt-5" busy={busy} onClick={resolve}>{LIVE_BACKEND ? "Confirm and move the money" : "Record test resolution"}</Button>
+      <p className="mb-3 whitespace-pre-line">{note}</p>{allocation}<p className="mt-4 text-sm text-ink-soft">{LIVE_BACKEND ? (manualPayouts(db) ? "This closes the case. Paystack refunds the customer, and the worker's share goes to Payouts for you to send. Real money moves and you can't undo it." : "This closes the case. Paystack refunds the customer and sends the worker's share. Real money moves and you can't undo it.") : "This closes the case and records the simulated refund and payout."}</p><Button className="mt-5" busy={busy} onClick={resolve}>{LIVE_BACKEND ? "Confirm and move the money" : "Record test resolution"}</Button>
     </Dialog>
   </>;
 }

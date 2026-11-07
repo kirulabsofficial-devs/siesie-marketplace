@@ -1,9 +1,10 @@
-import { processPayouts, resolveDispute, retryPayout } from "../_shared/payments.ts";
+import { processPayouts, recordPayout, resolveDispute, retryPayout } from "../_shared/payments.ts";
 import { browserHeaders, DbError, failure, paymentDeps, readJson, sameSecret, userFrom } from "../_shared/edge.ts";
 
 // Sends workers their share. Called every 10 minutes by the pg_cron job in
 // supabase/cron.sql, and straight after a customer confirms so payouts don't wait.
-// Admins also use it to retry a failed transfer or settle a dispute.
+// Admins also use it to retry a failed transfer, record a payout they sent by hand
+// (manual mode) or settle a dispute.
 Deno.serve(async (req: Request) => {
   const cronSecret = Deno.env.get("SIESIE_CRON_SECRET");
   const fromCron = !!cronSecret && sameSecret(req.headers.get("x-siesie-cron"), cronSecret);
@@ -30,6 +31,10 @@ Deno.serve(async (req: Request) => {
     const jobId = typeof body.jobId === "string" ? body.jobId : "";
     if (action === "retry") {
       await retryPayout(deps, { jobId, adminId: user.id });
+      return reply(200, { ok: true });
+    }
+    if (action === "record") {
+      await recordPayout(deps, { jobId, adminId: user.id, reference: typeof body.reference === "string" ? body.reference : "" });
       return reply(200, { ok: true });
     }
     if (action === "resolve") {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { applyCharge, handleWebhook, PaystackError, processPayouts, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
+import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
 
 const SECRET = 'sk_test_siesie_flow';
 const db = new PGlite();
@@ -122,6 +122,9 @@ try {
     ghanaCardNumber: 'GHA-123456789-0', frontPhoto: `storage://siesie-private/${ids.worker}/verification/front.jpg`, selfie: `storage://siesie-private/${ids.worker}/verification/portrait.jpg`,
   });
   await action('admin', 'verify_worker', { workerId: ids.worker, approve: true, note: 'Documents checked' });
+  // New projects start in manual mode (Paystack Starter). The automatic groups below switch to Paystack Transfers.
+  assert.equal((await db.query('select payout_mode from public.siesie_settings')).rows[0].payout_mode, 'manual');
+  await db.query("update public.siesie_settings set payout_mode='paystack' where id");
 
   // ── Collection ────────────────────────────────────────────────────────────
   await assert.rejects(as('customer', "select public.siesie_payments('confirm_due','{}')"), /permission denied/);
@@ -265,6 +268,49 @@ try {
   assert.equal(bankCode('Ecobank Ghana', [{ name: 'Ecobank Ghana Limited', code: '130100' }, { name: 'GCB Bank Limited', code: '040100' }]), '130100');
   assert.equal(bankCode('Unknown Savings', [{ name: 'GCB Bank Limited', code: '040100' }]), null);
   pass('Changed payout details get a new Paystack recipient; bank names map to Paystack bank codes');
+
+  // ── Manual payouts (Paystack Starter accounts can't send Transfers) ────────
+  await db.query("update public.siesie_settings set payout_mode='manual' where id");
+  const transfersBefore = paystack.count('POST', '/transfer');
+  const m1 = await completedJob(200);
+  await action('customer', 'confirm', { jobId: m1 });
+  const m1Title = (await job(m1)).data.title;
+  assert.equal((await processPayouts(deps)).claimed, 0);
+  await processPayouts(deps);
+  assert.equal((await notices('admin')).filter((t) => t === `Send GH₵ 180.00 to the worker for “${m1Title}”, then record the transaction in Payouts.`).length, 1, 'Admins are told once per payout');
+  row = await job(m1);
+  assert.equal(row.status, 'confirmed'); assert.equal(row.data.payout.status, 'queued');
+  await assert.rejects(recordPayout(deps, { jobId: m1, adminId: ids.customer, reference: 'MP261106.1200.A00001' }), /Admin access required/);
+  await assert.rejects(recordPayout(deps, { jobId: m1, adminId: ids.admin, reference: 'x' }), /transaction ID/);
+  await recordPayout(deps, { jobId: m1, adminId: ids.admin, reference: 'MP261106.1200.A00001' });
+  row = await job(m1);
+  assert.equal(row.status, 'closed'); assert.equal(row.data.payout.status, 'sent'); assert.equal(row.data.payout.manual, true);
+  assert.equal(row.data.payout.reference, 'MP261106.1200.A00001'); assert.equal(row.data.payout.destination, 'GCB Bank ••0123');
+  assert.ok((await notices('worker')).includes(`GH₵ 180.00 sent to GCB Bank ••0123 for “${m1Title}”. Transaction ID MP261106.1200.A00001.`));
+  await assert.rejects(recordPayout(deps, { jobId: m1, adminId: ids.admin, reference: 'MP261106.1200.A00002' }), /No payout is waiting/);
+
+  const m2 = await completedJob(100);
+  await db.query(`update public.siesie_jobs set data=jsonb_set(data,'{confirmBy}',to_jsonb(now()-interval '1 minute')) where id=$1`, [m2]);
+  summary = await processPayouts(deps);
+  assert.equal(summary.confirmed, 1); assert.equal(summary.claimed, 0);
+  await assert.rejects(recordPayout(deps, { jobId: m2, adminId: ids.admin, reference: 'mp261106.1200.a00001' }), /already recorded/);
+
+  const m3 = await paidJob(200);
+  await action('customer', 'dispute', { jobId: m3, reason: 'poor_quality', details: 'Half the tiles are cracked already.', evidence: [] });
+  const decided = await resolveDispute(deps, { jobId: m3, adminId: ids.admin, toWorker: 100, note: 'Half the floor was done properly; split agreed.' });
+  assert.equal(decided.refunded, true); assert.equal(decided.payouts.claimed, 0);
+  assert.deepEqual(paystack.refunds.at(-1), { transaction: (await job(m3)).data.payment.reference, amount: 10000 });
+  assert.equal((await job(m3)).data.payout.status, 'queued');
+  await recordPayout(deps, { jobId: m3, adminId: ids.admin, reference: 'MP261106.1200.A00003' });
+  assert.equal((await job(m3)).data.payout.status, 'sent');
+  assert.equal(paystack.count('POST', '/transfer'), transfersBefore, 'Manual mode never sends a Paystack Transfer');
+
+  await db.query("update public.siesie_settings set payout_mode='paystack' where id");
+  assert.equal((await as('admin', 'select public.siesie_snapshot() as s'))[0].s.settings.payoutMode, 'paystack');
+  await assert.rejects(recordPayout(deps, { jobId: m2, adminId: ids.admin, reference: 'MP261106.1200.A00004' }), /sent through Paystack/);
+  assert.equal((await processPayouts(deps)).sent, 1, 'Switching to Paystack sends the payouts still waiting');
+  assert.equal((await job(m2)).status, 'closed');
+  pass('Manual mode queues payouts for admins to send, tells them once, and records each transaction ID exactly once');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

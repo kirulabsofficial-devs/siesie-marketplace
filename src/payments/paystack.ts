@@ -13,6 +13,8 @@
  *   paystack-payouts runs every 10 minutes and straight after a customer confirms. It
  *   transfers the payout's net amount; the commission stays in Siesie's Paystack balance.
  *   Webhooks `transfer.success` / `transfer.failed` / `transfer.reversed` update payout.status.
+ *   With settings.payoutMode "manual" (Paystack Starter accounts can't send Transfers)
+ *   admins send each payout themselves and record it with recordLivePayout.
  *
  * Paystack has no native escrow. "Held" is a state in our database, not in Paystack.
  */
@@ -96,5 +98,9 @@ export function triggerLivePayouts() {
 
 export const retryLivePayout = (jobId: string) => invoke("paystack-payouts", { action: "retry", jobId }, "The payout couldn't be retried. Please try again.");
 
-export const resolveLiveDispute = (jobId: string, toWorker: number, note: string) =>
+/** Manual mode: records a payout an admin sent by MoMo or bank transfer. */
+export const recordLivePayout = (jobId: string, reference: string) =>
+  invoke("paystack-payouts", { action: "record", jobId, reference }, "We couldn't confirm the payout was recorded. Refresh to check before trying again.");
+
+export const resolveLiveDispute =(jobId: string, toWorker: number, note: string) =>
   invoke("paystack-payouts", { action: "resolve", jobId, toWorker, note }, "We couldn't confirm the decision was recorded. Refresh to check before trying again.");

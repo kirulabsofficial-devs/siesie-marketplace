@@ -77,25 +77,28 @@ Customers open **Messages**, choose a professional, then tap the phone or camera
 
 ## 4. Payments with Paystack
 
-Customers pay the agreed quote on Paystack's own checkout page, by mobile money or card. The money lands in Siesie's Paystack balance, and the booking shows as paid only after the server checks the charge with Paystack. When the customer confirms the work, or the inspection window closes with no dispute, the worker is sent the quote less the commission by Paystack Transfer to their mobile money wallet or bank account. The commission is set in Admin → Settings (10% by default) and fixed on each quote when the worker sends it. It stays in the balance.
+Customers pay the agreed quote on Paystack's own checkout page, by mobile money or card. The booking shows as paid only after the server checks the charge with Paystack. When the customer confirms the work, or the inspection window closes with no dispute, the worker is owed the quote less the commission. The commission is set in Admin → Settings (10% by default) and fixed on each quote when the worker sends it.
+
+How the worker gets paid depends on the payout mode:
+
+- **Manual (the default).** For a Paystack **Starter** account, which is what an unregistered business gets. Paystack can't send transfers from a Starter account. It settles every payment to Siesie's own bank or MoMo account the next day. Admins get a notification for each payout due. In **Admin → Payouts**, each one shows the worker's full MoMo or bank details. Send the money yourself, then record the transaction ID from the confirmation message. The worker is notified and sees that ID in their earnings. Each transaction ID can be recorded only once.
+- **Paystack.** For a **Registered** business. The money is held in Siesie's Paystack balance, and the worker is sent their share automatically by Paystack Transfer. The commission stays in the balance.
 
 Siesie pays Paystack's fees out of its commission: customers pay exactly the quote and workers get exactly the quote less commission. At the time of writing Paystack charges 1.95% per local payment, GHS 1 per mobile money transfer and GHS 8 per bank transfer, so a 10% commission leaves Siesie about 8%. Check Paystack's current Ghana pricing.
 
 - A payment that arrives for a booking that can no longer take it (withdrawn, already paid, wrong amount) is refunded in full automatically.
-- A failed or reversed transfer alerts admins and waits in Admin → Payouts for a retry once the cause is fixed. Each retry uses a new transfer reference.
-- A transfer that got no answer from Paystack is checked with Paystack before anything is sent again, so a timeout cannot pay a worker twice.
-- An admin's dispute decision refunds the customer's share through Paystack and sends the worker's share, less commission.
+- An admin's dispute decision refunds the customer's share through Paystack. The worker's share, less commission, is sent automatically (Paystack mode) or added to Admin → Payouts (manual mode).
+- Paystack mode only: a failed or reversed transfer alerts admins and waits in Admin → Payouts for a retry once the cause is fixed. Each retry uses a new transfer reference. A transfer that got no answer from Paystack is checked with Paystack before anything is sent again, so a timeout cannot pay a worker twice.
 
 ### Paystack account
 
-- Paystack only lets **registered businesses** keep a balance and send transfers. Starter accounts cannot.
-- In Settings → Preferences, set the payout schedule to **Settled to Balance** (manual payouts). With automatic payouts Paystack settles everything to your bank the next day, and you must top up the balance before workers can be paid. Paystack's Ghana terms have required a transfer from the balance at least every 90 days; confirm the current rule with Paystack.
-- Turn off **OTP for transfers**, or Paystack holds every payout waiting for a code. Siesie marks those payouts failed with an explanation.
+- **Starter (unregistered) accounts** can collect payments and refund them. They cannot send transfers or keep a balance, and they have a lifetime collection limit (GHS 30,000 when this was written; check the Compliance page). Use manual mode. Because the money reaches your own account the next day, keep enough there to cover refunds and the payouts you owe. Paystack takes refunds out of later settlements.
+- **Registered businesses** can keep a balance and send transfers. Use Paystack mode. In Settings → Preferences, set the payout schedule to **Settled to Balance**, or Paystack settles everything to your bank and you must top up the balance before workers can be paid. Turn off **OTP for transfers**, or Paystack holds every payout waiting for a code (Siesie marks those payouts failed with an explanation). Paystack's Ghana terms have required a transfer from the balance at least every 90 days; confirm the current rule with Paystack.
 - Start with **test mode** keys. Only the secret key is used. The public key (`pk_…`) is not needed because checkout happens on Paystack's page.
 
 ### Setup
 
-1. In the SQL editor, run `supabase/migrations/202610170001_paystack.sql` once. On the existing project run only this file, not `install.sql`.
+1. In the SQL editor, run `supabase/migrations/202610170001_paystack.sql`, then `supabase/migrations/202611060001_manual_payouts.sql`, each once. On the existing project run only these files, not `install.sql`. The second one starts the project in manual mode.
 2. In Edge Function secrets, add `PAYSTACK_SECRET_KEY` with your `sk_test_…` key. `SITE_ORIGINS` is already set for calls and is reused. Never put the secret key in a `VITE_` variable, a chat or the repository.
 3. Deploy the functions:
 
@@ -106,9 +109,19 @@ supabase functions deploy paystack-payouts --no-verify-jwt
 ```
 
 4. In Paystack → Settings → API Keys & Webhooks, set the webhook URL to `https://hecxnbeeaziwjpixvwtx.supabase.co/functions/v1/paystack-webhook`.
-5. Run `supabase/cron.sql` in the SQL editor. It schedules the payout run every 10 minutes and shows a generated secret. Save that value as the Edge Function secret `SIESIE_CRON_SECRET`.
-6. Test end to end with Paystack's test cards and test mobile money numbers: pay, confirm the work, and check the transfer in Paystack's test dashboard.
+5. Run `supabase/cron.sql` in the SQL editor. It schedules the payout run every 10 minutes and shows a generated secret. Save that value as the Edge Function secret `SIESIE_CRON_SECRET`. This is needed in both modes, because the same run confirms jobs whose inspection window has closed and alerts admins about payouts due.
+6. Test end to end with Paystack's test cards and test mobile money numbers: pay, confirm the work, then record a test payout in Admin → Payouts (manual mode) or check the transfer in Paystack's test dashboard (Paystack mode).
 7. To go live, replace `PAYSTACK_SECRET_KEY` with the `sk_live_…` key and set the same webhook URL under the live keys. The frontend does not change.
+
+### Switching to automatic payouts
+
+Once the business is registered and Paystack has upgraded the account, set up the balance and transfer options above, then run in the SQL editor:
+
+```sql
+update public.siesie_settings set payout_mode = 'paystack' where id;
+```
+
+Payouts already waiting in Admin → Payouts are then sent by the next payout run. To go back, set `payout_mode = 'manual'`. Payouts already being sent are still checked with Paystack.
 
 ## Security and data behavior
 
@@ -117,7 +130,7 @@ supabase functions deploy paystack-payouts --no-verify-jwt
 - Live job, document and profile data stay in memory. Only the Supabase login session is persisted by the Auth SDK; demo state never authorizes a live request.
 - Chat and call signaling are polled while the app is open. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. For retention, schedule a privileged database job to clear signals for expired calls that neither party reopens, and purge old call metadata under your retention policy.
 - One device can own each side of an answered call. Other tabs cannot send signals, obtain relay credentials or end that device's call.
-- Browsers never record a payment, payout or refund. Only Edge Functions holding the service-role key can call `siesie_payments`, and they act only on Paystack's answers: webhooks must carry a valid signature, every charge is re-verified with Paystack, and each update applies once however often Paystack retries. Checkout and transfer tables are not readable from the browser.
+- Browsers never record a payment, payout or refund. Only Edge Functions holding the service-role key can call `siesie_payments`, and they act only on Paystack's answers: webhooks must carry a valid signature, every charge is re-verified with Paystack, and each update applies once however often Paystack retries. The one exception is a manual payout: it is recorded on a signed-in admin's word, through the same Edge Function, and only while the payout is waiting in manual mode. Checkout and transfer tables are not readable from the browser.
 - Payouts and refunds rely on Paystack's records for reconciliation. Compare Paystack's transactions and transfers with Admin → Transactions regularly.
 
 ## Verification

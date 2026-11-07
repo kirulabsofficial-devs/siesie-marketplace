@@ -3,7 +3,7 @@ import { readFile, readdir, mkdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
-import { applyCharge, processPayouts, startCheckout } from '../supabase/functions/_shared/payments.ts';
+import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
 // WebRTC; mocked Supabase HTTP auth/storage and local ICE instead of paid TURN.
@@ -96,7 +96,10 @@ async function context() {
         if(typeof body.verify==='string') return respond(await applyCharge(payments,body.verify));
         return respond({url:(await startCheckout(payments,{jobId:body.jobId,userId:id,email:users.get(id).email,origin:base})).url});
       }
-      if(url.pathname==='/functions/v1/paystack-payouts') { await processPayouts(payments); return respond({ok:true}); }
+      if(url.pathname==='/functions/v1/paystack-payouts') {
+        if(body.action==='record') { await recordPayout(payments,{jobId:body.jobId,adminId:id,reference:body.reference}); return respond({ok:true}); }
+        await processPayouts(payments); return respond({ok:true});
+      }
       if(url.pathname==='/functions/v1/call-ice') {
         await rpc(id,'siesie_call',{action:'relay',input:body});
         return respond({iceServers:[{urls:'stun:127.0.0.1:9'}]});
@@ -239,6 +242,37 @@ try {
   await customerPage.reload();
   await customerPage.getByText('No bookings yet.',{exact:true}).waitFor();
   console.log('PASS New account form provisions an isolated customer profile and retains the session on reload');
+  // Manual payouts (the default until Paystack Transfers are enabled): an admin sends the money and records it.
+  const admin='30000000-0000-4000-8000-000000000001';
+  const adminUser=account(admin,'admin@example.test','Test Admin','customer');
+  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[admin,JSON.stringify(adminUser.user_metadata)]);
+  await db.query("update public.siesie_profiles set role='admin' where id=$1",[admin]);
+  await db.query(`update public.siesie_worker_private set payout='{"type":"momo","network":"mtn","number":"0241234567","name":"Test Pro"}' where id=$1`,[worker]);
+  await rpc(worker,'siesie_action',{action:'complete',input:{jobId,note:'Bathroom floor finished',photos:[]}});
+  await rpc(customer,'siesie_action',{action:'confirm',input:{jobId}});
+  assert.equal((await processPayouts(payments)).claimed,0);
+  const adminPage=await (await context()).newPage();
+  adminPage.on('pageerror',error=>errors.push(error.message));
+  lastPage=adminPage;
+  await adminPage.goto(base+'/login');
+  await adminPage.getByLabel('Email address',{exact:true}).fill('admin@example.test');
+  await adminPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await adminPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await adminPage.waitForURL(base+'/admin');
+  await adminPage.goto(base+'/admin/payouts');
+  await adminPage.getByRole('heading',{name:'Payouts to send',exact:true}).waitFor();
+  await adminPage.getByText('MTN Mobile Money · 0241234567 · Test Pro').first().waitFor();
+  await adminPage.getByRole('button',{name:'Record payout',exact:true}).click();
+  const recordDialog=adminPage.getByRole('dialog');
+  assert.equal(await recordDialog.getByRole('button',{name:'Record payout',exact:true}).isDisabled(),true);
+  await recordDialog.getByLabel('Transaction ID',{exact:true}).fill('MP261106.1200.B00001');
+  await adminPage.screenshot({path:'test-results/live-manual-payout.png'});
+  await recordDialog.getByRole('button',{name:'Record payout',exact:true}).click();
+  await adminPage.getByText('Every payout has been sent.',{exact:true}).waitFor();
+  const settled=(await db.query('select status,data from public.siesie_jobs where id=$1',[jobId])).rows[0];
+  assert.equal(settled.status,'closed'); assert.equal(settled.data.payout.manual,true);
+  assert.equal(settled.data.payout.reference,'MP261106.1200.B00001'); assert.equal(settled.data.payout.net,315);
+  console.log('PASS Manual payouts show admins the full payout details and record the transaction ID, closing the job');
   assert.deepEqual(errors,[]);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch(error) { console.error(error); if(lastPage) console.error(await lastPage.locator('body').innerText()); process.exitCode=1; }

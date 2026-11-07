@@ -28,7 +28,7 @@ import { validateWorkerProfile } from "../lib/validation";
 import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
-import { resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
+import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
 
 const KEY = "siesie.db";
 
@@ -655,7 +655,8 @@ export function resubmitVerification(workerId: string, ghanaCardNumber: string, 
 
 /**
  * Test builds only: an admin records each release by hand. Live payouts are sent
- * automatically; admins only retry failed ones (see retryPayout).
+ * automatically; admins only retry failed ones (see retryPayout), or in manual mode
+ * record the ones they sent (see recordPayout).
  */
 export function releasePayout(jobId: string, transferRef: string) {
   if (LIVE_BACKEND) throw new Error("Live payouts are sent automatically through Paystack.");
@@ -678,6 +679,16 @@ export function releasePayout(jobId: string, transferRef: string) {
 export async function retryPayout(jobId: string) {
   if (!LIVE_BACKEND) throw new Error("Test payouts are released by hand.");
   await retryLivePayout(jobId);
+  await refreshSession();
+}
+
+/** Live with a Paystack Starter account: admins send each payout themselves. */
+export const manualPayouts = (d: Db) => LIVE_BACKEND && d.settings.payoutMode !== "paystack";
+
+/** Live, manual mode: records a payout an admin sent by MoMo or bank, with its transaction ID. */
+export async function recordPayout(jobId: string, transactionId: string) {
+  if (!LIVE_BACKEND) throw new Error("Test payouts are released by hand.");
+  await recordLivePayout(jobId, transactionId.trim());
   await refreshSession();
 }
 

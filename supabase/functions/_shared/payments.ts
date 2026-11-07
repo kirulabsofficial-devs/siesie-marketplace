@@ -9,7 +9,9 @@
  *   Customer pays   startCheckout -> Paystack checkout page -> charge.success webhook
  *                   (or the customer's return) -> applyCharge verifies and records it.
  *   Worker is paid  processPayouts claims confirmed jobs and transfers the net amount.
- *                   Siesie's commission stays in the Paystack balance.
+ *                   Siesie's commission stays in the Paystack balance. In manual mode
+ *                   (Starter accounts, which can't send Transfers) nothing is claimed;
+ *                   admins are told, send the money themselves and recordPayout it.
  *   Refunds         applyCharge refunds payments a booking can't take; resolveDispute
  *                   refunds the customer's share of a dispute.
  */
@@ -319,6 +321,11 @@ export async function startCheckout(deps: Deps, input: { jobId: string; userId: 
 export async function retryPayout(deps: Deps, input: { jobId: string; adminId: string }) {
   await deps.rpc("retry_payout", input);
   return processPayouts(deps);
+}
+
+/** Manual mode (Paystack Starter accounts): an admin sent the payout by MoMo or bank and records the transaction. */
+export async function recordPayout(deps: Deps, input: { jobId: string; adminId: string; reference: string }) {
+  return deps.rpc("record_payout", input);
 }
 
 export async function resolveDispute(deps: Deps, input: { jobId: string; adminId: string; toWorker: number; note: string }) {

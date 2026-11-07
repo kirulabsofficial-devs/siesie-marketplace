@@ -23,7 +23,7 @@
 - Set up Cloudflare TURN and save its key ID and API token in Supabase Edge Function secrets. The user confirmed TURN is not set up yet. No subscription or paid service has been purchased.
 - Reconcile CLI migration history before any future `supabase db push`; the existing schema was installed manually and must not be recreated.
 - On two actual devices/networks, verify signup/confirmation/reset, verification image access, booking/quote updates, messages and relay-based voice/video calls. These remote checks are not yet complete.
-- Payments (added 17 October 2026): run `supabase/migrations/202610170001_paystack.sql`, set `PAYSTACK_SECRET_KEY`, deploy the three payment functions, set the Paystack webhook URL and run `supabase/cron.sql`. See section 4 of SUPABASE-LIVE.md. The integration is tested locally against a fake Paystack only; run a full test-mode payment, payout and refund before switching to live keys.
+- Payments (added 17 October 2026; manual payouts for Paystack Starter accounts added 6 November 2026): run `supabase/migrations/202610170001_paystack.sql` and then `202611060001_manual_payouts.sql`, set `PAYSTACK_SECRET_KEY`, deploy the three payment functions, set the Paystack webhook URL and run `supabase/cron.sql`. See section 4 of SUPABASE-LIVE.md. The integration is tested locally against a fake Paystack only; run a full test-mode payment, payout and refund before switching to live keys.
 
 ## Recovery
 

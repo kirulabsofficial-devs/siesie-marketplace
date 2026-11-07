@@ -95,6 +95,8 @@ export interface Payout {
   queuedAt: string;
   sentAt?: string;
   failure?: string;
+  /** Sent by an admin outside Paystack; `reference` is their MoMo or bank transaction ID. */
+  manual?: boolean;
 }
 
 export interface Refund {
@@ -162,6 +164,8 @@ export interface Job {
 export interface Settings {
   commissionPct: number;
   confirmWindowHours: number;
+  /** Live only. "manual": admins send payouts themselves (Paystack Starter accounts can't send Transfers). */
+  payoutMode?: "manual" | "paystack";
 }
 
 export interface Session {

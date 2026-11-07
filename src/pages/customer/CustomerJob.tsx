@@ -124,7 +124,7 @@ export function CustomerJob() {
             Check the work in person before you confirm.{" "}
             {left && (
               <>
-                <span className="figure font-bold">{left}</span> to respond. {LIVE_BACKEND ? `After that, ${w} is paid automatically.` : "After that the payout is queued for admin release."}
+                <span className="figure font-bold">{left}</span> to respond. {LIVE_BACKEND ? `After that, the payment is released to ${w} automatically.` : "After that the payout is queued for admin release."}
               </>
             )}
           </p>
