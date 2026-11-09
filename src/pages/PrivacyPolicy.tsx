@@ -464,8 +464,8 @@ export function PrivacyPolicy() {
             <div className="mt-4 space-y-3">
               <p>
                 If you have questions or comments about this notice, you may email us at{" "}
-                <a href="mailto:kirulabsofficial@gmail.com" className="font-bold text-cobalt hover:underline">
-                  kirulabsofficial@gmail.com
+                <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">
+                support@siesie.app
                 </a>{" "}
                 or contact us by post at:
               </p>

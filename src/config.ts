@@ -7,7 +7,7 @@ import type { DisputeReason, MomoNetwork, ServiceId } from "./data/types";
 export const BRAND = {
   name: "Siesie",
   supportWhatsApp: "+233 59 263 6296",
-  supportEmail: "kirulabsofficial@gmail.com",
+  supportEmail: "support@siesie.app",
 };
 
 export const SERVICES: Record<ServiceId, { label: string; worker: string; blurb: string; examples: string[] }> = {

@@ -13,7 +13,7 @@ import { compose } from "./templates.ts";
 
 // Kept in step with BRAND in src/config.ts.
 export const SUPPORT_WHATSAPP = "+233 59 263 6296";
-export const SUPPORT_EMAIL = "kirulabsofficial@gmail.com";
+export const SUPPORT_EMAIL = "support@siesie.app";
 /** Links and images both come from the live site. */
 export const siesieBrand = (site: string): Brand => ({ site, assets: site, whatsapp: SUPPORT_WHATSAPP, supportEmail: SUPPORT_EMAIL });
 

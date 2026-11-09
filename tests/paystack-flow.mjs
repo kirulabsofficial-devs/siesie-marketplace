@@ -399,7 +399,7 @@ try {
     return Response.json({ id: `re_${resend.sent.length}` });
   };
   const mailDeps = { rpc: async (name, input) => (await as('service', 'select public.siesie_mail($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result, fetch: resendFetch, pause: async () => {} };
-  const mailConfig = { resendKey: 're_test', from: 'Siesie <hello@siesie.app>', replyTo: 'kirulabsofficial@gmail.com', site: 'https://siesie.app' };
+  const mailConfig = { resendKey: 're_test', from: 'Siesie <hello@siesie.app>', replyTo: 'support@siesie.app', site: 'https://siesie.app' };
   assert.deepEqual(await flushEmails(mailDeps, { ...mailConfig, resendKey: undefined }), { claimed: 0, sent: 0, skipped: 0, retry: 0, failed: 0 }, 'Nothing is claimed until Resend is configured');
   await db.query("update auth.users set email=null where id=$1", [ids.other]);
   await db.query("select siesie_private.queue_email($1,'quote_received',null,'{}'::jsonb)", [ids.other]);
@@ -421,7 +421,7 @@ try {
   const firstSend = resend.sent[0];
   assert.equal(firstSend.url, 'https://api.resend.com/emails'); assert.equal(firstSend.headers.Authorization, 'Bearer re_test');
   assert.equal(new Set(resend.sent.map((s) => s.headers['Idempotency-Key'])).size, resend.sent.length - 1, 'The retried email reuses its idempotency key');
-  assert.equal(firstSend.body.from, 'Siesie <hello@siesie.app>'); assert.equal(firstSend.body.reply_to, 'kirulabsofficial@gmail.com');
+  assert.equal(firstSend.body.from, 'Siesie <hello@siesie.app>'); assert.equal(firstSend.body.reply_to, 'support@siesie.app');
   const sentReceipt = resend.sent.find((s) => s.body.tags[0].value === 'payment_receipt');
   assert.deepEqual(sentReceipt.body.to, ['customer@example.com']);
   assert.match(sentReceipt.body.subject, /^Receipt: GH₵ \d/);

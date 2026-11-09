@@ -90,13 +90,13 @@ export function TermsOfService() {
             <strong>Siesie</strong> is a Ghanaian service booking app that makes it easy to find and book trusted service providers for everyday needs. From fitting a light bulb and fixing a leaking sink to cleaning your room, Siesie connects you with the right person to get the job done quickly and conveniently. <em>Siesie. Your services, made simple.</em>
           </p>
           <p>
-            You can contact us by phone at <a href="tel:+233547601618" className="font-bold text-cobalt hover:underline">(+233) 54 760 1618</a>, email at <a href="mailto:kirulabsofficial@gmail.com" className="font-bold text-cobalt hover:underline">kirulabsofficial@gmail.com</a>, or by mail to <strong>Kirulabs, 21 opeabere avenue, Accra, Greater Accra 233, Ghana</strong>.
+            You can contact us by phone at <a href="tel:+233547601618" className="font-bold text-cobalt hover:underline">(+233) 54 760 1618</a>, email at <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>, or by mail to <strong>Kirulabs, 21 opeabere avenue, Accra, Greater Accra 233, Ghana</strong>.
           </p>
           <p>
             These Legal Terms constitute a legally binding agreement made between you, whether personally or on behalf of an entity (&apos;you&apos;), and Dekiru Company Limited, concerning your access to and use of the Services. You agree that by accessing the Services, you have read, understood, and agreed to be bound by all of these Legal Terms. <strong>IF YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY PROHIBITED FROM USING THE SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.</strong>
           </p>
           <p>
-            We will provide you with prior notice of any scheduled changes to the Services you are using. The modified Legal Terms will become effective upon posting or notifying you by <a href="mailto:kirulabsofficial@gmail.com" className="text-cobalt hover:underline">kirulabsofficial@gmail.com</a>, as stated in the email message. By continuing to use the Services after the effective date of any changes, you agree to be bound by the modified terms.
+            We will provide you with prior notice of any scheduled changes to the Services you are using. The modified Legal Terms will become effective upon posting or notifying you by <a href="mailto:support@siesie.app" className="text-cobalt hover:underline">support@siesie.app</a>, as stated in the email message. By continuing to use the Services after the effective date of any changes, you agree to be bound by the modified terms.
           </p>
           <p>
             The Services are intended for users who are at least 13 years of age. All users who are minors in the jurisdiction in which they reside (generally under the age of 18) must have the permission of, and be directly supervised by, their parent or guardian to use the Services. If you are a minor, you must have your parent or guardian read and agree to these Legal Terms prior to you using the Services.
@@ -169,7 +169,7 @@ export function TermsOfService() {
                 Except as set out in this section or elsewhere in our Legal Terms, no part of the Services and no Content or Marks may be copied, reproduced, aggregated, republished, uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed, sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without our express prior written permission.
               </p>
               <p>
-                If you wish to make any use of the Services, Content, or Marks other than as set out in this section or elsewhere in our Legal Terms, please address your request to: <a href="mailto:kirulabsofficial@gmail.com" className="font-bold text-cobalt hover:underline">kirulabsofficial@gmail.com</a>. If we ever grant you the permission to post, reproduce, or publicly display any part of our Services or Content, you must identify us as the owners or licensors of the Services, Content, or Marks and ensure that any copyright or proprietary notice appears or is visible on posting, reproducing, or displaying our Content.
+                If you wish to make any use of the Services, Content, or Marks other than as set out in this section or elsewhere in our Legal Terms, please address your request to: <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>. If we ever grant you the permission to post, reproduce, or publicly display any part of our Services or Content, you must identify us as the owners or licensors of the Services, Content, or Marks and ensure that any copyright or proprietary notice appears or is visible on posting, reproducing, or displaying our Content.
               </p>
               <p>
                 We reserve all rights not expressly granted to you in and to the Services, Content, and Marks.
@@ -279,7 +279,7 @@ export function TermsOfService() {
               </p>
               <h3 className="pt-2 font-bold text-ink">Cancellation</h3>
               <p>
-                All purchases are non-refundable. You can cancel your subscription at any time by contacting us using the contact information provided below. Your cancellation will take effect at the end of the current paid term. If you have any questions or are unsatisfied with our Services, please email us at <a href="mailto:kirulabsofficial@gmail.com" className="font-bold text-cobalt hover:underline">kirulabsofficial@gmail.com</a>.
+                All purchases are non-refundable. You can cancel your subscription at any time by contacting us using the contact information provided below. Your cancellation will take effect at the end of the current paid term. If you have any questions or are unsatisfied with our Services, please email us at <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>.
               </p>
               <h3 className="pt-2 font-bold text-ink">Fee Changes</h3>
               <p>
@@ -636,8 +636,8 @@ export function TermsOfService() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Mail className="size-4 shrink-0 text-cobalt-bright" aria-hidden />
-                  <a href="mailto:kirulabsofficial@gmail.com" className="font-bold text-ink hover:text-cobalt">
-                    kirulabsofficial@gmail.com
+                  <a href="mailto:support@siesie.app" className="font-bold text-ink hover:text-cobalt">
+                  support@siesie.app
                   </a>
                 </div>
               </div>
