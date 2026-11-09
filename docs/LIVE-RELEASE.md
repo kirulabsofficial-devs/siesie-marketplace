@@ -12,9 +12,9 @@
 
 - Supabase `hecxnbeeaziwjpixvwtx` has all three Siesie migrations installed through the SQL editor. All 15 SQL function bodies match the local tested versions after whitespace/comment normalization. All Siesie tables have RLS enabled.
 - Anonymous snapshot RPC returns 200 with no demo users or jobs. Anonymous chat, calls and direct profile reads are denied. Email signup requires confirmation.
-- `call-ice` is deployed with JWT verification enabled. `SITE_ORIGINS` is set to `https://siesie-marketplace.vercel.app`. The function checks the current user and call membership before issuing relay credentials.
+- `call-ice` is deployed with JWT verification enabled. `SITE_ORIGINS` is set to `https://siesie.app`. The function checks the current user and call membership before issuing relay credentials.
 - Remote call checks pass: production-origin preflight returns 204, an unapproved origin returns 403, and a request without a user session returns 401.
-- Supabase Site URL is `https://siesie-marketplace.vercel.app`; login callbacks are restricted to `https://siesie-marketplace.vercel.app/login**`.
+- Supabase Site URL is `https://siesie.app`; login callbacks are restricted to `https://siesie.app/login**`.
 - Customer and pro emails went live on 7 November 2026:
   - `202611070002_emails.sql` is applied, `siesie-mail` and `paystack-payouts` are deployed, and `supabase/mail.sql` is installed. Emails send as soon as they're queued, and a schedule catches up every 5 minutes.
   - `siesie-mail` returns 403 without the cron secret, and a run started from the database returns 200.

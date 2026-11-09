@@ -71,7 +71,7 @@ export function PrivacyPolicy() {
 
         <ul className="mt-4 list-disc pl-6 space-y-2 text-sm text-ink-soft">
           <li>
-            Visit our website at <a href="https://siesie-marketplace.vercel.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie-marketplace.vercel.app</a> or any website of ours that links to this Privacy Notice
+            Visit our website at <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie.app</a> or any website of ours that links to this Privacy Notice
           </li>
           <li>
             Download and use our mobile application (<strong>Siesie</strong>), or any other application of ours that links to this Privacy Notice

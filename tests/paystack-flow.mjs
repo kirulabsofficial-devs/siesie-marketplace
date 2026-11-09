@@ -88,7 +88,7 @@ async function quotedJob(amount = 200) {
 }
 async function paidJob(amount = 200) {
   const id = await quotedJob(amount);
-  const { reference } = await startCheckout(deps, { jobId: id, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
+  const { reference } = await startCheckout(deps, { jobId: id, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
   paystack.pay(reference, amount * 100);
   assert.equal((await applyCharge(deps, reference)).outcome, 'recorded');
   return id;
@@ -133,11 +133,11 @@ try {
   await assert.rejects(as(null, "select public.siesie_payments('confirm_due','{}')"), /permission denied/);
   await assert.rejects(as('customer', 'select * from public.siesie_checkouts'), /permission denied/);
   const j1 = await quotedJob(200);
-  await assert.rejects(startCheckout(deps, { jobId: j1, userId: ids.other, email: 'x@example.com', origin: 'https://siesie-marketplace.vercel.app' }), /Booking unavailable/);
-  const checkout = await startCheckout(deps, { jobId: j1, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
+  await assert.rejects(startCheckout(deps, { jobId: j1, userId: ids.other, email: 'x@example.com', origin: 'https://siesie.app' }), /Booking unavailable/);
+  const checkout = await startCheckout(deps, { jobId: j1, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
   const init = paystack.calls.at(-1).body;
   assert.equal(init.amount, 20000); assert.equal(init.currency, 'GHS'); assert.deepEqual(init.channels, ['mobile_money', 'card']);
-  assert.equal(init.callback_url, `https://siesie-marketplace.vercel.app/jobs/${j1}?payment=${checkout.reference}`);
+  assert.equal(init.callback_url, `https://siesie.app/jobs/${j1}?payment=${checkout.reference}`);
   assert.equal(checkout.url, `https://checkout.paystack.com/${checkout.reference}`);
   pass('Only the server can touch payment state; checkout belongs to the customer and charges the quote in pesewas');
 
@@ -158,20 +158,20 @@ try {
   pass('Payments apply only after a signed event or customer return is re-verified with Paystack, exactly once');
 
   const j2 = await quotedJob(150);
-  const first = await startCheckout(deps, { jobId: j2, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
-  const second = await startCheckout(deps, { jobId: j2, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
+  const first = await startCheckout(deps, { jobId: j2, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
+  const second = await startCheckout(deps, { jobId: j2, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
   paystack.pay(first.reference, 15000); paystack.pay(second.reference, 15000);
   assert.equal((await applyCharge(deps, first.reference)).outcome, 'recorded');
   assert.equal((await applyCharge(deps, second.reference)).outcome, 'refund');
   assert.deepEqual(paystack.refunds.at(-1), { transaction: second.reference });
   assert.equal((await db.query('select status from public.siesie_checkouts where reference=$1', [second.reference])).rows[0].status, 'refunded');
   const j3 = await quotedJob(120);
-  const short = await startCheckout(deps, { jobId: j3, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
+  const short = await startCheckout(deps, { jobId: j3, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
   paystack.pay(short.reference, 1000);
   assert.equal((await applyCharge(deps, short.reference)).outcome, 'refund');
   assert.equal((await job(j3)).status, 'quoted');
   const j4 = await quotedJob(90);
-  const late = await startCheckout(deps, { jobId: j4, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie-marketplace.vercel.app' });
+  const late = await startCheckout(deps, { jobId: j4, userId: ids.customer, email: 'customer@example.com', origin: 'https://siesie.app' });
   await action('customer', 'cancel', { jobId: j4 });
   paystack.pay(late.reference, 9000);
   assert.equal((await applyCharge(deps, late.reference)).outcome, 'refund');

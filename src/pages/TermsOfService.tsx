@@ -84,7 +84,7 @@ export function TermsOfService() {
             We are <strong>Dekiru Company Limited</strong>, doing business as <strong>Kirulabs</strong> (&apos;Company&apos;, &apos;we&apos;, &apos;us&apos;, or &apos;our&apos;).
           </p>
           <p>
-            We operate the website <a href="https://siesie-marketplace.vercel.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie-marketplace.vercel.app</a> (the &apos;Site&apos;), the mobile application <strong>Siesie</strong> (the &apos;App&apos;), as well as any other related products and services that refer or link to these legal terms (the &apos;Legal Terms&apos;) (collectively, the &apos;Services&apos;).
+            We operate the website <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie.app</a> (the &apos;Site&apos;), the mobile application <strong>Siesie</strong> (the &apos;App&apos;), as well as any other related products and services that refer or link to these legal terms (the &apos;Legal Terms&apos;) (collectively, the &apos;Services&apos;).
           </p>
           <p className="rounded-2xl border border-cobalt-wash bg-cobalt-wash/40 p-4 text-ink">
             <strong>Siesie</strong> is a Ghanaian service booking app that makes it easy to find and book trusted service providers for everyday needs. From fitting a light bulb and fixing a leaking sink to cleaning your room, Siesie connects you with the right person to get the job done quickly and conveniently. <em>Siesie. Your services, made simple.</em>
