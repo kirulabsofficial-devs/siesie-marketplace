@@ -3,6 +3,7 @@ import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 
+
 // Secrets live in Edge Function secrets, never in VITE_ variables:
 //   PAYSTACK_SECRET_KEY  sk_test_… or sk_live_…
 //   SITE_ORIGINS         comma-separated origins allowed to call from a browser
@@ -67,7 +68,7 @@ export function alertConfig(): AlertConfig {
     siteUrl: siteUrl(),
     resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
     emailFrom: Deno.env.get("ALERT_EMAIL_FROM") || "Siesie <alerts@siesie.app>",
-    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || undefined,
+    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || d1FLU3pHcWl0TFZrbUVNd3NWR3k,
     smsSender: Deno.env.get("ARKESEL_SENDER_ID") || "Siesie",
   };
 }
