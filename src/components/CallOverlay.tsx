@@ -1,6 +1,6 @@
 import { startCall, endCall } from "../data/calls";
 
-function CallOverlay({ conversation, mode }) {
+export function CallOverlay({ conversation, mode }) {
     return (
         <div className="call-overlay">
             <button onClick={() => startCall(conversation.id, mode)}>Start Call</button>
