@@ -14,20 +14,122 @@ export const SERVICES: Record<ServiceId, { label: string; worker: string; blurb:
   tiling: {
     label: "Tiling",
     worker: "Tiler",
-    blurb: "Floors, walls, bathrooms, kitchen backsplashes, and re-grouting.",
+    blurb: "Flooring, wall tiling, bathrooms, kitchen backsplashes, and re-grouting.",
     examples: ["Bathroom floor and walls", "Kitchen backsplash", "Porch and veranda", "Replace cracked tiles"],
   },
   cleaning: {
     label: "Cleaning",
     worker: "Cleaner",
-    blurb: "Move-in and move-out cleans, deep cleans, and post-construction dust.",
+    blurb: "Residential, commercial, deep cleaning, and post-construction cleaning.",
     examples: ["Post-construction clean", "Move-out deep clean", "Weekly home clean", "Sofa and carpet wash"],
   },
   maintenance: {
     label: "Home maintenance",
     worker: "Handyman",
-    blurb: "Leaks, sockets, door locks, ceiling boards, and small repairs.",
+    blurb: "General repairs, plumbing issues, electrical fixtures, locks, and small home improvements.",
     examples: ["Fix leaking pipe", "Replace sockets and switches", "Hang doors and fix locks", "Ceiling board repair"],
+  },
+  plumbing: {
+    label: "Plumbing",
+    worker: "Plumber",
+    blurb: "Water systems, pipe installations, drainage, leak repairs, and bathroom fittings.",
+    examples: ["Fix leaking taps", "Install water heaters", "Unblock drains", "Install bathroom fixtures"],
+  },
+  electrical: {
+    label: "Electrical services",
+    worker: "Electrician",
+    blurb: "Residential and commercial electrical installations, troubleshooting, and repairs.",
+    examples: ["Install ceiling fans", "Fix faulty wiring", "Install light fixtures", "Repair electrical sockets"],
+  },
+  painting: {
+    label: "Painting",
+    worker: "Painter",
+    blurb: "Interior and exterior painting, wall preparation, and decorative finishes.",
+    examples: ["Paint living room", "Exterior house painting", "Wall repainting", "Decorative wall finishes"],
+  },
+  carpentry: {
+    label: "Carpentry",
+    worker: "Carpenter",
+    blurb: "Woodwork, furniture repairs, installations, and custom carpentry.",
+    examples: ["Build kitchen cabinets", "Repair wardrobes", "Install wooden doors", "Custom shelves"],
+  },
+  air_conditioning: {
+    label: "Air conditioning",
+    worker: "AC technician",
+    blurb: "Air conditioner installation, servicing, maintenance, and repairs.",
+    examples: ["Install split AC", "AC gas refilling", "Clean AC filters", "Repair faulty AC"],
+  },
+  appliance_repair: {
+    label: "Appliance repair",
+    worker: "Appliance technician",
+    blurb: "Diagnosis, servicing, and repair of household electrical appliances.",
+    examples: ["Washing machine repair", "Refrigerator repair", "Fix microwave", "Repair electric cooker"],
+  },
+  gardening: {
+    label: "Gardening and landscaping",
+    worker: "Gardener",
+    blurb: "Garden maintenance, lawn care, landscaping, and outdoor improvements.",
+    examples: ["Lawn mowing", "Trim hedges", "Garden cleanup", "Landscape design"],
+  },
+  moving: {
+    label: "Moving and relocation",
+    worker: "Mover",
+    blurb: "House moves, office relocation, furniture transportation, and packing.",
+    examples: ["Move household items", "Office relocation", "Furniture delivery", "Packing and unpacking"],
+  },
+  pest_control: {
+    label: "Pest control",
+    worker: "Pest control technician",
+    blurb: "Inspection and treatment for household and commercial pest problems.",
+    examples: ["Termite treatment", "Cockroach control", "Bedbug treatment", "Rodent control"],
+  },
+  security: {
+    label: "Security systems",
+    worker: "Security technician",
+    blurb: "Installation and maintenance of CCTV, alarms, access control, and smart locks.",
+    examples: ["Install CCTV cameras", "Set up alarm systems", "Install smart locks", "Repair security cameras"],
+  },
+  welding: {
+    label: "Welding and metalwork",
+    worker: "Welder",
+    blurb: "Metal fabrication, gates, burglar-proof installations, and metal repairs.",
+    examples: ["Fabricate security gates", "Install burglar-proofing", "Repair metal doors", "Build metal railings"],
+  },
+  interior_design: {
+    label: "Interior decoration",
+    worker: "Interior decorator",
+    blurb: "Interior styling, space planning, furniture arrangement, and home decoration.",
+    examples: ["Living room makeover", "Bedroom styling", "Curtain installation", "Office decoration"],
+  },
+  roofing: {
+    label: "Roofing",
+    worker: "Roofer",
+    blurb: "Roof installation, leak repairs, replacements, and maintenance.",
+    examples: ["Fix leaking roof", "Replace roofing sheets", "Install gutters", "Roof inspection"],
+  },
+  handyman: {
+    label: "Furniture assembly and installation",
+    worker: "Furniture installer",
+    blurb: "Furniture assembly, mounting, fittings, and household installations.",
+    examples: ["Assemble wardrobes", "Mount television", "Install curtain rods", "Assemble office furniture"],
+  },
+  laundry: {
+    label: "Laundry and ironing",
+    worker: "Laundry specialist",
+    blurb: "Clothing washing, ironing, folding, and fabric care.",
+    examples: ["Wash and fold clothes", "Iron clothes", "Dry cleaning pickup", "Curtain washing"],
+  },
+  beauty: {
+    label: "Beauty and grooming",
+    worker: "Beauty professional",
+    blurb: "At-home beauty, grooming, and personal care services.",
+    examples: ["Home haircut", "Makeup application", "Manicure and pedicure", "Hair styling", "Facial treatments", "Massage therapy", "Waxing and threading", "Tatoo art and removal"],
+  },
+  photography: {
+    label: "Photography and videography",
+    worker: "Photographer / Videographer",
+    blurb: "Professional photography and video coverage for personal and business events.",
+    examples: ["Wedding photography", "Birthday photoshoot", "Product photography", "Event videography"],
   },
 };
 
@@ -48,6 +150,7 @@ export const AREAS = [
   "Tema Comm. 25",
   "Tema Comm. 18",
   "Weija",
+  "West Legon",
 ];
 
 export const MOMO_NETWORKS: Record<MomoNetwork, { label: string; prefixes: string[] }> = {
