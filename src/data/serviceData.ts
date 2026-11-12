@@ -207,7 +207,66 @@ export const SERVICE_TIERS: Record<ServiceId, ServiceTier[]> = {
       ],
     },
   ],
+  plumbing: defaultTiers("Plumbing", "2–3 hours"),
+  electrical: defaultTiers("Electrical", "2–4 hours"),
+  painting: defaultTiers("Painting", "1–2 days"),
+  carpentry: defaultTiers("Carpentry", "1–2 days"),
+  air_conditioning: defaultTiers("Air conditioning", "2–4 hours"),
+  appliance_repair: defaultTiers("Appliance repair", "2–3 hours"),
+  gardening: defaultTiers("Gardening", "Half day"),
+  moving: defaultTiers("Moving", "Half day"),
+  pest_control: defaultTiers("Pest control", "3–4 hours"),
+  security: defaultTiers("Security systems", "Half day"),
+  welding: defaultTiers("Welding", "1 day"),
+  interior_design: defaultTiers("Interior decoration", "1–2 days"),
+  roofing: defaultTiers("Roofing", "1–2 days"),
+  handyman: defaultTiers("Handyman", "3–4 hours"),
+  laundry: defaultTiers("Laundry", "Half day"),
+  beauty: defaultTiers("Beauty and grooming", "2–3 hours"),
+  photography: defaultTiers("Photography", "Half day"),
 };
+
+function defaultTiers(label: string, duration = "Half day"): ServiceTier[] {
+  return [
+    {
+      id: "basic",
+      label: "Basic",
+      priceMultiplier: 1.0,
+      summary: `Essential ${label.toLowerCase()} service for standard requirements.`,
+      duration,
+      includes: ["Initial inspection & assessment", "Standard service execution", "Quality check", "Cleanup of work area"],
+    },
+    {
+      id: "standard",
+      label: "Standard",
+      badge: "Popular",
+      priceMultiplier: 1.6,
+      summary: `Complete ${label.toLowerCase()} solution for larger projects.`,
+      duration: "1–2 days",
+      includes: [
+        "Comprehensive diagnostic / survey",
+        "Full service execution with quality materials",
+        "Detailed testing and alignment",
+        "Site tidy and waste removal",
+        "30-day workmanship guarantee",
+      ],
+    },
+    {
+      id: "premium",
+      label: "Premium",
+      badge: "Full Care",
+      priceMultiplier: 2.4,
+      summary: `End-to-end ${label.toLowerCase()} overhaul for homes and offices.`,
+      duration: "2–4 days",
+      includes: [
+        "Complete site evaluation and planning",
+        "Heavy-duty or bespoke installation",
+        "Comprehensive warranty & aftercare",
+        "Priority follow-up inspection",
+      ],
+    },
+  ];
+}
 
 /** High quality curated service photography */
 export const SERVICE_PHOTOS: Record<string, string> = {

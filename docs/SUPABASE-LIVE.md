@@ -53,25 +53,25 @@ The explicit prototype remains available via `npm run build:vercel`, or CLI depl
 
 ## 3. Voice and video calls
 
-Supabase stores invitation and signaling state. Browser WebRTC carries the media. Calls use relay-only ICE to avoid exposing participants' direct network addresses to each other and to work across restrictive networks.
+Supabase stores the call itself: invitation, ringing, accept/decline, device ownership, heartbeats and expiry. **Agora RTC** carries the audio and video. Each call is its own Agora channel (the call ID), and each participant joins with their user ID as the Agora account.
 
-Create a Cloudflare Realtime TURN key, then set these **Supabase Edge Function secrets** in the dashboard:
+Create an Agora project with **App ID + App Certificate** (secured mode), then set these **Supabase Edge Function secrets** in the dashboard:
 
 ```text
-CLOUDFLARE_TURN_KEY_ID=your-turn-key-id
-CLOUDFLARE_TURN_API_TOKEN=your-turn-key-api-token
+AGORA_APP_ID=your-agora-app-id
+AGORA_APP_CERTIFICATE=your-agora-app-certificate
 SITE_ORIGINS=https://YOUR_DOMAIN
 ```
 
-`SITE_ORIGINS` accepts comma-separated exact origins for approved production/preview deployments. For local testing include `http://localhost:5178` or `http://127.0.0.1:5178` as used. Do not put these secrets in frontend environment variables. TURN usage may incur provider charges; no provider has been provisioned or purchased by this change.
+`SITE_ORIGINS` accepts comma-separated exact origins for approved production/preview deployments. For local testing include `http://localhost:5178` or `http://127.0.0.1:5178` as used. Never put the App Certificate in a `VITE_` variable or the repository. The App ID is public; `VITE_AGORA_APP_ID` is an optional frontend fallback. Agora usage beyond its free monthly minutes is charged by Agora.
 
-The current project already has this function deployed with JWT verification enabled. For a new project or a function source update, deploy the authenticated relay function:
+Deploy the authenticated token function:
 
 ```powershell
 supabase functions deploy call-ice
 ```
 
-Keep JWT verification enabled. The function also validates the current user and requires an active call belonging to that user/device before issuing short-lived relay credentials. It limits relay grants to three per participant per call. TURN credentials last two hours; calls end after one hour. Call invitations time out after 45 seconds. A missing participant heartbeat ends the call after 90 seconds. Starting calls is limited to eight attempts in five minutes per account.
+Keep JWT verification enabled. The function validates the current user and requires an active call belonging to that user/device before issuing a two-hour Agora token that only opens that call's channel for that user. It limits token grants to three per participant per call. Calls end after one hour. Call invitations time out after 45 seconds. A missing participant heartbeat ends the call after 90 seconds. Starting calls is limited to eight attempts in five minutes per account. If the function returns no Agora token, the app falls back to a direct WebRTC connection signalled through Supabase (used by the automated browser tests).
 
 Customers open **Messages**, choose a professional, then tap the phone or camera button. Professionals use the same buttons in their customer conversations. Both participants must be signed in with the site open. Incoming calls show a dialog on any page. This version has no background push notifications, closed-browser ringing, call recording or PSTN/telephone dialing. Browsers may pause background tabs; a visible tab is the reliable path. Permission prompts are shown only when initiating or accepting a call. Decline, hang-up, logout and page exit release camera/microphone tracks. A reload does not resume an answered call on a different device.
 

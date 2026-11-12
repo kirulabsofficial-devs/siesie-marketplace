@@ -68,7 +68,7 @@ export function alertConfig(): AlertConfig {
     siteUrl: siteUrl(),
     resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
     emailFrom: Deno.env.get("ALERT_EMAIL_FROM") || "Siesie <alerts@siesie.app>",
-    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || d1FLU3pHcWl0TFZrbUVNd3NWR3k,
+    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || undefined,
     smsSender: Deno.env.get("ARKESEL_SENDER_ID") || "Siesie",
   };
 }

@@ -118,7 +118,8 @@ function handle(path: string, data?: unknown): unknown {
     if (!/^0\d{9}$/.test(phone)) return fail(400, "Enter a 10-digit phone number.");
     if (state.users.some((person) => normalizePhone(person.phone) === phone)) return fail(409, "This phone number already has an account. Log in instead.");
     const services = input.services || [];
-    if (!Array.isArray(services) || services.length > 3 || services.some((service) => !["tiling", "cleaning", "maintenance"].includes(service))) return fail(400, "Invalid services.");
+    const validServices = ["tiling","cleaning","maintenance","plumbing","electrical","painting","carpentry","air_conditioning","appliance_repair","gardening","moving","pest_control","security","welding","interior_design","roofing","handyman","laundry","beauty","photography"];
+    if (!Array.isArray(services) || services.length > 5 || services.some((service) => !validServices.includes(service))) return fail(400, "Invalid services.");
     const user: User = {
       id: `${input.role === "customer" ? "c" : "w"}_${crypto.randomUUID()}`, role: input.role,
       name: text(input.name, "name"), phone, area: text(input.area, "area"),

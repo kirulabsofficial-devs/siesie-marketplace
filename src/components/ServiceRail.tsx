@@ -1,9 +1,51 @@
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { Droplets, Grid2X2, Hammer, House, Plug, SprayCan, Wrench, type LucideIcon } from "lucide-react";
+import {
+  AirVent,
+  Bug,
+  Camera,
+  Droplets,
+  Flame,
+  Flower2,
+  Grid2X2,
+  Hammer,
+  House,
+  Paintbrush,
+  Palette,
+  Plug,
+  ShieldCheck,
+  Shirt,
+  Sparkles,
+  SprayCan,
+  Truck,
+  Tv,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import type { ServiceId } from "../data/types";
 
-export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = { cleaning: SprayCan, tiling: Grid2X2, maintenance: Wrench };
+export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = {
+  tiling: Grid2X2,
+  cleaning: SprayCan,
+  maintenance: Wrench,
+  plumbing: Droplets,
+  electrical: Plug,
+  painting: Paintbrush,
+  carpentry: Hammer,
+  air_conditioning: AirVent,
+  appliance_repair: Tv,
+  gardening: Flower2,
+  moving: Truck,
+  pest_control: Bug,
+  security: ShieldCheck,
+  welding: Flame,
+  interior_design: Palette,
+  roofing: House,
+  handyman: Wrench,
+  laundry: Shirt,
+  beauty: Sparkles,
+  photography: Camera,
+};
 const categories: { label: string; service?: ServiceId; query?: string; icon: LucideIcon }[] = [
   { label: "All services", icon: House },
   { label: "Cleaners", service: "cleaning", icon: SprayCan },

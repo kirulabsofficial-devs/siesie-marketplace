@@ -1,4 +1,24 @@
-export type ServiceId = "tiling" | "cleaning" | "maintenance";
+export type ServiceId =
+  | "tiling"
+  | "cleaning"
+  | "maintenance"
+  | "plumbing"
+  | "electrical"
+  | "painting"
+  | "carpentry"
+  | "air_conditioning"
+  | "appliance_repair"
+  | "gardening"
+  | "moving"
+  | "pest_control"
+  | "security"
+  | "welding"
+  | "interior_design"
+  | "roofing"
+  | "handyman"
+  | "laundry"
+  | "beauty"
+  | "photography";
 
 export type Role = "customer" | "worker" | "admin";
 

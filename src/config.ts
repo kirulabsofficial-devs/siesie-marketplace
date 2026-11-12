@@ -171,7 +171,6 @@ export const AREAS = [
   "Circle",
   "Saint Johns",
   "Labone",
-  "Osu",
   "North Ridge",
   "Other",
 ];

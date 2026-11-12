@@ -118,7 +118,8 @@ export function createApi(db, { testMode = false, sessionTtl = TTL } = {}) {
           if (!/^0\d{9}$/.test(phone)) fail(400, 'Enter a 10-digit phone number.');
           const area = text(input.area, 'area');
           const services = input.services || [];
-          if (!Array.isArray(services) || services.length > 3 || services.some((s) => !['tiling','cleaning','maintenance'].includes(s))) fail(400, 'Invalid services.');
+          const validServices = ['tiling','cleaning','maintenance','plumbing','electrical','painting','carpentry','air_conditioning','appliance_repair','gardening','moving','pest_control','security','welding','interior_design','roofing','handyman','laundry','beauty','photography'];
+          if (!Array.isArray(services) || services.length > 5 || services.some((s) => !validServices.includes(s))) fail(400, 'Invalid services.');
           if (db.prepare('SELECT id FROM users WHERE phone=?').get(phone)) fail(409, 'This phone number already has an account. Log in instead.');
           const id = `${input.role === 'customer' ? 'c' : 'w'}_${randomUUID()}`;
           db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, 0, ?, ?)').run(id, input.role, name, phone, area, JSON.stringify(services), now());

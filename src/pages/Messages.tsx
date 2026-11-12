@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowUpRight, Check, CheckCheck, MessageCircle, Phone, Plus, Search, Send, Video } from "lucide-react";
-import { Avatar, Dialog, CallOverlay } from "../components/ui";
+import { Avatar, Dialog } from "../components/ui";
 import { useDb } from "../data/store";
 import { markConversationRead, MESSAGE_LIMIT, refreshChat, sendMessage, startConversation, unreadIn, useActiveConversation, useChatState, useConversations, type Conversation } from "../data/chat";
 import { cn } from "../lib/cn";
