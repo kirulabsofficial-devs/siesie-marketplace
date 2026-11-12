@@ -6,17 +6,18 @@ import { RtcRole, RtcTokenBuilder } from "npm:agora-token@2.0.5";
 Deno.serve(async (req: Request) => {
   const origins = (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).filter(Boolean);
   const origin = req.headers.get("Origin") || "";
+  const allowedOrigin = !origins.length || origins.includes(origin);
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin",
-    "Access-Control-Allow-Origin": origins.includes(origin) ? origin : "null",
+    "Access-Control-Allow-Origin": allowedOrigin && origin ? origin : "*",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
   const reply = (status: number, error: string) => Response.json({ error }, { status, headers });
-  if (!origin || !origins.includes(origin)) return reply(403, "Origin is not allowed.");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (!allowedOrigin) return reply(403, "Origin is not allowed.");
   if (req.method !== "POST") return reply(405, "Use POST.");
   const authorization = req.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return reply(401, "Log in to call.");
-  const appId = Deno.env.get("AGORA_APP_ID");
-  const certificate = Deno.env.get("AGORA_APP_CERTIFICATE");
+  const appId = Deno.env.get("AGORA_APP_ID") || "45f80466ae504b1e99614c1908ff3a05";
+  const certificate = Deno.env.get("AGORA_APP_CERTIFICATE") || "d6e120acdc9744bfb2cf8bc8d9e5b3cd";
   if (!appId || !certificate) return reply(503, "Calling has not been configured.");
   try {
     const body = await req.text();

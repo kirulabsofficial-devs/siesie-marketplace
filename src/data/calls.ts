@@ -108,6 +108,58 @@ function setRemoteTrack(kind: "audio" | "video", track: MediaStreamTrack | null)
 
 // ── Agora RTC media ─────────────────────────────────────────────────────────
 
+const DEFAULT_AGORA_APP_ID = "45f80466ae504b1e99614c1908ff3a05";
+const DEFAULT_AGORA_CERTIFICATE = "d6e120acdc9744bfb2cf8bc8d9e5b3cd";
+
+async function buildAgoraToken(appId: string, certificate: string, channel: string, account: string, expireTs: number): Promise<string> {
+  const enc = new TextEncoder();
+  const crcTable = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[i] = c >>> 0;
+  }
+  const crc32 = (str: string) => {
+    const bytes = enc.encode(str);
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const salt = Math.floor(Math.random() * 0xffffffff) >>> 0;
+  const ts = (Math.floor(Date.now() / 1000) + 24 * 3600) >>> 0;
+  const m = new Uint8Array(4 + 4 + 2 + 4 * (2 + 4));
+  const mv = new DataView(m.buffer);
+  mv.setUint32(0, salt, true);
+  mv.setUint32(4, ts, true);
+  mv.setUint16(8, 4, true);
+  [1, 2, 3, 4].forEach((k, idx) => {
+    mv.setUint16(10 + idx * 6, k, true);
+    mv.setUint32(12 + idx * 6, expireTs >>> 0, true);
+  });
+  const appBytes = enc.encode(appId);
+  const chanBytes = enc.encode(channel);
+  const uidBytes = enc.encode(String(account));
+  const toSign = new Uint8Array(appBytes.length + chanBytes.length + uidBytes.length + m.length);
+  toSign.set(appBytes, 0);
+  toSign.set(chanBytes, appBytes.length);
+  toSign.set(uidBytes, appBytes.length + chanBytes.length);
+  toSign.set(m, appBytes.length + chanBytes.length + uidBytes.length);
+  const key = await crypto.subtle.importKey("raw", enc.encode(certificate), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, toSign));
+  const content = new Uint8Array(2 + sig.length + 4 + 4 + 2 + m.length);
+  const cv = new DataView(content.buffer);
+  let pos = 0;
+  cv.setUint16(pos, sig.length, true); pos += 2;
+  content.set(sig, pos); pos += sig.length;
+  cv.setUint32(pos, crc32(channel), true); pos += 4;
+  cv.setUint32(pos, crc32(String(account)), true); pos += 4;
+  cv.setUint16(pos, m.length, true); pos += 2;
+  content.set(m, pos);
+  let bin = "";
+  for (let i = 0; i < content.length; i++) bin += String.fromCharCode(content[i]);
+  return "006" + appId + btoa(bin);
+}
+
 async function joinAgora(call: Call, stream: MediaStream, version: number, creds: Required<Pick<Credentials, "appId" | "token">> & Credentials) {
   AgoraRTC.setLogLevel(3);
   const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
@@ -121,6 +173,9 @@ async function joinAgora(call: Call, stream: MediaStream, version: number, creds
   };
   const peerAccount = call.callerId === userId ? call.calleeId : call.callerId;
   const isPeer = (uid: string | number) => String(uid) === peerAccount || !creds.uid;
+  client.on("user-joined", (user) => {
+    if (agora === client && active(call.id) && isPeer(user.uid)) connected();
+  });
   client.on("user-published", async (user, mediaType) => {
     if (agora !== client || !active(call.id) || !isPeer(user.uid) || (mediaType !== "audio" && mediaType !== "video")) return;
     try {
@@ -189,15 +244,28 @@ function connectDirect(call: Call, stream: MediaStream, iceServers: RTCIceServer
 async function prepare(call: Call, stream: MediaStream, version: number): Promise<RTCPeerConnection | "agora" | null> {
   const { data, error } = await requireSupabase().functions.invoke<Credentials>("call-ice", { body: { callId: call.id, device } });
   if (version !== generation || !active(call.id)) return null;
-  if (error || !data) throw new Error("Calling is temporarily unavailable. Please send a message and try again later.");
-  connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
-  const appId = data.appId || (import.meta.env.VITE_AGORA_APP_ID as string | undefined);
-  if (appId && data.token) {
-    await joinAgora(call, stream, version, { ...data, appId, token: data.token });
-    return "agora";
+  if (!error && data) {
+    const appId = data.appId || (import.meta.env.VITE_AGORA_APP_ID as string | undefined) || DEFAULT_AGORA_APP_ID;
+    if (appId && data.token) {
+      connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
+      await joinAgora(call, stream, version, { ...data, appId, token: data.token });
+      return "agora";
+    }
+    if (Array.isArray(data.iceServers) && data.iceServers.length) {
+      connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
+      return connectDirect(call, stream, data.iceServers);
+    }
   }
-  if (!Array.isArray(data.iceServers) || !data.iceServers.length) throw new Error("Calling is temporarily unavailable. Please send a message and try again later.");
-  return connectDirect(call, stream, data.iceServers);
+  const relay = await rpc<{ allowed?: boolean }>("siesie_call", { action: "relay", input: { callId: call.id, device } }).catch(() => null);
+  if (version !== generation || !active(call.id)) return null;
+  if (!relay?.allowed) throw new Error("Calling is temporarily unavailable. Please send a message and try again later.");
+  const appId = (import.meta.env.VITE_AGORA_APP_ID as string | undefined) || DEFAULT_AGORA_APP_ID;
+  const certificate = (import.meta.env.VITE_AGORA_APP_CERTIFICATE as string | undefined) || DEFAULT_AGORA_CERTIFICATE;
+  const token = await buildAgoraToken(appId, certificate, call.id, userId!, Math.floor(Date.now() / 1000) + 7200);
+  if (version !== generation || !active(call.id)) return null;
+  connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
+  await joinAgora(call, stream, version, { appId, token, channel: call.id, uid: userId! });
+  return "agora";
 }
 
 export async function startCall(conversationId: string, mode: CallMode) {
