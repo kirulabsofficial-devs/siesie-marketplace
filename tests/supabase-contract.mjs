@@ -51,7 +51,7 @@ try {
   pass('Fresh database has no demo identities; guests and users cannot read tables or promote themselves');
   const photo = (user, folder, file) => `storage://siesie-private/${ids[user]}/${folder}/${file}.jpg`;
   const workerInput = {
-    name: 'Real Worker', phone: '0241234567', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
+    name: 'Real Worker', phone: '0241234567', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], serviceRadiusKm: 15, serviceCenter: { lat: 5.635291, lng: -0.159482 }, bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
     pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1,2,3], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0241234567', name: 'Real Worker' },
     ghanaCardNumber: 'GHA-123456789-0', frontPhoto: photo('worker','verification','front'), selfie: photo('worker','verification','portrait'),
@@ -65,15 +65,23 @@ try {
   await action('admin','verify_worker',{workerId:ids.worker,approve:true,note:'Documents checked'});
   const publicWorker=(await snapshot(null)).workers[0];
   assert.equal(publicWorker.verification,'verified'); assert.equal(publicWorker.phone,''); assert.equal(publicWorker.ghanaCard,null); assert.equal(publicWorker.payout.number,'');
+  assert.equal(publicWorker.serviceRadiusKm, 15);
+  assert.deepEqual(publicWorker.serviceCenter, { lat: 5.64, lng: -0.16 }, 'Worker serviceCenter is coarsened to 2 decimal places publicly');
+  await action('customer', 'set_location', { area: 'Spintex', location: { lat: 5.629512, lng: -0.101423, area: 'Spintex' } });
+  const customerSelf = (await snapshot('customer')).customers.find((c) => c.id === ids.customer);
+  assert.equal(customerSelf.area, 'Spintex');
+  assert.equal(customerSelf.location.lat, 5.6295);
   assert.equal((await as('other', "select * from storage.objects where bucket_id='siesie-private'")).length,0);
   assert.equal((await as('admin', "select * from storage.objects where bucket_id='siesie-private'")).length,2);
   await assert.rejects(as('other', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/forged.jpg`]), /row-level security/);
-  pass('Worker registration and admin verification keep identity images, phone and payout data private');
+  pass('Worker registration and admin verification keep identity images, phone, payout and exact GPS data private');
   const jid='SS-ABCDEF12-3456';
-  const booking={id:jid,workerId:ids.worker,customerId:ids.other,service:'tiling',title:'Retile the bathroom',scope:'Install new bathroom floor tiles and finish all edges.',area:'East Legon',address:'Private customer street address',preferredDate:new Date(Date.now()+86400000).toISOString(),photos:[]};
+  const booking={id:jid,workerId:ids.worker,customerId:ids.other,service:'tiling',title:'Retile the bathroom',scope:'Install new bathroom floor tiles and finish all edges.',area:'East Legon',address:'Private customer street address',location:{lat:5.6352,lng:-0.1594,area:'East Legon'},preferredDate:new Date(Date.now()+86400000).toISOString(),photos:[]};
   assert.equal(await action('customer','request_booking',booking),jid);
   assert.equal((await snapshot('customer')).jobs[0].customerId,ids.customer);
+  assert.equal((await snapshot('customer')).jobs[0].location.lat,5.6352);
   assert.equal((await snapshot('worker')).jobs[0].address,'Shared after payment');
+  assert.equal((await snapshot('worker')).jobs[0].location,undefined,'Exact customer booking location is hidden from worker before payment');
   assert.deepEqual((await snapshot('other')).jobs,[]);
   await assert.rejects(action('other','cancel',{jobId:jid}), /Booking unavailable/);
   await assert.rejects(action('customer','accept',{jobId:jid,amount:200,date:booking.preferredDate}), /not allowed/);

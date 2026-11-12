@@ -23,7 +23,8 @@ import type {
 import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
 import { commissionOn, money, reference, round2, uid } from "../lib/format";
-import { DISPUTE_REASONS } from "../config";
+import { AREAS, DISPUTE_REASONS } from "../config";
+import { coarsenCoords, isValidCoords, workerCoversLocation } from "../lib/geo";
 import { validateWorkerProfile } from "../lib/validation";
 import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages } from "./supabaseStore";
@@ -390,22 +391,49 @@ export interface BookingInput {
   scope: string;
   address: string;
   area: string;
+  location?: { lat: number; lng: number; area?: string };
   preferredDate: string;
   photos: Photo[];
+}
+
+export function updateCustomerLocation(customerId: string, input: { area: string; lat?: number; lng?: number }) {
+  if (!AREAS.includes(input.area)) throw new ActionError("Choose a supported area.");
+  const location =
+    typeof input.lat === "number" && typeof input.lng === "number" && isValidCoords({ lat: input.lat, lng: input.lng })
+      ? { lat: Math.round(input.lat * 10000) / 10000, lng: Math.round(input.lng * 10000) / 10000, area: input.area, updatedAt: now() }
+      : undefined;
+  if (LIVE_BACKEND) return remoteAction("set_location", { area: input.area, ...(location ? { location } : {}) });
+  commit((d) => {
+    requireActor(d, "customer", customerId);
+    const c = findCustomer(d, customerId);
+    if (!c) throw new ActionError("Customer not found.");
+    c.area = input.area;
+    if (location) c.location = location;
+  });
 }
 
 /** POST /jobs */
 export function requestBooking(input: BookingInput) {
   const id = `SS-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-  if (LIVE_BACKEND) return remoteAction<string>("request_booking", { ...input, id });
+  const cleanLocation =
+    input.location && isValidCoords(input.location)
+      ? {
+          lat: Math.round(input.location.lat * 10000) / 10000,
+          lng: Math.round(input.location.lng * 10000) / 10000,
+          area: input.location.area || input.area,
+        }
+      : undefined;
+  if (LIVE_BACKEND) return remoteAction<string>("request_booking", { ...input, ...(cleanLocation ? { location: cleanLocation } : {}), id });
   commit((d) => {
     requireActor(d, "customer", input.customerId);
     const worker = findWorker(d, input.workerId);
     if (!worker || worker.verification !== "verified") throw new ActionError("Choose a verified worker.");
-    if (!worker.services.includes(input.service) || !worker.areas.includes(input.area)) throw new ActionError("Choose a service and area this worker covers.");
+    if (!worker.services.includes(input.service) || !AREAS.includes(input.area) || !workerCoversLocation(worker, input.area, cleanLocation)) {
+      throw new ActionError("Choose a service and area this worker covers.");
+    }
     if (input.title.trim().length < 4 || input.scope.trim().length < 20 || input.address.trim().length < 4) throw new ActionError("Add a job title, details and address.");
     if (!Number.isFinite(Date.parse(input.preferredDate)) || Date.parse(input.preferredDate) < new Date().setHours(0, 0, 0, 0)) throw new ActionError("Choose today or a later date.");
-    const job: Job = { ...input, id, status: "requested", createdAt: now(), events: [] };
+    const job: Job = { ...input, ...(cleanLocation ? { location: cleanLocation } : {}), id, status: "requested", createdAt: now(), events: [] };
     log(job, "customer", "Booking requested");
     d.jobs.push(job);
     const c = findCustomer(d, input.customerId)!;
@@ -569,20 +597,24 @@ export function respondToDispute(jobId: string, text: string, evidence: Photo[])
 
 export type WorkerProfileInput = Pick<
   Worker,
-  "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience"
+  "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter"
 > & { ghanaCardNumber: string; frontPhoto?: string; selfie?: string };
 
 /** POST /workers (registration + verification submission) */
 export async function registerWorker(input: WorkerProfileInput) {
-  if (LIVE_BACKEND) return remoteAction<string>("register_worker", { ...input });
-    const error = validateWorkerProfile(input);
-    if (error) throw new ActionError(error);
-    if (!/^GHA-\d{9}-\d$/.test(input.ghanaCardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
-    if (!input.frontPhoto || !input.selfie) throw new ActionError("Add both an ID photo and a portrait for review.");
-    const result = await sessionAction("/test/register", { role: "worker", name: input.name, phone: input.phone, area: input.baseArea, services: input.services, code: "123456" });
-    const id = result.session!.userId;
+  const sanitized: WorkerProfileInput = {
+    ...input,
+    ...(input.serviceCenter && isValidCoords(input.serviceCenter) ? { serviceCenter: coarsenCoords(input.serviceCenter) } : {}),
+  };
+  if (LIVE_BACKEND) return remoteAction<string>("register_worker", { ...sanitized });
+  const error = validateWorkerProfile(sanitized);
+  if (error) throw new ActionError(error);
+  if (!/^GHA-\d{9}-\d$/.test(sanitized.ghanaCardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  if (!sanitized.frontPhoto || !sanitized.selfie) throw new ActionError("Add both an ID photo and a portrait for review.");
+  const result = await sessionAction("/test/register", { role: "worker", name: sanitized.name, phone: sanitized.phone, area: sanitized.baseArea, services: sanitized.services, code: "123456" });
+  const id = result.session!.userId;
   commit((d) => {
-    const { ghanaCardNumber, frontPhoto, selfie, ...rest } = input;
+    const { ghanaCardNumber, frontPhoto, selfie, ...rest } = sanitized;
     d.workers = d.workers.filter((w) => w.id !== id);
     d.workers.push({
       ...rest,
@@ -598,15 +630,19 @@ export async function registerWorker(input: WorkerProfileInput) {
 }
 
 /** PATCH /workers/:id */
-export function updateWorker(workerId: string, patch: Partial<Pick<Worker, "services" | "areas" | "bio" | "pricing" | "availability" | "payout" | "baseArea">>) {
-  if (LIVE_BACKEND) return remoteAction("update_worker", { workerId, ...patch });
+export function updateWorker(workerId: string, patch: Partial<Pick<Worker, "services" | "areas" | "bio" | "pricing" | "availability" | "payout" | "baseArea" | "serviceRadiusKm" | "serviceCenter">>) {
+  const sanitized = {
+    ...patch,
+    ...(patch.serviceCenter && isValidCoords(patch.serviceCenter) ? { serviceCenter: coarsenCoords(patch.serviceCenter) } : {}),
+  };
+  if (LIVE_BACKEND) return remoteAction("update_worker", { workerId, ...sanitized });
   commit((d) => {
     requireActor(d, "worker", workerId);
     const w = findWorker(d, workerId);
     if (!w) throw new ActionError("Worker not found.");
-    const error = validateWorkerProfile({ ...w, ...patch });
+    const error = validateWorkerProfile({ ...w, ...sanitized });
     if (error) throw new ActionError(error);
-    Object.assign(w, patch);
+    Object.assign(w, sanitized);
   });
 }
 

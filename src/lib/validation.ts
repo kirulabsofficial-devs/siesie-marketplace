@@ -1,14 +1,17 @@
 import type { Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
+import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
-export type ProfileFields = Pick<Worker, "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience">;
+export type ProfileFields = Pick<Worker, "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter">;
 
 export function validateWorkerProfile(p: ProfileFields): string | null {
   if (p.name.trim().length < 2) return "Add your full name.";
   if (!isValidGhanaMobile(p.phone)) return "Enter a valid Ghana mobile number.";
   if (!p.services.length || p.services.some((s) => !SERVICE_IDS.includes(s))) return "Choose at least one service.";
   if (!AREAS.includes(p.baseArea) || !p.areas.includes(p.baseArea) || p.areas.some((a) => !AREAS.includes(a))) return "Choose your base area and include it in your service areas.";
+  if (p.serviceRadiusKm !== undefined && (!Number.isFinite(p.serviceRadiusKm) || p.serviceRadiusKm < 1 || p.serviceRadiusKm > 100)) return "Choose an operating radius between 1 km and 100 km.";
+  if (p.serviceCenter !== undefined && !isValidCoords(p.serviceCenter)) return "Choose a valid service location.";
   if (p.bio.trim().length < 20) return "Describe your work in at least 20 characters.";
   if (!Number.isInteger(p.yearsExperience) || p.yearsExperience < 0 || p.yearsExperience > 60) return "Enter experience between 0 and 60 years.";
   if (![p.pricing.from, p.pricing.to].every((v) => Number.isFinite(v) && v >= 0.01 && v <= 1_000_000) || p.pricing.to < p.pricing.from) return "Set a valid price range with the upper price at least the starting price.";

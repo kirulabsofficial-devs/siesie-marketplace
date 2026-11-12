@@ -6,6 +6,7 @@ import { findCustomer, findWorker, useDb, useSessionState, workerStats } from ".
 import { MessageLink } from "../components/MessageLink";
 import { Avatar, EmptyState, FavoriteButton, Gallery, IconButton, Segmented, Stars, Tile, VerifiedBadge } from "../components/ui";
 import { SERVICE_PHOTOS, SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
+import { DEFAULT_SERVICE_RADIUS_KM, formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
 import { date, firstName, money } from "../lib/format";
 import { cn } from "../lib/cn";
 import { useTitle } from "../lib/hooks";
@@ -31,6 +32,8 @@ export function WorkerProfile() {
       .map((j) => ({ job: j, customer: findCustomer(d, j.customerId)! })),
   );
   const isCustomer = useDb((d) => d.session?.role === "customer");
+  const { location } = useGeoState();
+  const distanceText = worker && location ? formatDistance(workerDistanceKm(worker, location)) : "";
 
   const primary = worker?.services[0] ?? "tiling";
   const tiers = SERVICE_TIERS[primary] || SERVICE_TIERS.tiling;
@@ -87,7 +90,7 @@ export function WorkerProfile() {
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
               <span className="inline-flex items-center gap-1 text-white/85">
                 <MapPin className="size-3.5" aria-hidden />
-                {worker.baseArea}
+                {worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}
               </span>
               <span className="rounded-full bg-white/95 px-2 py-0.5">
                 <Stars value={stats.rating} count={stats.reviews} />
@@ -189,6 +192,18 @@ export function WorkerProfile() {
             })}
           </ul>
           <p className="mt-2.5 text-xs text-ink-soft">{worker.availability.note}</p>
+          <div className="mt-4 border-t border-slate-100 pt-3.5">
+            <p className="text-xs font-bold text-ink">
+              Service coverage · <span className="font-semibold text-ink-soft">Up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {worker.areas.map((a) => (
+                <span key={a} className="rounded-full bg-grout px-2.5 py-1 text-xs font-semibold text-ink-mid">
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
         </Tile>
 
         <section data-reveal>

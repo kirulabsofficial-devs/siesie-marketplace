@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { ArrowUpRight, BriefcaseBusiness, LogOut, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import type { Role } from "../data/types";
@@ -15,14 +15,25 @@ const roles = [
   { role: "worker" as const, label: "Pro", who: "Kwame", icon: BriefcaseBusiness, description: "Meet your customers and manage your work." },
   { role: "admin" as const, label: "Admin", who: "Adjoa", icon: ShieldCheck, description: "Keep an eye on bookings, reviews and payouts." },
 ];
+let demoDialogOpen = false;
+const demoDialogListeners = new Set<() => void>();
+function setDemoDialogOpen(next: boolean) {
+  if (demoDialogOpen === next) return;
+  demoDialogOpen = next;
+  demoDialogListeners.forEach((fn) => fn());
+}
 export function DemoBar() {
   const session = useDb((d) => d.session);
   const { ready, pending, testMode, error } = useSessionState();
-  const [open, setOpen] = useState(false);
+  const open = useSyncExternalStore(
+    (fn) => { demoDialogListeners.add(fn); return () => demoDialogListeners.delete(fn); },
+    () => demoDialogOpen,
+  );
+  const setOpen = setDemoDialogOpen;
   const navigate = useNavigate();
   const toast = useToast();
   const enter = async (role: Role) => {
-    try { await signIn(role, DEMO_USERS[role]); setOpen(false); navigate(HOME[role]); }
+    try { await signIn(role, DEMO_USERS[role]); setOpen(false); navigate(HOME[role], { flushSync: true }); }
     catch (e) { toast((e as Error).message, "error"); }
   };
   if (LIVE_BACKEND) return error ? <div className="prototype-connection" role="alert">{error}<button onClick={() => void refreshSession()}>Retry</button></div> : null;

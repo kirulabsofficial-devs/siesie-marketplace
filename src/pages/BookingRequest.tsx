@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CircleAlert, Lock, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CircleAlert, LocateFixed, Lock, MapPin, ShieldCheck } from "lucide-react";
 import type { Photo, ServiceId } from "../data/types";
 import { BRAND, SERVICES } from "../config";
 import { findCustomer, findWorker, requestBooking, useDb, workerStats } from "../data/store";
@@ -10,6 +10,7 @@ import { PhotoPicker } from "../components/PhotoPicker";
 import { KenteBand } from "../components/Kente";
 import { useAction } from "../components/Toast";
 import { firstName } from "../lib/format";
+import { areaCoords, detectLocation, formatDistance, setManualLocation, useGeoState, workerBookableAreas, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { priceText } from "../lib/pricing";
 import { useTitle } from "../lib/hooks";
 import { useReveal } from "../lib/motion";
@@ -42,6 +43,7 @@ export function BookingRequest() {
   const worker = useDb((d) => findWorker(d, workerId));
   const stats = useDb((d) => workerStats(d, workerId));
   const customer = useDb((d) => (d.session ? findCustomer(d, d.session.userId) : undefined));
+  const { location: geoLocation, status: geoStatus, error: geoError } = useGeoState();
   useTitle(`Book ${worker?.name ?? ""} · ${BRAND.name}`);
 
   const initialService = (params.get("service") as ServiceId | null) ?? worker?.services[0] ?? "tiling";
@@ -51,7 +53,17 @@ export function BookingRequest() {
     params.get("tier") ? `Selected package: ${params.get("tier")?.toUpperCase()}. Please confirm availability for the service.` : "",
   );
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [area, setArea] = useState(customer && worker?.areas.includes(customer.area) ? customer.area : "");
+  const bookableAreas = worker ? workerBookableAreas(worker) : [];
+  const defaultArea =
+    geoLocation && worker && workerCoversLocation(worker, geoLocation.area, geoLocation)
+      ? geoLocation.area
+      : customer && worker && workerCoversLocation(worker, customer.area)
+        ? customer.area
+        : "";
+  const [area, setArea] = useState(defaultArea);
+  const [pinnedCoords, setPinnedCoords] = useState<{ lat: number; lng: number; area?: string } | null>(
+    geoLocation?.source === "gps" ? { lat: geoLocation.lat, lng: geoLocation.lng, area: geoLocation.area } : null,
+  );
   const [address, setAddress] = useState("");
   const [when, setWhen] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -60,6 +72,18 @@ export function BookingRequest() {
 
   if (!worker || worker.verification !== "verified") return <NotFound />;
   const fn = firstName(worker.name);
+  const activePoint = pinnedCoords ?? (area ? areaCoords(area) : geoLocation);
+  const workerDist = activePoint ? formatDistance(workerDistanceKm(worker, activePoint)) : "";
+
+  const handleUseCurrentLocation = async () => {
+    const loc = await detectLocation();
+    if (loc) {
+      setPinnedCoords({ lat: loc.lat, lng: loc.lng, area: loc.area });
+      if (bookableAreas.includes(loc.area)) {
+        setArea(loc.area);
+      }
+    }
+  };
 
   const errors = {
     title: title.trim().length < 4 ? "Give the job a short name, like “Retile bathroom floor”." : null,
@@ -81,6 +105,7 @@ export function BookingRequest() {
       return;
     }
     let id = "";
+    const resolvedCoords = pinnedCoords ?? (areaCoords(area) ? { ...areaCoords(area)!, area } : undefined);
     const ok = await run(async () => {
       id = await requestBooking({
         customerId: customer.id,
@@ -90,6 +115,7 @@ export function BookingRequest() {
         scope: scope.trim(),
         photos,
         area,
+        location: resolvedCoords,
         address: `${area}, ${address.trim()}`,
         preferredDate: new Date(`${when}T09:00:00`).toISOString(),
       });
@@ -181,14 +207,35 @@ export function BookingRequest() {
             </section>
 
             <section className="flex flex-col gap-5 border-t border-grout pt-7">
-              <Step n={2} title="Where and when" lead="The address stays private until you pay." />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <Step n={2} title="Where and when" lead="The address stays private until you pay." />
+                <button
+                  type="button"
+                  onClick={handleUseCurrentLocation}
+                  disabled={geoStatus === "locating"}
+                  className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-cobalt-edge bg-cobalt-wash px-3.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge/60"
+                >
+                  <LocateFixed className="size-3.5" aria-hidden />
+                  {geoStatus === "locating" ? "Detecting location…" : pinnedCoords ? `GPS pinned (${pinnedCoords.area ?? area})` : "Use current location"}
+                </button>
+              </div>
+              {geoError && <p role="status" className="rounded-xl bg-kiln-wash px-3.5 py-2.5 text-xs font-bold text-kiln-deep">{geoError}</p>}
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field id="book-area" label="Area" error={show("area")} hint={`${fn} covers these areas.`}>
                   {(p) => (
-                    <select {...p} className="field" value={area} onChange={(e) => setArea(e.target.value)}>
+                    <select
+                      {...p}
+                      className="field"
+                      value={area}
+                      onChange={(e) => {
+                        const nextArea = e.target.value;
+                        setArea(nextArea);
+                        if (nextArea) setManualLocation(nextArea);
+                      }}
+                    >
                       <option value="">Choose an area</option>
-                      {worker.areas.map((a) => (
+                      {bookableAreas.map((a) => (
                         <option key={a}>{a}</option>
                       ))}
                     </select>
@@ -240,7 +287,7 @@ export function BookingRequest() {
               </div>
               <p className="mt-1 inline-flex items-center gap-1 text-xs text-ink-soft">
                 <MapPin className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
-                {worker.baseArea}
+                {worker.baseArea}{workerDist ? ` · ${workerDist}` : ""}
               </p>
               <p className="mt-1.5 text-sm font-bold text-ink">{priceText(worker)}</p>
             </div>

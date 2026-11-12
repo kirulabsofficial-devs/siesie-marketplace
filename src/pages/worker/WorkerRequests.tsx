@@ -8,6 +8,7 @@ import { Button, EmptyState, Field, Gallery, StatCard, Stars, Tile } from "../..
 import { JobGroup, JobRow } from "../../components/JobRow";
 import { useAction } from "../../components/Toast";
 import { ago, commissionOn, firstName, money, weekday } from "../../lib/format";
+import { formatDistance, workerDistanceKm } from "../../lib/geo";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
@@ -121,6 +122,10 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
         <span className="inline-flex items-center gap-1.5">
           <MapPin className="size-4 text-ink-faint" aria-hidden />
           {job.area}
+          {(() => {
+            const dist = formatDistance(workerDistanceKm(worker, job.area));
+            return dist ? ` · ${dist}` : "";
+          })()}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <CalendarDays className="size-4 text-ink-faint" aria-hidden />

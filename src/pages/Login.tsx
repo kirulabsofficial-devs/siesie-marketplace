@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, CircleAlert, MessageSquareText, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CircleAlert, LocateFixed, MessageSquareText, ShieldCheck } from "lucide-react";
 import type { Role } from "../data/types";
 import { AREAS, BRAND, DEMO_OTP } from "../config";
 import { registerCustomer, signInWithCode, useSessionState } from "../data/store";
 import { Avatar, Button, Field, Tile } from "../components/ui";
+import { detectLocation, useGeoState } from "../lib/geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 import { phone as fmtPhone } from "../lib/format";
 import { useTitle } from "../lib/hooks";
@@ -46,7 +47,8 @@ function DemoLogin() {
   const [number, setNumber] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [area, setArea] = useState("");
+  const { location: geoLocation, status: geoStatus } = useGeoState();
+  const [area, setArea] = useState(() => geoLocation?.area ?? "");
   const [error, setError] = useState<string | null>(null);
 
   function sendCode(e: React.FormEvent) {
@@ -227,7 +229,26 @@ function DemoLogin() {
                 <Field label="Your name">
                   {(p) => <input {...p} className="field" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />}
                 </Field>
-                <Field label="Your area" hint="Used to show workers who cover it.">
+                <Field
+                  label="Your area"
+                  hint={
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>Used to show workers who cover it.</span>
+                      <button
+                        type="button"
+                        disabled={geoStatus === "locating"}
+                        onClick={async () => {
+                          const loc = await detectLocation();
+                          if (loc) setArea(loc.area);
+                        }}
+                        className="inline-flex items-center gap-1 font-bold text-cobalt hover:underline"
+                      >
+                        <LocateFixed className="size-3" aria-hidden />
+                        {geoStatus === "locating" ? "Locating…" : "Use current location"}
+                      </button>
+                    </span>
+                  }
+                >
                   {(p) => (
                     <select {...p} className="field" value={area} onChange={(e) => setArea(e.target.value)}>
                       <option value="">Choose an area</option>

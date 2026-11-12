@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Grid2X2, Hammer, LockKeyhole, MapPin, PlugZap, Search, ShieldCheck, ShowerHead, SprayCan, Wallet, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Grid2X2, Hammer, LocateFixed, LockKeyhole, MapPin, PlugZap, Search, ShieldCheck, ShowerHead, SprayCan, Wallet, Wrench } from "lucide-react";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import type { EscrowState, ServiceId } from "../data/types";
 import { useDb, workerStats } from "../data/store";
@@ -10,6 +10,7 @@ import { ProCard } from "../components/ProCard";
 import { MoneyTrack } from "../components/MoneyTrack";
 import { KenteBand } from "../components/Kente";
 import { BrandMark } from "../components/Brand";
+import { detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
 import { ServiceIcon } from "../components/ServiceRail";
 import { LIVE_BACKEND } from "../data/runtime";
@@ -48,8 +49,12 @@ export function Landing() {
 
 function HomeHero() {
   const navigate = useNavigate();
+  const { location, status, error: geoError } = useGeoState();
   const [query, setQuery] = useState("");
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState(() => location?.area ?? "");
+  useEffect(() => {
+    if (location?.area && !area) setArea(location.area);
+  }, [location?.area]);
   const search = (event: React.FormEvent) => {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -57,13 +62,17 @@ function HomeHero() {
     if (area) params.set("area", area);
     navigate(`/search${params.size ? `?${params}` : ""}`);
   };
+  const handleLocate = async () => {
+    const loc = await detectLocation();
+    if (loc) setArea(loc.area);
+  };
   return (
     <section className="home-hero market-section" aria-label="Find help for your home">
       <div className="hero-search-row">
         <p className="home-greeting">A little help.<br /><strong>A lot more living.</strong></p>
         <form className="home-search" onSubmit={search} role="search">
           <label className="home-search-service" htmlFor="home-service"><Search size={21} aria-hidden /><span><span className="search-label">What does your home need?</span><input id="home-service" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search cleaning, tiling, repairs…" /></span></label>
-          <div className="home-search-bottom"><label className="home-search-area" htmlFor="home-area"><MapPin size={18} aria-hidden /><select id="home-area" aria-label="Service location" value={area} onChange={e => setArea(e.target.value)}><option value="">Choose your area</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select><ChevronDown size={14} aria-hidden /></label><button type="submit">Find a pro <ArrowRight size={17} aria-hidden /></button></div>
+          <div className="home-search-bottom"><label className="home-search-area" htmlFor="home-area"><MapPin size={18} aria-hidden /><select id="home-area" aria-label="Service location" value={area} onChange={e => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}><option value="">Choose your area</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select><ChevronDown size={14} aria-hidden /></label><button type="submit">Find a pro <ArrowRight size={17} aria-hidden /></button></div>
         </form>
       </div>
       <div className="hero-stage on-cobalt">
@@ -83,7 +92,17 @@ function HomeHero() {
         </div>
         <div className="hero-bottom-line"><span>ACCRA · TEMA · KUMASI</span><span>SMALL FIXES. BIG DIFFERENCE. <ArrowUpRight size={13} aria-hidden /></span></div>
       </div>
-      <div className="hero-popular"><span>Popular right now</span><Link to="/search?service=cleaning">Deep cleaning <ArrowUpRight size={12} aria-hidden /></Link><Link to="/search?service=tiling">Bathroom tiling <ArrowUpRight size={12} aria-hidden /></Link><Link to="/search?service=maintenance&q=plumbing">Plumbing <ArrowUpRight size={12} aria-hidden /></Link></div>
+      <div className="hero-popular">
+        <span>Popular right now</span>
+        <Link to="/search?service=cleaning">Deep cleaning <ArrowUpRight size={12} aria-hidden /></Link>
+        <Link to="/search?service=tiling">Bathroom tiling <ArrowUpRight size={12} aria-hidden /></Link>
+        <Link to="/search?service=maintenance&q=plumbing">Plumbing <ArrowUpRight size={12} aria-hidden /></Link>
+        <button type="button" onClick={handleLocate} disabled={status === "locating"} className="inline-flex items-center gap-1 rounded-full bg-cobalt-wash px-3 py-1 text-xs font-bold text-cobalt hover:bg-cobalt-edge">
+          <LocateFixed size={12} aria-hidden />
+          {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
+        </button>
+      </div>
+      {geoError && <p role="status" className="mt-2 text-xs font-semibold text-ink-soft">{geoError}</p>}
     </section>
   );
 }
@@ -106,9 +125,21 @@ function PopularServices() {
 
 function FeaturedPros() {
   const [filter, setFilter] = useState<ServiceId | "all">("all");
-  const workers = useDb(d => d.workers.filter(w => w.verification === "verified").map(w => ({ w, stats: workerStats(d, w.id) })).sort((a, b) => (b.stats.rating ?? 0) - (a.stats.rating ?? 0) || b.stats.reviews - a.stats.reviews));
+  const { location } = useGeoState();
+  const workers = useDb(d => d.workers.filter(w => w.verification === "verified").map(w => ({
+    w,
+    stats: workerStats(d, w.id),
+    distanceKm: location ? workerDistanceKm(w, location) : null,
+    covers: location ? workerCoversLocation(w, location.area, location) : true,
+  })).sort((a, b) => {
+    if (location) {
+      if (a.covers !== b.covers) return a.covers ? -1 : 1;
+      if (a.distanceKm !== null && b.distanceKm !== null && a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+    }
+    return (b.stats.rating ?? 0) - (a.stats.rating ?? 0) || b.stats.reviews - a.stats.reviews;
+  }));
   const filtered = workers.filter(({ w }) => filter === "all" || w.services.includes(filter)).slice(0, 4);
-  return <section className="featured-section"><div className="market-section"><div className="market-heading"><div><p className="market-eyebrow">MEET YOUR NEXT HELPING HAND</p><h2>Good people. Great work.</h2><p>Get to know the professionals behind a job well done.</p></div><Link className="market-text-link" to="/search">Meet all professionals <ArrowUpRight size={18} aria-hidden /></Link></div><div className="pro-filters" aria-label="Filter professionals by service"><FilterChip active={filter === "all"} onClick={() => setFilter("all")}>All services</FilterChip>{SERVICE_IDS.map(s => <FilterChip key={s} active={filter === s} onClick={() => setFilter(s)}><ServiceIcon service={s} size={15} />{SERVICES[s].label}</FilterChip>)}</div><div className="pro-grid" aria-live="polite">{filtered.map(({ w, stats }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} />)}{!filtered.length && <p>No verified professionals in this service yet. Try another category.</p>}</div>{!LIVE_BACKEND && <p className="sample-note">Explore sample professional profiles in this prototype.</p>}</div></section>;
+  return <section className="featured-section"><div className="market-section"><div className="market-heading"><div><p className="market-eyebrow">MEET YOUR NEXT HELPING HAND</p><h2>Good people. Great work.</h2><p>{location ? `Verified professionals near ${location.area} and across Ghana.` : "Get to know the professionals behind a job well done."}</p></div><Link className="market-text-link" to="/search">Meet all professionals <ArrowUpRight size={18} aria-hidden /></Link></div><div className="pro-filters" aria-label="Filter professionals by service"><FilterChip active={filter === "all"} onClick={() => setFilter("all")}>All services</FilterChip>{SERVICE_IDS.map(s => <FilterChip key={s} active={filter === s} onClick={() => setFilter(s)}><ServiceIcon service={s} size={15} />{SERVICES[s].label}</FilterChip>)}</div><div className="pro-grid" aria-live="polite">{filtered.map(({ w, stats, distanceKm }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} />)}{!filtered.length && <p>No verified professionals in this service yet. Try another category.</p>}</div>{!LIVE_BACKEND && <p className="sample-note">Explore sample professional profiles in this prototype.</p>}</div></section>;
 }
 
 function HowItWorks() {

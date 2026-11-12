@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { MapPin } from "lucide-react";
 import type { DisputeReason, Job, Photo } from "../data/types";
 import { BRAND, DISPUTE_REASONS, MOMO_NETWORKS, SERVICES } from "../config";
 import { Button, DefinitionRow, Dialog, Field, Gallery, StarInput, Tile } from "./ui";
 import { PhotoPicker } from "./PhotoPicker";
 import { dateTime, money, weekday } from "../lib/format";
+import { areaCoords, isValidCoords, mapsUrl } from "../lib/geo";
 import { cn } from "../lib/cn";
 
 export function JobDetails({ job, showAddress }: { job: Job; showAddress: boolean }) {
+  const mapPoint = showAddress ? (isValidCoords(job.location) ? job.location : areaCoords(job.area)) : null;
   return (
     <Tile className="p-5 sm:p-6">
       <h2 className="text-lg font-bold">Job details</h2>
@@ -15,7 +18,22 @@ export function JobDetails({ job, showAddress }: { job: Job; showAddress: boolea
       <dl className="mt-4 divide-y divide-grout border-t border-grout">
         <DefinitionRow term="Service">{SERVICES[job.service].label}</DefinitionRow>
         <DefinitionRow term="Preferred date">{weekday(job.preferredDate)}</DefinitionRow>
-        <DefinitionRow term={showAddress ? "Address" : "Area"}>{showAddress ? job.address : job.area}</DefinitionRow>
+        <DefinitionRow term={showAddress ? "Address" : "Area"}>
+          <span className="inline-flex flex-wrap items-center justify-end gap-2">
+            <span>{showAddress ? job.address : job.area}</span>
+            {showAddress && mapPoint && (
+              <a
+                href={mapsUrl(mapPoint, job.address)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full bg-cobalt-wash px-2.5 py-0.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge"
+              >
+                <MapPin className="size-3" aria-hidden />
+                Open in Maps
+              </a>
+            )}
+          </span>
+        </DefinitionRow>
       </dl>
       {!showAddress && <p className="mt-2 text-sm text-ink-soft">The full address is shared once the customer pays.</p>}
     </Tile>

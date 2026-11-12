@@ -1,15 +1,19 @@
 import { Link } from "react-router";
 import { useState } from "react";
+import { LocateFixed } from "lucide-react";
 import type { Photo, Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
 import { type WorkerProfileInput } from "../data/store";
+import { areaCoords, areasWithinRadius, coarsenCoords, DEFAULT_SERVICE_RADIUS_KM, detectLocation, SERVICE_RADIUS_OPTIONS, useGeoState } from "../lib/geo";
 import { type ProfileFields, validateWorkerProfile } from "../lib/validation";
 import { Button, ChoiceChip, Field, Tile } from "./ui";
 import { PhotoPicker } from "./PhotoPicker";
 import { LIVE_BACKEND } from "../data/runtime";
 
 const empty: ProfileFields = {
-  name: "", phone: "", services: [], baseArea: "", areas: [], bio: "", yearsExperience: 0,
+  name: "", phone: "", services: [], baseArea: "", areas: [],
+  serviceRadiusKm: DEFAULT_SERVICE_RADIUS_KM,
+  bio: "", yearsExperience: 0,
   pricing: { mode: "quote", from: 100, to: 500, unit: "per job" },
   availability: { days: [1, 2, 3, 4, 5], note: "" },
   payout: { type: "momo", network: "mtn", number: "", name: "" },
@@ -17,7 +21,12 @@ const empty: ProfileFields = {
 
 export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave: (value: WorkerProfileInput) => unknown | Promise<unknown> }) {
   const [saving, setSaving] = useState(false);
-  const [value, setValue] = useState<ProfileFields>(worker ?? empty);
+  const [value, setValue] = useState<ProfileFields>(() => ({
+    ...empty,
+    ...worker,
+    serviceRadiusKm: worker?.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM,
+  }));
+  const { status: geoStatus, error: geoError } = useGeoState();
   const [card, setCard] = useState("");
   const [idPhotos, setIdPhotos] = useState<Photo[]>([]);
   const [selfies, setSelfies] = useState<Photo[]>([]);
@@ -52,12 +61,81 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
       </div>
     </Tile>
     <Tile className="p-5 sm:p-7">
-      <h2 className="text-xl font-bold">Where and when</h2>
-      <Field label="Base area" className="mt-5">{(p) => <select {...p} className="field" value={value.baseArea} onChange={(e) => {
-        const baseArea = e.target.value;
-        setValue((v) => ({ ...v, baseArea, areas: baseArea && !v.areas.includes(baseArea) ? [...v.areas, baseArea] : v.areas }));
-      }}><option value="">Choose your base</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>}</Field>
-      <fieldset className="mt-5"><legend className="mb-2 font-bold">Areas you cover</legend><div className="flex flex-wrap gap-2">{AREAS.map((a) => <ChoiceChip key={a} checked={value.areas.includes(a)} onChange={() => update("areas", toggle(value.areas, a))}>{a}</ChoiceChip>)}</div></fieldset>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Where and when</h2>
+        <button
+          type="button"
+          disabled={geoStatus === "locating"}
+          onClick={async () => {
+            const loc = await detectLocation();
+            if (loc) {
+              const center = coarsenCoords({ lat: loc.lat, lng: loc.lng });
+              const radius = value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM;
+              const nearby = areasWithinRadius(center, Math.min(radius, 10));
+              setValue((v) => ({
+                ...v,
+                baseArea: loc.area,
+                serviceCenter: center,
+                areas: Array.from(new Set([...v.areas, loc.area, ...nearby])),
+              }));
+            }
+          }}
+          className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-cobalt-edge bg-cobalt-wash px-3.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge/60"
+        >
+          <LocateFixed className="size-3.5" aria-hidden />
+          {geoStatus === "locating" ? "Detecting location…" : value.serviceCenter ? `GPS set (${value.baseArea || "Active"})` : "Use current location"}
+        </button>
+      </div>
+      {geoError && <p role="status" className="mt-3 rounded-xl bg-kiln-wash px-3.5 py-2.5 text-xs font-bold text-kiln-deep">{geoError}</p>}
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        <Field label="Base area">{(p) => <select {...p} className="field" value={value.baseArea} onChange={(e) => {
+          const baseArea = e.target.value;
+          const center = areaCoords(baseArea);
+          setValue((v) => ({
+            ...v,
+            baseArea,
+            serviceCenter: center ? coarsenCoords(center) : v.serviceCenter,
+            areas: baseArea && !v.areas.includes(baseArea) ? [...v.areas, baseArea] : v.areas,
+          }));
+        }}><option value="">Choose your base</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>}</Field>
+        <Field label="Operating radius (km)" hint="Customers within this distance can discover and book you.">{(p) => (
+          <select
+            {...p}
+            className="field figure"
+            value={value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM}
+            onChange={(e) => {
+              const radius = Number(e.target.value);
+              update("serviceRadiusKm", radius);
+            }}
+          >
+            {SERVICE_RADIUS_OPTIONS.map((km) => (
+              <option key={km} value={km}>
+                Within {km} km
+              </option>
+            ))}
+          </select>
+        )}</Field>
+      </div>
+      <fieldset className="mt-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <legend className="font-bold">Areas you cover</legend>
+          {value.baseArea && (
+            <button
+              type="button"
+              onClick={() => {
+                const center = value.serviceCenter ?? areaCoords(value.baseArea);
+                if (!center) return;
+                const nearby = areasWithinRadius(center, value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM);
+                setValue((v) => ({ ...v, areas: Array.from(new Set([...v.areas, v.baseArea, ...nearby])) }));
+              }}
+              className="text-xs font-bold text-cobalt hover:underline"
+            >
+              + Add areas within {value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">{AREAS.map((a) => <ChoiceChip key={a} checked={value.areas.includes(a)} onChange={() => update("areas", toggle(value.areas, a))}>{a}</ChoiceChip>)}</div>
+      </fieldset>
       <fieldset className="mt-5"><legend className="mb-2 font-bold">Working days</legend><div className="flex flex-wrap gap-2">{WEEKDAYS.map((day, i) => <ChoiceChip key={day} checked={value.availability.days.includes(i)} onChange={() => update("availability", { ...value.availability, days: toggle(value.availability.days, i) })}>{day}</ChoiceChip>)}</div></fieldset>
       <Field label="Availability note" optional className="mt-5">{(p) => <input {...p} className="field" maxLength={200} placeholder="For example, mornings only on Saturdays" value={value.availability.note} onChange={(e) => update("availability", { ...value.availability, note: e.target.value })} />}</Field>
     </Tile>

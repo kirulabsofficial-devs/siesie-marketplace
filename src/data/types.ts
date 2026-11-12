@@ -46,6 +46,7 @@ export interface Customer {
   phone: string;
   area: string;
   joinedAt: string;
+  location?: { lat: number; lng: number; area?: string; updatedAt?: string };
 }
 
 export interface Worker {
@@ -55,6 +56,9 @@ export interface Worker {
   services: ServiceId[];
   baseArea: string;
   areas: string[];
+  serviceRadiusKm?: number;
+  /** Coarsened neighbourhood-level service coordinates (never exact live GPS). */
+  serviceCenter?: { lat: number; lng: number };
   bio: string;
   pricing: { mode: "fixed" | "quote"; from: number; to: number; unit: string };
   availability: { days: number[]; note: string };
@@ -160,6 +164,7 @@ export interface Job {
   scope: string;
   address: string;
   area: string;
+  location?: { lat: number; lng: number; area?: string };
   preferredDate: string;
   photos: Photo[];
   status: JobStatus;
