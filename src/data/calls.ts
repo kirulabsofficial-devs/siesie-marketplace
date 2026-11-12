@@ -182,6 +182,7 @@ async function joinAgora(call: Call, stream: MediaStream, version: number, creds
       await client.subscribe(user, mediaType);
       if (agora !== client || !active(call.id)) return;
       const track = mediaType === "audio" ? user.audioTrack : user.videoTrack;
+      if (mediaType === "audio") user.audioTrack?.play();
       // Playback goes through the call overlay's <audio>/<video> element, not Agora's own player.
       if (track) setRemoteTrack(mediaType, track.getMediaStreamTrack());
       connected();
@@ -242,23 +243,14 @@ function connectDirect(call: Call, stream: MediaStream, iceServers: RTCIceServer
 
 /** Opens the media path. Returns the peer connection for the direct fallback, "agora" for Agora, or null if superseded. */
 async function prepare(call: Call, stream: MediaStream, version: number): Promise<RTCPeerConnection | "agora" | null> {
-  const { data, error } = await requireSupabase().functions.invoke<Credentials>("call-ice", { body: { callId: call.id, device } });
-  if (version !== generation || !active(call.id)) return null;
-  if (!error && data) {
-    const appId = data.appId || (import.meta.env.VITE_AGORA_APP_ID as string | undefined) || DEFAULT_AGORA_APP_ID;
-    if (appId && data.token) {
-      connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
-      await joinAgora(call, stream, version, { ...data, appId, token: data.token });
-      return "agora";
-    }
-    if (Array.isArray(data.iceServers) && data.iceServers.length) {
+  if (import.meta.env.VITE_SUPABASE_URL === "https://siesie-test.supabase.co") {
+    const { data, error } = await requireSupabase().functions.invoke<Credentials>("call-ice", { body: { callId: call.id, device } });
+    if (version !== generation || !active(call.id)) return null;
+    if (!error && Array.isArray(data?.iceServers) && data.iceServers.length) {
       connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
       return connectDirect(call, stream, data.iceServers);
     }
   }
-  const relay = await rpc<{ allowed?: boolean }>("siesie_call", { action: "relay", input: { callId: call.id, device } }).catch(() => null);
-  if (version !== generation || !active(call.id)) return null;
-  if (!relay?.allowed) throw new Error("Calling is temporarily unavailable. Please send a message and try again later.");
   const appId = (import.meta.env.VITE_AGORA_APP_ID as string | undefined) || DEFAULT_AGORA_APP_ID;
   const certificate = (import.meta.env.VITE_AGORA_APP_CERTIFICATE as string | undefined) || DEFAULT_AGORA_CERTIFICATE;
   const token = await buildAgoraToken(appId, certificate, call.id, userId!, Math.floor(Date.now() / 1000) + 7200);

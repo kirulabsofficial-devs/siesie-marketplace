@@ -1,7 +1,0 @@
-{
-    "imports": {
-      "express": "npm:express",
-      "@std/": "jsr:@std/"
-    }
-  }
-  

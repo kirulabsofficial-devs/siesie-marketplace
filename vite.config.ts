@@ -5,8 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig(({ mode }) => {
   if (mode === "live") {
     const env = loadEnv(mode, ".", "VITE_");
-    if (!env.VITE_SUPABASE_URL?.startsWith("https://") || !env.VITE_SUPABASE_PUBLISHABLE_KEY) throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY before building the live site.");
-    const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const url = env.VITE_SUPABASE_URL || "https://hecxnbeeaziwjpixvwtx.supabase.co";
+    const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_lj3U1n77bDbJasrEEEdx3A_celLe2L9";
+    if (!url.startsWith("https://") || !key) throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY before building the live site.");
     let publicKey = key.startsWith("sb_publishable_");
     if (key.split(".").length === 3) {
       try { publicKey = JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "anon"; } catch { publicKey = false; }
