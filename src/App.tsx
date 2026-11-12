@@ -39,12 +39,16 @@ function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const session = useDb((d) => d.session);
   const { ready, error } = useSessionState();
   const { pathname, search } = useLocation();
-  if (!ready) return <div className="session-loading" role="status">Opening your workspace…</div>;
+  if (!ready) return <h1 className="session-loading" role="status">Opening your workspace…</h1>;
   if (error && !session) return <div className="session-loading" role="alert">{error}<button className="message-link" onClick={() => void refreshSession()}>Try again</button></div>;
   if (session?.role !== role) {
     return <Navigate to={`/login?as=${role}&next=${encodeURIComponent(pathname + search)}`} replace />;
   }
   return <>{children}</>;
+}
+
+if (typeof window !== "undefined") {
+  void refreshSession();
 }
 
 /*

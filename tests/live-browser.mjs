@@ -255,6 +255,8 @@ try {
   adminPage.on('pageerror',error=>errors.push(error.message));
   lastPage=adminPage;
   await adminPage.goto(base+'/login');
+  await adminPage.getByRole('button',{name:/Continue as professional/i}).waitFor();
+  await adminPage.getByRole('button',{name:/Continue as customer/i}).click();
   await adminPage.getByLabel('Email address',{exact:true}).fill('admin@example.test');
   await adminPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
   await adminPage.getByRole('button',{name:'Log in',exact:true}).click();

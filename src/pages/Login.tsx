@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, CircleAlert, LocateFixed, MessageSquareText, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, CircleAlert, LocateFixed, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
 import type { Role } from "../data/types";
 import { AREAS, BRAND, DEMO_OTP } from "../config";
 import { registerCustomer, signInWithCode, useSessionState } from "../data/store";
-import { Avatar, Button, Field, Tile } from "../components/ui";
+import { Avatar, Button, Field, LinkButton, Tile } from "../components/ui";
 import { detectLocation, useGeoState } from "../lib/geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 import { phone as fmtPhone } from "../lib/format";
@@ -12,7 +12,7 @@ import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
 import { KenteBand } from "../components/Kente";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
-import { LiveLogin } from "./LiveLogin";
+import { LiveLogin, RoleSelectionScreen } from "./LiveLogin";
 
 const HOME: Record<Role, string> = { customer: "/jobs", worker: "/work", admin: "/admin" };
 
@@ -25,9 +25,9 @@ const STEPS: Array<{ id: Step; label: string }> = [
 ];
 
 const DEMO_ACCOUNTS = [
-  { role: "Customer", name: "Ama Owusu", phone: "0244123456" },
-  { role: "Worker", name: "Kwame Asante", phone: "0245550101" },
-  { role: "Admin", name: "Adjoa Sarpong", phone: "0302000000" },
+  { role: "Customer", roleId: "customer" as const, name: "Ama Owusu", phone: "0244123456" },
+  { role: "Worker", roleId: "worker" as const, name: "Kwame Asante", phone: "0245550101" },
+  { role: "Admin", roleId: "admin" as const, name: "Adjoa Sarpong", phone: "0302000000" },
 ];
 
 export function Login() {
@@ -36,12 +36,16 @@ export function Login() {
 
 function DemoLogin() {
   useTitle(`Log in · ${BRAND.name}`);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { pending } = useSessionState();
   const requestedNext = params.get("next");
   const next = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.includes("\\") ? requestedNext : null;
   const as = params.get("as") as Role | null;
+
+  const hasExplicitRole = Boolean(as) || Boolean(next);
+  const selectedRole: "customer" | "worker" =
+    as === "worker" || next?.startsWith("/work") || next === "/join" ? "worker" : "customer";
 
   const [step, setStep] = useState<Step>("phone");
   const [number, setNumber] = useState("");
@@ -50,6 +54,27 @@ function DemoLogin() {
   const { location: geoLocation, status: geoStatus } = useGeoState();
   const [area, setArea] = useState(() => geoLocation?.area ?? "");
   const [error, setError] = useState<string | null>(null);
+
+  function selectRole(nextRole: "customer" | "worker") {
+    const updated = new URLSearchParams(params);
+    updated.set("as", nextRole);
+    setParams(updated);
+    setStep("phone");
+    setError(null);
+  }
+
+  function clearRoleSelection() {
+    const updated = new URLSearchParams(params);
+    updated.delete("as");
+    updated.delete("next");
+    setParams(updated);
+    setStep("phone");
+    setError(null);
+  }
+
+  if (!hasExplicitRole) {
+    return <RoleSelectionScreen onSelect={selectRole} />;
+  }
 
   function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -90,13 +115,23 @@ function DemoLogin() {
 
   // "new" only ever follows a successful code check, so it counts as step 3.
   const stepIndex = STEPS.findIndex((s) => s.id === step);
+  const sortedAccounts = [...DEMO_ACCOUNTS].sort((a, b) => (a.roleId === selectedRole ? -1 : b.roleId === selectedRole ? 1 : 0));
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14">
-      <Link to="/" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-soft hover:bg-grout hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden />
-        Back to {BRAND.name}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link to="/" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-soft hover:bg-grout hover:text-ink">
+          <ArrowLeft className="size-4" aria-hidden />
+          Back to {BRAND.name}
+        </Link>
+        <button
+          type="button"
+          onClick={clearRoleSelection}
+          className="press rounded-full px-3 py-2 text-xs font-bold text-ink-soft hover:bg-grout hover:text-cobalt"
+        >
+          Change account type
+        </button>
+      </div>
 
       <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-start">
         {/* Woven header on the card. overflow-hidden clips the band to the
@@ -104,6 +139,33 @@ function DemoLogin() {
         <Tile as="div" className="min-w-0 overflow-hidden p-0">
           <KenteBand className="h-6 w-full" />
           <div className="p-6 sm:p-8">
+          <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-xl bg-grout p-1" role="group" aria-label="Account type">
+            <button
+              type="button"
+              onClick={() => selectRole("customer")}
+              aria-pressed={selectedRole === "customer"}
+              className={cn(
+                "press inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors",
+                selectedRole === "customer" ? "bg-white text-cobalt shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
+              )}
+            >
+              <UserRound className="size-3.5" aria-hidden />
+              Customer
+            </button>
+            <button
+              type="button"
+              onClick={() => selectRole("worker")}
+              aria-pressed={selectedRole === "worker"}
+              className={cn(
+                "press inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors",
+                selectedRole === "worker" ? "bg-white text-cobalt shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
+              )}
+            >
+              <BriefcaseBusiness className="size-3.5" aria-hidden />
+              Professional
+            </button>
+          </div>
+
           {/* Progress. Three short steps stated up front beats a form that
               keeps producing one more screen. */}
           <ol className="mb-7 flex flex-wrap items-center gap-2" aria-label="Sign-in progress">
@@ -147,8 +209,13 @@ function DemoLogin() {
             {step === "phone" && (
               <form onSubmit={sendCode} className="flex flex-col gap-5" noValidate>
                 <div>
-                  <h1 className="display text-[1.875rem]">Log in or sign up</h1>
-                  <p className="mt-2 text-ink-soft">Explore with a sample account and the demo code 123456. No SMS is sent.</p>
+                  <p className="eyebrow text-cobalt">{selectedRole === "worker" ? "Professional portal" : "Customer account"}</p>
+                  <h1 className="display mt-1 text-[1.875rem]">Log in or sign up</h1>
+                  <p className="mt-2 text-ink-soft">
+                    {selectedRole === "worker"
+                      ? "Sign in to your professional workspace with a sample account and the demo code 123456."
+                      : "Explore with a sample account and the demo code 123456. No SMS is sent."}
+                  </p>
                 </div>
                 <Field label="Phone number" error={error}>
                   {(p) => (
@@ -168,10 +235,21 @@ function DemoLogin() {
                   Send code
                 </Button>
                 <p className="text-sm text-ink-soft">
-                  Tiler, cleaner or handyman?{" "}
-                  <Link to="/join" className="font-bold text-cobalt underline underline-offset-4">
-                    Register as a worker
-                  </Link>
+                  {selectedRole === "worker" ? (
+                    <>
+                      New professional on {BRAND.name}?{" "}
+                      <Link to="/join" className="font-bold text-cobalt underline underline-offset-4">
+                        Complete your worker application
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      Tiler, cleaner or handyman?{" "}
+                      <Link to="/join" className="font-bold text-cobalt underline underline-offset-4">
+                        Register as a worker
+                      </Link>
+                    </>
+                  )}
                 </p>
               </form>
             )}
@@ -218,7 +296,29 @@ function DemoLogin() {
               </form>
             )}
 
-            {step === "new" && (
+            {step === "new" && selectedRole === "worker" && (
+              <div className="flex flex-col gap-5">
+                <div>
+                  <p className="eyebrow text-cobalt">Professional portal</p>
+                  <h1 className="display mt-1 text-[1.875rem]">Register as a pro</h1>
+                  <p className="mt-2 text-ink-soft">
+                    <span className="figure">{fmtPhone(number)}</span> isn't registered as a professional yet. Set up your services, areas and Ghana Card verification to start receiving requests.
+                  </p>
+                </div>
+                <LinkButton to="/join" size="lg">
+                  Continue to professional registration
+                </LinkButton>
+                <button
+                  type="button"
+                  onClick={() => selectRole("customer")}
+                  className="press self-start text-sm font-bold text-cobalt underline underline-offset-4"
+                >
+                  Create a customer account instead
+                </button>
+              </div>
+            )}
+
+            {step === "new" && selectedRole !== "worker" && (
               <form onSubmit={createAccount} className="flex flex-col gap-5" noValidate>
                 <div>
                   <h1 className="display text-[1.875rem]">Create your account</h1>
@@ -295,11 +395,14 @@ function DemoLogin() {
               Tap one to fill the number. The code is always <span className="figure font-bold text-ink">{DEMO_OTP}</span>.
             </p>
             <ul className="mt-4 flex flex-col gap-2">
-              {DEMO_ACCOUNTS.map((a) => (
+              {sortedAccounts.map((a) => (
                 <li key={a.phone}>
                   <button
                     type="button"
-                    className="press flex w-full items-center gap-3 rounded-[var(--radius-tile)] border border-slate-100 bg-tile-dim p-3 text-left hover:border-cobalt-edge hover:bg-cobalt-wash"
+                    className={cn(
+                      "press flex w-full items-center gap-3 rounded-[var(--radius-tile)] border p-3 text-left hover:border-cobalt-edge hover:bg-cobalt-wash",
+                      a.roleId === selectedRole ? "border-cobalt-edge bg-cobalt-wash/50" : "border-slate-100 bg-tile-dim",
+                    )}
                     onClick={() => {
                       setNumber(a.phone);
                       setStep("phone");
