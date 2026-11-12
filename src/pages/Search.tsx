@@ -98,8 +98,7 @@ export function Search() {
         </form>
         <button className="discovery-filter-button" onClick={() => setFilterModalOpen(true)} aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}><SlidersHorizontal size={18} aria-hidden /><span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span></button>
       </div>
-      <ServiceRail />
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
           onClick={handleUseMyLocation}
@@ -121,7 +120,8 @@ export function Search() {
         )}
         {query && <button className="inline-flex min-h-10 items-center gap-2 rounded-full bg-grout px-3" onClick={() => setParam("q", null)} aria-label={`Remove search term ${query}`}>{query}<X size={13} aria-hidden /></button>}
       </div>
-      {geoError && <p role="status" className="rounded-xl bg-kiln-wash px-3.5 py-2.5 text-xs font-bold text-kiln-deep">{geoError}</p>}
+      {geoError && <p role="status" className="mt-2 rounded-xl bg-kiln-wash px-3.5 py-2.5 text-xs font-bold text-kiln-deep">{geoError}</p>}
+      <ServiceRail />
       <section aria-label="Professional search results"><div className="discovery-results-bar"><h2 aria-live="polite">{results.length} {results.length === 1 ? "professional" : "professionals"} found</h2><label htmlFor="sort-results">Sort by<select id="sort-results" value={sort} onChange={e => setParam("sort", e.target.value)}>{SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label></div>
         {results.length ? <div className="pro-grid">{results.map(({ w, stats, distanceKm }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} />)}</div> : <EmptyState title="No professionals match your search." body="Try a different service or neighbourhood, or clear your filters to meet everyone." action={<Button onClick={resetAll}>Reset all filters</Button>} />}
       </section>

@@ -70,10 +70,19 @@ function HomeHero() {
     <section className="home-hero market-section" aria-label="Find help for your home">
       <div className="hero-search-row">
         <p className="home-greeting">A little help.<br /><strong>A lot more living.</strong></p>
-        <form className="home-search" onSubmit={search} role="search">
-          <label className="home-search-service" htmlFor="home-service"><Search size={21} aria-hidden /><span><span className="search-label">What does your home need?</span><input id="home-service" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search cleaning, tiling, repairs…" /></span></label>
-          <div className="home-search-bottom"><label className="home-search-area" htmlFor="home-area"><MapPin size={18} aria-hidden /><select id="home-area" aria-label="Service location" value={area} onChange={e => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}><option value="">Choose your area</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select><ChevronDown size={14} aria-hidden /></label><button type="submit">Find a pro <ArrowRight size={17} aria-hidden /></button></div>
-        </form>
+        <div className="flex min-w-0 flex-1 max-w-[795px] flex-col gap-2 max-[1100px]:max-w-none">
+          <form className="home-search" onSubmit={search} role="search">
+            <label className="home-search-service" htmlFor="home-service"><Search size={21} aria-hidden /><span><span className="search-label">What does your home need?</span><input id="home-service" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search cleaning, tiling, repairs…" /></span></label>
+            <div className="home-search-bottom"><label className="home-search-area" htmlFor="home-area"><MapPin size={18} aria-hidden /><select id="home-area" aria-label="Service location" value={area} onChange={e => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}><option value="">Choose your area</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select><ChevronDown size={14} aria-hidden /></label><button type="submit">Find a pro <ArrowRight size={17} aria-hidden /></button></div>
+          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleLocate} disabled={status === "locating"} className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-wash px-3 py-1 text-xs font-bold text-cobalt hover:bg-cobalt-edge">
+              <LocateFixed size={12} aria-hidden />
+              {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
+            </button>
+            {geoError && <p role="status" className="text-xs font-semibold text-ink-soft">{geoError}</p>}
+          </div>
+        </div>
       </div>
       <div className="hero-stage on-cobalt">
         <div className="hero-copy">
@@ -97,12 +106,7 @@ function HomeHero() {
         <Link to="/search?service=cleaning">Deep cleaning <ArrowUpRight size={12} aria-hidden /></Link>
         <Link to="/search?service=tiling">Bathroom tiling <ArrowUpRight size={12} aria-hidden /></Link>
         <Link to="/search?service=maintenance&q=plumbing">Plumbing <ArrowUpRight size={12} aria-hidden /></Link>
-        <button type="button" onClick={handleLocate} disabled={status === "locating"} className="inline-flex items-center gap-1 rounded-full bg-cobalt-wash px-3 py-1 text-xs font-bold text-cobalt hover:bg-cobalt-edge">
-          <LocateFixed size={12} aria-hidden />
-          {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
-        </button>
       </div>
-      {geoError && <p role="status" className="mt-2 text-xs font-semibold text-ink-soft">{geoError}</p>}
     </section>
   );
 }
