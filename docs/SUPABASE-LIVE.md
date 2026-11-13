@@ -2,6 +2,8 @@
 
 The live code supports email/password accounts, customer and professional roles, shared bookings and quotes, private messages, read receipts, notifications, professional verification and private image uploads. The customer and pro inboxes also support bidirectional voice/video calls with incoming-call dialogs across the app, accept/decline, mute, camera toggle and hang-up.
 
+**Changes on 13 November 2026 that need deploying** (details in [LIVE-RELEASE.md](LIVE-RELEASE.md)): call tokens are again signed only by the `call-ice` function, which now requires its two Agora secrets; two new migrations add rate limits, retention and money checks; the payment functions gained a per-person cooldown. Until `call-ice` is redeployed with `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` set, calls from the new frontend will report "Calling is temporarily unavailable".
+
 **Connection status (22 September 2026):** project `hecxnbeeaziwjpixvwtx` and its public key are configured in ignored `.env.local`. All three database migrations are installed remotely; all 15 SQL function bodies match the tested source and all Siesie tables have RLS enabled. Public snapshot access succeeds, while anonymous access to profiles, messages and calls is rejected. The `call-ice` Edge Function is deployed. Site URL, login redirects and `SITE_ORIGINS` are configured for `https://siesie.app`. TURN credentials and custom SMTP still need setup, and the live frontend still needs deployment. Automated integration tests use an isolated local PostgreSQL database and simulated Auth HTTP responses; they are not evidence of live email delivery or Internet call reliability.
 
 ## 1. Database and accounts
@@ -45,7 +47,12 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 A legacy public `anon` key is also accepted. Never use a secret/service-role key, database password, TURN token or payment secret here: Vite variables are included in the browser bundle. Local development uses the same values in ignored `.env.local`.
 
-The root `vercel.json` now selects `npm run build:live` and `live-dist`, with SPA rewrites for direct links. Redeploy after adding the variables and applying the migrations. The build stops with a setup error if the connection values are missing; it cannot silently switch to demo authentication.
+The root `vercel.json` now selects `npm run build:live` and `live-dist`, with SPA rewrites for direct links. Redeploy after adding the variables and applying the migrations. The build can never switch to demo authentication.
+
+Which project a build talks to is decided in one place, `vite.config.ts`:
+
+- **Production build** (`npm run build:live`, Vercel): uses the two variables. If neither is set it uses the production project's public details and prints a warning, so a deployment does not fail over a missing dashboard setting. Setting only one of the two is an error.
+- **Development server** (`npm run dev:live`): starts only when both variables are in `.env.local` (or `.env`). It never falls back to production, so local work cannot reach real accounts unless you point it there on purpose. For day-to-day development, point it at a separate Supabase project.
 
 For Vercel Drop, run `npm run build:live` locally with those values, then upload **live-dist** (also packaged as `Siesie-Live-Vercel.zip`). It contains the static site and routing configuration; your laptop is not the backend. The old `Siesie-Vercel.zip`/`vercel-dist` remain prototypes and do not contain the live integration.
 
@@ -63,7 +70,11 @@ AGORA_APP_CERTIFICATE=your-agora-app-certificate
 SITE_ORIGINS=https://YOUR_DOMAIN
 ```
 
-`SITE_ORIGINS` accepts comma-separated exact origins for approved production/preview deployments. For local testing include `http://localhost:5178` or `http://127.0.0.1:5178` as used. Never put the App Certificate in a `VITE_` variable or the repository. The App ID is public; `VITE_AGORA_APP_ID` is an optional frontend fallback. Agora usage beyond its free monthly minutes is charged by Agora.
+`SITE_ORIGINS` accepts comma-separated exact origins for approved production/preview deployments. Listing a site with or without `www.` allows both forms (`https://siesie.app` also allows `https://www.siesie.app`); any other address, including each Vercel preview URL you want calls and payments to work on, must be listed. For local testing include `http://localhost:5178` or `http://127.0.0.1:5178` as used. If `SITE_ORIGINS` is empty, every browser request is refused. Agora usage beyond its free monthly minutes is charged by Agora.
+
+**The App Certificate is a signing secret.** Anyone who has it can create a token for any call. It belongs in Edge Function secrets and nowhere else: not in a `VITE_` variable, not in the repository, not in browser code. `call-ice` has no built-in value; without both secrets it answers 503 and calls are unavailable. The App ID is public; `VITE_AGORA_APP_ID` is an optional frontend fallback. `npm run test:consistency` fails if a certificate or App ID is ever written into `src/` or `supabase/functions/` again.
+
+> **Rotate the certificate that was in the code.** On 12 November 2026 the App Certificate was committed to this repository and compiled into the live browser build. Treat it as public, including in the repository's history. In the [Agora Console](https://console.agora.io), open the project's certificate settings and replace it: enable a secondary certificate, make it the primary, then delete the old one. Save the new value as the `AGORA_APP_CERTIFICATE` secret and redeploy `call-ice`. Until this is done, the old certificate still opens calls for anyone who copied it.
 
 Deploy the authenticated token function:
 
@@ -71,7 +82,13 @@ Deploy the authenticated token function:
 supabase functions deploy call-ice
 ```
 
-Keep JWT verification enabled. The function validates the current user and requires an active call belonging to that user/device before issuing a two-hour Agora token that only opens that call's channel for that user. It limits token grants to three per participant per call. Calls end after one hour. Call invitations time out after 45 seconds. A missing participant heartbeat ends the call after 90 seconds. Starting calls is limited to eight attempts in five minutes per account. If the function returns no Agora token, the app falls back to a direct WebRTC connection signalled through Supabase (used by the automated browser tests).
+Keep JWT verification enabled. The function validates the current user and requires an active call belonging to that user/device before issuing a two-hour Agora token that only opens that call's channel for that user. It limits token grants to three per participant per call. Calls end after one hour. Call invitations time out after 45 seconds. A missing participant heartbeat ends the call after 90 seconds. Starting calls is limited to eight attempts in five minutes per account.
+
+If `call-ice` refuses or fails, the call ends with "Calling is temporarily unavailable" and the browser console names the reason the function gave (origin not allowed, not configured, not signed in). There is no other way to obtain a token. A direct WebRTC connection signalled through Supabase is used only when the function returns ICE servers instead of a token, which the automated browser tests do.
+
+The other person's voice is played by Agora's own player and their picture by the call window. The Agora SDK is downloaded when a call starts, not with the first page. While no call is active, each open page checks for an incoming call every three seconds; during a call it checks every 1.5 seconds.
+
+`npm run test:agora` makes a real voice and video call between two browsers through your Agora project, using `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` from the environment or the ignored `.env`. Run it after changing the secrets or the call code. It simulates Supabase, so it does not check the deployed function, its secrets or `SITE_ORIGINS`; test those with two signed-in devices.
 
 Customers open **Messages**, choose a professional, then tap the phone or camera button. Professionals use the same buttons in their customer conversations. Both participants must be signed in with the site open. Incoming calls show a dialog on any page. This version has no background push notifications, closed-browser ringing, call recording or PSTN/telephone dialing. Browsers may pause background tabs; a visible tab is the reliable path. Permission prompts are shown only when initiating or accepting a call. Decline, hang-up, logout and page exit release camera/microphone tracks. A reload does not resume an answered call on a different device.
 
@@ -182,12 +199,37 @@ Supabase's built-in mailer only allows a few emails an hour, so send Auth emails
 
 `npm run email:auth` regenerates the two template files after a design change.
 
+## 7. Limits, housekeeping and money checks
+
+Added on 13 November 2026. In the SQL editor run `supabase/migrations/202611130001_hardening.sql`, then `supabase/migrations/202611130002_money_checks.sql`, each once, after every earlier migration. Then redeploy `paystack-checkout`, `paystack-payouts` (`--no-verify-jwt`), `siesie-mail` (`--no-verify-jwt`) and `call-ice`, which share the updated code.
+
+**Limits per account**
+
+| What | Limit | Message shown |
+| --- | --- | --- |
+| Booking requests waiting for a pro's answer | 10 at once | "You have 10 requests waiting for a reply…" |
+| Booking requests sent | 30 an hour | "That is a lot of booking requests in a short time…" |
+| New messages | 30 a minute (retries of a sent message don't count) | "You are sending messages very quickly…" |
+| New conversations started by a customer | 30 an hour | "You have started a lot of conversations…" |
+| Payout queue nudges (`paystack-payouts`, action `process`) | 1 every 10 seconds | none; the scheduled run covers it |
+| Payment re-checks (`paystack-checkout`, `verify`) | 1 every 2 seconds | none; answered "not paid yet" |
+
+The last two use `public.siesie_throttle`, which only the service role can call. If that function is missing the Edge Functions carry on without the cooldown, so the functions can be deployed before or after the migration.
+
+**Money checks.** The second migration makes the database itself refuse a booking whose amounts don't add up: a payment that differs from the quote, a payout whose commission and net don't sum to the amount released or that exceeds what was paid, a refund larger than the payment, or work started without a recorded payment. One Paystack payment can belong to one booking, and one manual transaction ID can settle one payout even if two admins record at the same moment. If an existing row breaks a rule the migration is refused and nothing in it is applied; look at that row before trying again. The first migration does not depend on the second.
+
+**Housekeeping.** `public.siesie_maintenance()` finishes calls nobody came back to and removes finished calls' connection details, call records older than 90 days, notices read more than 90 days ago (any notice after a year), and the delivery log of emails sent over 180 days ago. Bookings, payments, payouts, refunds, messages and accounts are never touched. Nothing runs it until you schedule it: check the periods against your privacy notice, then run `supabase/maintenance.sql` once. The periods can be changed there.
+
+**Friendlier errors.** Only messages written by Siesie's own SQL functions are shown to people. Anything else from the database (a date that would not parse, a broken rule, a timeout) is logged by the Edge Functions and replaced with a plain sentence. The rule is in `supabase/functions/_shared/errors.ts` and is shared with the browser.
+
+**Lighter polling.** An open inbox still checks for messages every two seconds. Other pages check every six seconds for the unread badge, and the contact list is fetched only when an inbox opens. Reading a conversation no longer locks its row. The snapshot returns a person's 100 most recent notices. This reduces load; it does not replace push delivery, which would need Supabase Realtime.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.
 - Identity images and booking/dispute images are in a private bucket. Access is limited to the owner, relevant booking participants (job images only), and admins. Signed URLs last five minutes. Public portfolio images go in a separate bucket.
 - Live job, document and profile data stay in memory. Only the Supabase login session is persisted by the Auth SDK; demo state never authorizes a live request.
-- Chat and call signaling are polled while the app is open. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. For retention, schedule a privileged database job to clear signals for expired calls that neither party reopens, and purge old call metadata under your retention policy.
+- Chat and call signaling are polled while the app is open. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. Signals for expired calls that neither party reopens, and old call metadata, are cleared by the scheduled housekeeping in section 7.
 - One device can own each side of an answered call. Other tabs cannot send signals, obtain relay credentials or end that device's call.
 - Browsers never record a payment, payout or refund. Only Edge Functions holding the service-role key can call `siesie_payments`, and they act only on Paystack's answers: webhooks must carry a valid signature, every charge is re-verified with Paystack, and each update applies once however often Paystack retries. The one exception is a manual payout: it is recorded on a signed-in admin's word, through the same Edge Function, and only while the payout is waiting in manual mode. Checkout and transfer tables are not readable from the browser.
 - Payouts and refunds rely on Paystack's records for reconciliation. Compare Paystack's transactions and transfers with Admin → Transactions regularly.
@@ -196,15 +238,19 @@ Supabase's built-in mailer only allows a few emails an hour, so send Auth emails
 
 ```powershell
 npm run typecheck
+npm run test:consistency
 npm run test:supabase
 npm run test:payments
 npm run test:live
+npm run test:agora
 npm test
 npm run test:vercel
 ```
 
-`test:supabase` runs real PostgreSQL migrations and permission/state checks in PGlite. `test:payments` runs the payment Edge Functions' shared logic against those migrations and a scripted fake Paystack: checkout, webhook signatures, replays, refunds, payouts, failed and unanswered transfers, expired inspection windows and dispute splits. `test:live` builds the live frontend using explicitly fake test connection values in `test-results/live-build`, mocks Supabase HTTP auth, and routes RPCs to that local database. It checks independent account sessions, shared messages, the Paystack checkout round trip, both call directions, real browser audio/video packets on loopback, media controls, decline and cleanup. Its test-only ICE override does not enter the shipped app. Never deploy `test-results/live-build`.
+`npm run test:fast` runs the first four and the local API tests in under a minute. GitHub Actions (`.github/workflows/ci.yml`) runs everything except `test:agora` on each push to `main` and each pull request.
 
-After connecting the real services, test sign-up + email confirmation + password reset, pro registration + document approval, shared bookings/messages, and calls in both directions on two devices on different networks. Check decline, denied permissions, logout during a call, offline recovery, protected deep links, and cross-account private-file access. Check relay credentials are issued and calls use a relay candidate. These deployment checks remain outstanding.
+`test:consistency` checks that the service list is the same in the frontend, the local server and the SQL; that every area has coordinates; that `install.sql` matches the migrations; and that no signing secret or production address is written into shipped code. `test:supabase` runs real PostgreSQL migrations and permission/state checks in PGlite, including the rate limits, money checks and housekeeping. `test:payments` runs the payment Edge Functions' shared logic against those migrations and a scripted fake Paystack: checkout, webhook signatures, replays, refunds, payouts, failed and unanswered transfers, expired inspection windows and dispute splits. `test:live` builds the live frontend using explicitly fake test connection values in `test-results/live-build`, mocks Supabase HTTP auth, and routes RPCs to that local database. It checks independent account sessions, shared messages, the Paystack checkout round trip, both call directions, real browser audio/video packets on loopback, media controls, decline and cleanup. Its test-only ICE override does not enter the shipped app. Never deploy `test-results/live-build`.
 
-References: [Supabase email/password authentication](https://supabase.com/docs/guides/auth/passwords), [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Edge Function authentication](https://supabase.com/docs/guides/functions/auth), [Cloudflare TURN credentials](https://developers.cloudflare.com/realtime/turn/generate-credentials/).
+After connecting the real services, test sign-up + email confirmation + password reset, pro registration + document approval, shared bookings/messages, and calls in both directions on two devices on different networks. Check decline, denied permissions, logout during a call, offline recovery, protected deep links, and cross-account private-file access. Check that `call-ice` issues a token on every address people use (with and without `www.`). These deployment checks remain outstanding.
+
+References: [Supabase email/password authentication](https://supabase.com/docs/guides/auth/passwords), [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Edge Function authentication](https://supabase.com/docs/guides/functions/auth).

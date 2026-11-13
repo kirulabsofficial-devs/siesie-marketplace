@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
-import AgoraRTC, { type IAgoraRTCClient, type ILocalAudioTrack, type ILocalTrack, type ILocalVideoTrack } from "agora-rtc-sdk-ng";
+import type { IAgoraRTCClient, ILocalAudioTrack, ILocalTrack, ILocalVideoTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng";
 import { requireSupabase } from "./supabase";
 import { rpc } from "./supabaseStore";
+import { isStaleCode } from "../lib/updates";
 
 /*
  * Calls. Supabase (`siesie_call`) owns the call itself: who is calling whom, ringing,
@@ -9,8 +10,11 @@ import { rpc } from "./supabaseStore";
  * the `call-ice` Edge Function checks the caller belongs to the call and returns a
  * short-lived Agora token for channel = call id, account = user id.
  *
- * If the function returns no Agora token (Agora not configured, or a local test harness),
- * the call falls back to a direct WebRTC connection signalled through `siesie_call`.
+ * Tokens are only ever signed by that function. The Agora App Certificate is the signing
+ * secret, so it must never appear in this file, a VITE_ variable or the browser bundle.
+ *
+ * If the function returns ICE servers instead of a token (a local test harness), the call
+ * uses a direct WebRTC connection signalled through `siesie_call`.
  */
 
 export type CallMode = "voice" | "video";
@@ -37,22 +41,30 @@ let generation = 0;
 let pc: RTCPeerConnection | null = null;
 let agora: IAgoraRTCClient | null = null;
 let agoraTracks: { audio: ILocalAudioTrack | null; video: ILocalVideoTrack | null } = { audio: null, video: null };
+let remoteAudio: IRemoteAudioTrack | null = null;
+/** Whether the other person is in the Agora channel right now. */
+let peerPresent = false;
 let cursor = 0;
 let queuedCandidates: RTCIceCandidateInit[] = [];
 let polling = false;
 let lastSuccess = Date.now();
 let connectionTimer: ReturnType<typeof setTimeout> | undefined;
 let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let absenceTimer: ReturnType<typeof setTimeout> | undefined;
 let signalQueue = Promise.resolve();
 const failures = new Set<string>();
+const UNAVAILABLE = "Calling is temporarily unavailable. Please send a message and try again later.";
+const AUTOPLAY_HINT = "Tap anywhere on this page to hear the call.";
 const endedStatus = (call: Call) => call.state === "declined" ? "Call declined" : call.state === "missed" ? "No answer. Try a message instead." : "Call ended";
 const active = (id: string) => state.call?.id === id;
 const request = (action: string, input: Record<string, unknown> = {}) => rpc<Reply>("siesie_call", { action, input: { ...input, device } });
 const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((track) => track.stop());
 
 function releaseMedia() {
-  clearTimeout(connectionTimer); clearTimeout(disconnectTimer);
+  clearTimeout(connectionTimer); clearTimeout(disconnectTimer); clearTimeout(absenceTimer);
   if (pc) { pc.onicecandidate = null; pc.ontrack = null; pc.onconnectionstatechange = null; pc.close(); pc = null; }
+  try { remoteAudio?.stop(); } catch { /* already stopped */ }
+  remoteAudio = null; peerPresent = false;
   if (agora) { const client = agora; agora = null; client.removeAllListeners(); void client.leave().catch(() => { /* already gone */ }); }
   for (const track of [agoraTracks.audio, agoraTracks.video]) { try { track?.close(); } catch { /* already closed */ } }
   agoraTracks = { audio: null, video: null };
@@ -68,6 +80,8 @@ function friendly(error: unknown): string {
     if (error.name === "NotFoundError") return "No microphone or camera was found. Connect a device and try again.";
     if (error.name === "NotReadableError") return "Your microphone or camera is being used elsewhere. Close the other app and try again.";
   }
+  // After a new release, a tab that was left open can point at files that no longer exist.
+  if (isStaleCode(error)) return "Calling needs the latest version of Siesie. Refresh this page and try again.";
   return error instanceof Error ? error.message : "The call could not connect. Please try again.";
 }
 function endRemotely(call: Call) {
@@ -97,7 +111,7 @@ async function getMedia(mode: CallMode) {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: mode === "video" ? { facingMode: "user", width: { ideal: 960 }, height: { ideal: 540 } } : false });
 }
 function connected() {
-  clearTimeout(connectionTimer); clearTimeout(disconnectTimer);
+  clearTimeout(connectionTimer); clearTimeout(disconnectTimer); clearTimeout(absenceTimer);
   set({ connected: true, status: "Connected", busy: false });
 }
 /** Replaces the remote track of one kind, giving React a new stream to render. */
@@ -108,60 +122,24 @@ function setRemoteTrack(kind: "audio" | "video", track: MediaStreamTrack | null)
 
 // ── Agora RTC media ─────────────────────────────────────────────────────────
 
-const DEFAULT_AGORA_APP_ID = "45f80466ae504b1e99614c1908ff3a05";
-const DEFAULT_AGORA_CERTIFICATE = "d6e120acdc9744bfb2cf8bc8d9e5b3cd";
-
-async function buildAgoraToken(appId: string, certificate: string, channel: string, account: string, expireTs: number): Promise<string> {
-  const enc = new TextEncoder();
-  const crcTable = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    crcTable[i] = c >>> 0;
-  }
-  const crc32 = (str: string) => {
-    const bytes = enc.encode(str);
-    let crc = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-    return (crc ^ 0xffffffff) >>> 0;
-  };
-  const salt = Math.floor(Math.random() * 0xffffffff) >>> 0;
-  const ts = (Math.floor(Date.now() / 1000) + 24 * 3600) >>> 0;
-  const m = new Uint8Array(4 + 4 + 2 + 4 * (2 + 4));
-  const mv = new DataView(m.buffer);
-  mv.setUint32(0, salt, true);
-  mv.setUint32(4, ts, true);
-  mv.setUint16(8, 4, true);
-  [1, 2, 3, 4].forEach((k, idx) => {
-    mv.setUint16(10 + idx * 6, k, true);
-    mv.setUint32(12 + idx * 6, expireTs >>> 0, true);
-  });
-  const appBytes = enc.encode(appId);
-  const chanBytes = enc.encode(channel);
-  const uidBytes = enc.encode(String(account));
-  const toSign = new Uint8Array(appBytes.length + chanBytes.length + uidBytes.length + m.length);
-  toSign.set(appBytes, 0);
-  toSign.set(chanBytes, appBytes.length);
-  toSign.set(uidBytes, appBytes.length + chanBytes.length);
-  toSign.set(m, appBytes.length + chanBytes.length + uidBytes.length);
-  const key = await crypto.subtle.importKey("raw", enc.encode(certificate), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, toSign));
-  const content = new Uint8Array(2 + sig.length + 4 + 4 + 2 + m.length);
-  const cv = new DataView(content.buffer);
-  let pos = 0;
-  cv.setUint16(pos, sig.length, true); pos += 2;
-  content.set(sig, pos); pos += sig.length;
-  cv.setUint32(pos, crc32(channel), true); pos += 4;
-  cv.setUint32(pos, crc32(String(account)), true); pos += 4;
-  cv.setUint16(pos, m.length, true); pos += 2;
-  content.set(m, pos);
-  let bin = "";
-  for (let i = 0; i < content.length; i++) bin += String.fromCharCode(content[i]);
-  return "006" + appId + btoa(bin);
+// The Agora SDK is large, so it is downloaded when a call starts, not with the rest of the site.
+type AgoraSdk = typeof import("agora-rtc-sdk-ng")["default"];
+let agoraSdk: Promise<AgoraSdk> | null = null;
+function loadAgora() {
+  agoraSdk ??= import("agora-rtc-sdk-ng").then((module) => module.default, (error) => { agoraSdk = null; throw error; });
+  return agoraSdk;
 }
 
 async function joinAgora(call: Call, stream: MediaStream, version: number, creds: Required<Pick<Credentials, "appId" | "token">> & Credentials) {
+  const AgoraRTC = await loadAgora();
+  if (version !== generation || !active(call.id)) return;
   AgoraRTC.setLogLevel(3);
+  // Some browsers hold audio back until the page is tapped; Agora resumes it on the next tap.
+  AgoraRTC.onAutoplayFailed = () => {
+    if (!state.call) return;
+    set({ error: AUTOPLAY_HINT });
+    window.addEventListener("pointerdown", () => { if (state.error === AUTOPLAY_HINT) set({ error: "" }); }, { once: true });
+  };
   const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
   agora = client;
   // Wrap the tracks we already opened, so mute/camera toggles and cleanup act on one set of devices.
@@ -173,31 +151,55 @@ async function joinAgora(call: Call, stream: MediaStream, version: number, creds
   };
   const peerAccount = call.callerId === userId ? call.calleeId : call.callerId;
   const isPeer = (uid: string | number) => String(uid) === peerAccount || !creds.uid;
+  const live = () => agora === client && active(call.id);
   client.on("user-joined", (user) => {
-    if (agora === client && active(call.id) && isPeer(user.uid)) connected();
+    if (!live() || !isPeer(user.uid)) return;
+    peerPresent = true;
+    connected();
   });
   client.on("user-published", async (user, mediaType) => {
-    if (agora !== client || !active(call.id) || !isPeer(user.uid) || (mediaType !== "audio" && mediaType !== "video")) return;
+    if (!live() || !isPeer(user.uid) || (mediaType !== "audio" && mediaType !== "video")) return;
     try {
       await client.subscribe(user, mediaType);
-      if (agora !== client || !active(call.id)) return;
-      const track = mediaType === "audio" ? user.audioTrack : user.videoTrack;
-      if (mediaType === "audio") user.audioTrack?.play();
-      // Playback goes through the call overlay's <audio>/<video> element, not Agora's own player.
-      if (track) setRemoteTrack(mediaType, track.getMediaStreamTrack());
-      connected();
-    } catch (error) { failCall(call.id, error); }
+    } catch {
+      // The other person switched this track off again before we attached to it (a quick
+      // mute or camera toggle). Their next publish brings it back, so the call carries on.
+      return;
+    }
+    if (!live()) return;
+    if (mediaType === "audio") {
+      // Agora plays the other person's voice itself. It is deliberately not added to the
+      // overlay's stream as well: one track through two players doubles the sound.
+      remoteAudio = user.audioTrack ?? null;
+      remoteAudio?.play();
+    } else if (user.videoTrack) {
+      setRemoteTrack("video", user.videoTrack.getMediaStreamTrack());
+    }
+    peerPresent = true;
+    connected();
   });
   client.on("user-unpublished", (user, mediaType) => {
-    if (agora === client && active(call.id) && isPeer(user.uid) && (mediaType === "audio" || mediaType === "video")) setRemoteTrack(mediaType, null);
+    if (!live() || !isPeer(user.uid)) return;
+    // With the camera off there is nothing to show, so the overlay returns to the person's name.
+    if (mediaType === "video") set({ remote: null });
+    else if (mediaType === "audio") remoteAudio = null;
+  });
+  client.on("user-left", (user) => {
+    if (!live() || !isPeer(user.uid)) return;
+    peerPresent = false; remoteAudio = null;
+    set({ remote: null });
+    // A hang-up reaches Supabase first, so ask straight away before suggesting a network problem.
+    void poll();
+    clearTimeout(absenceTimer);
+    absenceTimer = setTimeout(() => { if (live() && !peerPresent) set({ connected: false, status: "Reconnecting…" }); }, 4000);
   });
   client.on("connection-state-change", (current) => {
-    if (agora !== client || !active(call.id)) return;
+    if (!live()) return;
     if (current === "RECONNECTING") {
       set({ connected: false, status: "Reconnecting…" });
       clearTimeout(disconnectTimer);
       disconnectTimer = setTimeout(() => failCall(call.id, new Error("The connection was lost. Please call again.")), 20_000);
-    } else if (current === "CONNECTED" && state.remote?.getTracks().length) connected();
+    } else if (current === "CONNECTED" && peerPresent) connected();
   });
   // Supabase decides when the call ends; the overlay hears about it on the next sync.
   await client.join(creds.appId, creds.channel || call.id, creds.token, creds.uid || userId);
@@ -243,21 +245,25 @@ function connectDirect(call: Call, stream: MediaStream, iceServers: RTCIceServer
 
 /** Opens the media path. Returns the peer connection for the direct fallback, "agora" for Agora, or null if superseded. */
 async function prepare(call: Call, stream: MediaStream, version: number): Promise<RTCPeerConnection | "agora" | null> {
-  if (import.meta.env.VITE_SUPABASE_URL === "https://siesie-test.supabase.co") {
-    const { data, error } = await requireSupabase().functions.invoke<Credentials>("call-ice", { body: { callId: call.id, device } });
-    if (version !== generation || !active(call.id)) return null;
-    if (!error && Array.isArray(data?.iceServers) && data.iceServers.length) {
-      connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
-      return connectDirect(call, stream, data.iceServers);
-    }
-  }
-  const appId = (import.meta.env.VITE_AGORA_APP_ID as string | undefined) || DEFAULT_AGORA_APP_ID;
-  const certificate = (import.meta.env.VITE_AGORA_APP_CERTIFICATE as string | undefined) || DEFAULT_AGORA_CERTIFICATE;
-  const token = await buildAgoraToken(appId, certificate, call.id, userId!, Math.floor(Date.now() / 1000) + 7200);
+  const { data, error } = await requireSupabase().functions.invoke<Credentials>("call-ice", { body: { callId: call.id, device } });
   if (version !== generation || !active(call.id)) return null;
-  connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
-  await joinAgora(call, stream, version, { appId, token, channel: call.id, uid: userId! });
-  return "agora";
+  if (error || !data) {
+    // For whoever is setting the site up: says which step is missing (origin, secrets or deployment).
+    const reply = await (error as { context?: Response } | null)?.context?.json?.().catch(() => null);
+    console.warn("Siesie calls: the call-ice function refused or failed.", reply?.error ?? error?.message ?? "No response");
+    throw new Error(UNAVAILABLE);
+  }
+  const appId = data.appId || (import.meta.env.VITE_AGORA_APP_ID as string | undefined);
+  if (appId && data.token) {
+    connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
+    await joinAgora(call, stream, version, { ...data, appId, token: data.token });
+    return "agora";
+  }
+  if (Array.isArray(data.iceServers) && data.iceServers.length) {
+    connectionTimer = setTimeout(() => failCall(call.id, new Error("The call could not connect. Please try again.")), 75_000);
+    return connectDirect(call, stream, data.iceServers);
+  }
+  throw new Error(UNAVAILABLE);
 }
 
 export async function startCall(conversationId: string, mode: CallMode) {
@@ -363,13 +369,21 @@ async function poll() {
 }
 export function startCallSync(id: string) {
   reset(); userId = id; lastSuccess = Date.now();
-  void poll();
-  const timer = setInterval(() => { if (state.call || document.visibilityState === "visible") void poll(); }, 1500);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  // A ringing or live call needs quick signalling and heartbeats. An idle page only watches
+  // for an incoming call, which rings for 45 seconds, so it can ask half as often.
+  const tick = () => {
+    if (stopped) return;
+    if (state.call || document.visibilityState === "visible") void poll();
+    timer = setTimeout(tick, state.call || state.busy ? 1500 : 3000);
+  };
+  tick();
   const focus = () => void poll();
   const leave = () => endCall();
   window.addEventListener("focus", focus); window.addEventListener("pagehide", leave);
   return () => {
-    clearInterval(timer); window.removeEventListener("focus", focus); window.removeEventListener("pagehide", leave);
+    stopped = true; clearTimeout(timer); window.removeEventListener("focus", focus); window.removeEventListener("pagehide", leave);
     endCall(); userId = null; reset();
   };
 }

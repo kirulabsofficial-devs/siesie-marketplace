@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { createBrowserRouter, createHashRouter, Navigate, useLocation } from "react-router";
+import { useEffect, type ComponentType, type ReactNode } from "react";
+import { createBrowserRouter, createHashRouter, Navigate, useLocation, useRouteError } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Role } from "./data/types";
 import { clearLiveState, getDb, refreshSession, sweepExpiredWindows, useDb, useSessionState } from "./data/store";
@@ -7,9 +7,8 @@ import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
 import { CallOverlay } from "./components/CallOverlay";
 import { startChatSync } from "./data/chat";
+import { isStaleCode, reloadForUpdate } from "./lib/updates";
 import { PublicLayout } from "./layouts/PublicLayout";
-import { WorkerLayout } from "./layouts/WorkerLayout";
-import { AdminLayout } from "./layouts/AdminLayout";
 import { Landing } from "./pages/Landing";
 import { Search } from "./pages/Search";
 import { WorkerProfile } from "./pages/WorkerProfile";
@@ -19,21 +18,6 @@ import { Messages } from "./pages/Messages";
 import { NotFound } from "./pages/NotFound";
 import { CustomerJobs } from "./pages/customer/CustomerJobs";
 import { CustomerJob } from "./pages/customer/CustomerJob";
-import { WorkerJoin } from "./pages/worker/WorkerJoin";
-import { TermsOfService } from "./pages/TermsOfService";
-import { PrivacyPolicy } from "./pages/PrivacyPolicy";
-import { WorkerRequests } from "./pages/worker/WorkerRequests";
-import { WorkerJobs } from "./pages/worker/WorkerJobs";
-import { WorkerJob } from "./pages/worker/WorkerJob";
-import { WorkerEarnings } from "./pages/worker/WorkerEarnings";
-import { WorkerSettings } from "./pages/worker/WorkerSettings";
-import { AdminOverview } from "./pages/admin/AdminOverview";
-import { AdminVerifications } from "./pages/admin/AdminVerifications";
-import { AdminPayouts } from "./pages/admin/AdminPayouts";
-import { AdminDisputes } from "./pages/admin/AdminDisputes";
-import { AdminDispute } from "./pages/admin/AdminDispute";
-import { AdminTransactions } from "./pages/admin/AdminTransactions";
-import { AdminSettings } from "./pages/admin/AdminSettings";
 
 function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const session = useDb((d) => d.session);
@@ -47,8 +31,32 @@ function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Shown in place of a page that failed to render or load, instead of a blank screen. */
+function RouteError() {
+  const error = useRouteError();
+  const stale = isStaleCode(error);
+  // A new release replaced the files this tab was using: reload once to pick it up.
+  useEffect(() => { if (stale) reloadForUpdate(); }, [stale]);
+  return <div className="session-loading" role="alert">{stale ? "Siesie has been updated. Reloading this page…" : "Something went wrong on this page."}<button className="message-link" onClick={() => window.location.reload()}>{stale ? "Reload now" : "Try again"}</button></div>;
+}
+
 if (typeof window !== "undefined") {
   void refreshSession();
+}
+
+/*
+ * The customer journey (browse, book, pay, message) ships in the first download. The
+ * admin area, the professional workspace and the legal pages are each fetched the first
+ * time they are opened, so a customer on a slow connection never pays for them.
+ */
+const adminArea = () => import("./routes/admin");
+const workerArea = () => import("./routes/worker");
+const legalPages = () => import("./routes/legal");
+
+/** Nothing to show while a page's file arrives on first load; keeps the layout's height. */
+const loading = <div className="session-loading" role="status" aria-label="Loading" />;
+function page<M>(load: () => Promise<M>, name: { [K in keyof M]: M[K] extends ComponentType ? K : never }[keyof M]) {
+  return { lazy: async () => ({ Component: (await load())[name] as ComponentType }), hydrateFallbackElement: loading };
 }
 
 /*
@@ -59,7 +67,9 @@ if (typeof window !== "undefined") {
  */
 const createRouter = import.meta.env.VITE_HASH_ROUTER === "1" ? createHashRouter : createBrowserRouter;
 
-const router = createRouter([
+const router = createRouter([{
+  errorElement: <RouteError />,
+  children: [
   {
     element: <PublicLayout />,
     children: [
@@ -67,10 +77,10 @@ const router = createRouter([
       { path: "/search", element: <Search /> },
       { path: "/workers/:id", element: <WorkerProfile /> },
       { path: "/login", element: <Login /> },
-      { path: "/join", element: <WorkerJoin /> },
-      { path: "/terms", element: <TermsOfService /> },
+      { path: "/join", ...page(workerArea, "WorkerJoin") },
+      { path: "/terms", ...page(legalPages, "TermsOfService") },
       { path: "/terms-of-service", element: <Navigate to="/terms" replace /> },
-      { path: "/privacy", element: <PrivacyPolicy /> },
+      { path: "/privacy", ...page(legalPages, "PrivacyPolicy") },
       { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
       { path: "/messages", element: <RequireRole role="customer"><Messages /></RequireRole> },
       { path: "/messages/:id", element: <RequireRole role="customer"><Messages /></RequireRole> },
@@ -103,39 +113,40 @@ const router = createRouter([
   },
   {
     path: "/work",
-    element: (
-      <RequireRole role="worker">
-        <WorkerLayout />
-      </RequireRole>
-    ),
+    hydrateFallbackElement: loading,
+    lazy: async () => {
+      const { WorkerLayout } = await workerArea();
+      return { element: <RequireRole role="worker"><WorkerLayout /></RequireRole> };
+    },
     children: [
-      { index: true, element: <WorkerRequests /> },
-      { path: "jobs", element: <WorkerJobs /> },
-      { path: "jobs/:id", element: <WorkerJob /> },
-      { path: "earnings", element: <WorkerEarnings /> },
-      { path: "profile", element: <WorkerSettings /> },
+      { index: true, ...page(workerArea, "WorkerRequests") },
+      { path: "jobs", ...page(workerArea, "WorkerJobs") },
+      { path: "jobs/:id", ...page(workerArea, "WorkerJob") },
+      { path: "earnings", ...page(workerArea, "WorkerEarnings") },
+      { path: "profile", ...page(workerArea, "WorkerSettings") },
       { path: "messages", element: <Messages /> },
       { path: "messages/:id", element: <Messages /> },
     ],
   },
   {
     path: "/admin",
-    element: (
-      <RequireRole role="admin">
-        <AdminLayout />
-      </RequireRole>
-    ),
+    hydrateFallbackElement: loading,
+    lazy: async () => {
+      const { AdminLayout } = await adminArea();
+      return { element: <RequireRole role="admin"><AdminLayout /></RequireRole> };
+    },
     children: [
-      { index: true, element: <AdminOverview /> },
-      { path: "verifications", element: <AdminVerifications /> },
-      { path: "payouts", element: <AdminPayouts /> },
-      { path: "disputes", element: <AdminDisputes /> },
-      { path: "disputes/:id", element: <AdminDispute /> },
-      { path: "transactions", element: <AdminTransactions /> },
-      { path: "settings", element: <AdminSettings /> },
+      { index: true, ...page(adminArea, "AdminOverview") },
+      { path: "verifications", ...page(adminArea, "AdminVerifications") },
+      { path: "payouts", ...page(adminArea, "AdminPayouts") },
+      { path: "disputes", ...page(adminArea, "AdminDisputes") },
+      { path: "disputes/:id", ...page(adminArea, "AdminDispute") },
+      { path: "transactions", ...page(adminArea, "AdminTransactions") },
+      { path: "settings", ...page(adminArea, "AdminSettings") },
     ],
   },
-]);
+  ],
+}]);
 
 export function App() {
   useEffect(() => {

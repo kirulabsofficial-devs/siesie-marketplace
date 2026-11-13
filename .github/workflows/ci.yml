@@ -1,0 +1,59 @@
+name: CI
+
+# Runs the checks that used to depend on someone remembering to run them.
+# Nothing here deploys, and nothing talks to the live Supabase, Paystack or Agora projects.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Types, rules, database and payments
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:consistency
+      - run: npm run test:api
+      - run: npm run test:supabase
+      - run: npm run test:payments
+      - name: Live build compiles
+        run: npm run build:live
+        env:
+          # Placeholder project: this build is checked, never published.
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+
+  browsers:
+    name: Browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run test:live
+      - run: npm run test:vercel
+      - name: Keep screenshots when a journey fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/*.png
+          retention-days: 7

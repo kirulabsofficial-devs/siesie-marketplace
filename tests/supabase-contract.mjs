@@ -159,6 +159,83 @@ try {
   assert.ok((await snapshot('worker')).notices.every(n=>n.read));
   assert.ok((await snapshot('customer')).notices.some(n=>!n.read));
   pass('Admin settings and per-user notification updates are restricted');
+
+  // ── Hardening (202611130001_hardening.sql, 202611130002_money_checks.sql) ──
+  const service = async (sql, params = []) => db.transaction(async (tx) => { await tx.exec('set local role service_role'); return (await tx.query(sql, params)).rows; });
+  const throttle = async (key, seconds) => (await service('select public.siesie_throttle($1,$2) as ok', [key, seconds]))[0].ok;
+  assert.equal(await throttle('payouts:test', 60), true);
+  assert.equal(await throttle('payouts:test', 60), false, 'A second use inside the window is refused');
+  assert.equal(await throttle('payouts:other', 60), true, 'Keys are independent');
+  await db.query("update public.siesie_throttles set at=now()-interval '61 seconds' where key='payouts:test'");
+  assert.equal(await throttle('payouts:test', 60), true, 'The window reopens');
+  await assert.rejects(as('customer', "select public.siesie_throttle('payouts:test',60)"), /permission denied/);
+  await assert.rejects(as('customer', 'select * from public.siesie_throttles'), /permission denied/);
+
+  const request = (n) => action('customer', 'request_booking', { ...booking, id: `SS-LIMIT${String(n).padStart(4, '0')}-0001` });
+  let made = Number((await db.query('select count(*)::int as n from public.siesie_jobs where customer_id=$1', [ids.customer])).rows[0].n);
+  let next = 0;
+  for (let i = 0; i < 10; i++) { await request(++next); made++; }
+  await assert.rejects(request(++next), /10 requests waiting for a reply/);
+  await action('customer', 'cancel', { jobId: 'SS-LIMIT0001-0001' });
+  await request(++next); made++;
+  // Withdrawing and re-sending cannot be used to get around the hourly limit.
+  while (made < 30) { const id = `SS-LIMIT${String(next).padStart(4, '0')}-0001`; await action('customer', 'cancel', { jobId: id }); await request(++next); made++; }
+  await action('customer', 'cancel', { jobId: `SS-LIMIT${String(next).padStart(4, '0')}-0001` });
+  await assert.rejects(request(++next), /lot of booking requests/);
+  await db.query("update public.siesie_jobs set created_at=now()-interval '2 hours' where customer_id=$1", [ids.customer]);
+  await db.query("update public.siesie_jobs set status='cancelled' where customer_id=$1 and status='requested'", [ids.customer]);
+  await request(++next);
+
+  for (let i = 0; i < 29; i++) await chat('customer', `/conversations/${c.id}/messages`, { body: `Quick message ${i}`, clientId: `burst-${i}` });
+  await assert.rejects(chat('customer', `/conversations/${c.id}/messages`, { body: 'One too many', clientId: 'burst-over' }), /very quickly/);
+  assert.equal((await chat('customer', `/conversations/${c.id}/messages`, { body: 'Hello from a customer', clientId: 'retry-1' })).message.id, message.id, 'Retrying a sent message is never rate limited');
+  assert.equal((await chat('worker', `/conversations/${c.id}/messages`, { body: 'The limit is per sender', clientId: 'other-side' })).message.senderId, ids.worker);
+  await db.query("update public.siesie_messages set created_at=now()-interval '2 minutes' where sender_id=$1", [ids.customer]);
+  await chat('customer', `/conversations/${c.id}/messages`, { body: 'Back to normal', clientId: 'burst-after' });
+  assert.equal((await chat('customer', `/conversations/${c.id}/messages`, null, 0, 100)).messages.length, 33, 'Reading still returns every message');
+  pass('Throttles, booking requests and messages are rate limited per account; retries and the other person are unaffected');
+
+  await db.query("insert into public.siesie_notices(user_id,text,created_at) select $1,'Notice '||g,now()-make_interval(secs=>150-g) from generate_series(1,150) g", [ids.other]);
+  assert.equal((await snapshot('other')).notices.length, 100, 'The snapshot returns the 100 most recent notices');
+  assert.equal((await snapshot('other')).notices[0].text, 'Notice 150');
+  const paid = (id, extra) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'closed', JSON.stringify({
+    title: 'Finished job', service: 'tiling', area: 'East Legon', events: [], quote: { amount: 200, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 200 }, ...extra })]);
+  await paid('SS-STATS0001-0001', { payout: { gross: 200, commission: 20, net: 180, status: 'sent' }, customerReview: { rating: 5, text: 'Great' } });
+  await paid('SS-STATS0002-0001', { refund: { amount: 200 }, dispute: { resolution: { outcome: 'refund', toWorker: 0, toCustomer: 200 } }, customerReview: { rating: 1, text: 'No show' } });
+  const stats = (await snapshot('admin')).workers.find((w) => w.id === ids.worker);
+  assert.equal(stats.jobsDone, 1, 'A job refunded in full is not a job done');
+  assert.equal(stats.reviewCount, 2); assert.equal(stats.rating, 3);
+  assert.equal(stats.serviceRadiusKm, 15); assert.equal(stats.serviceCenter.lat, 5.64, 'Public coordinates stay coarsened');
+  assert.equal((await snapshot('other')).workers.find((w) => w.id === ids.worker).ghanaCard, null, 'Identity documents stay private');
+  pass('Snapshots stay bounded; a job refunded in full is not counted as done, and profiles keep the same fields');
+
+  const edit = (id, sql) => db.query(`update public.siesie_jobs set ${sql} where id=$1`, [id]);
+  await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payout,net}','999')`), /siesie_jobs_payout_amounts/);
+  await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payout,gross}','250')`), /siesie_jobs_payout_amounts/);
+  await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payment,amount}','150')`), /siesie_jobs_payment_amount/);
+  await assert.rejects(edit('SS-STATS0002-0001', `data=jsonb_set(data,'{refund,amount}','201')`), /siesie_jobs_refund_amount/);
+  await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{quote,amount}','0')`), /siesie_jobs_(quote|payment)_amount/);
+  await assert.rejects(edit(jid, `status='in_progress'`), /siesie_jobs_paid_states/);
+  await assert.rejects(edit('SS-STATS0002-0001', `data=jsonb_set(data,'{payment,reference}','"sie_ss-stats0001-0001"')`), /siesie_jobs_payment_reference/);
+  await edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payout}',data->'payout'||'{"manual":true,"reference":"MP1.ABC"}')`);
+  await paid('SS-STATS0003-0001', { payout: { gross: 200, commission: 20, net: 180, status: 'queued' } });
+  await assert.rejects(edit('SS-STATS0003-0001', `data=jsonb_set(data,'{payout}',data->'payout'||'{"manual":true,"reference":"mp1.abc"}')`), /siesie_jobs_manual_payout_reference/);
+  pass('The database refuses amounts that do not add up, unpaid work, and payments or transfers recorded twice');
+
+  const staleCall = crypto.randomUUID(), oldCall = crypto.randomUUID();
+  await db.query("insert into public.siesie_calls(id,conversation_id,caller_id,callee_id,mode,caller_device,created_at) values($1,$2,$3,$4,'voice',$5,now()-interval '3 hours')", [staleCall, c.id, ids.customer, ids.worker, crypto.randomUUID()]);
+  await db.query("insert into public.siesie_call_signals(call_id,sender_id,client_id,kind,payload) values($1,$2,$3,'offer','{}')", [staleCall, ids.customer, crypto.randomUUID()]);
+  await db.query("insert into public.siesie_calls(id,conversation_id,caller_id,callee_id,mode,state,caller_device,created_at) values($1,$2,$3,$4,'voice','ended',$5,now()-interval '100 days')", [oldCall, c.id, ids.customer, ids.worker, crypto.randomUUID()]);
+  await db.query("insert into public.siesie_notices(user_id,text,read,created_at) values($1,'Old and read',true,now()-interval '100 days'),($1,'Old but unread',false,now()-interval '100 days'),($1,'Ancient',false,now()-interval '400 days')", [ids.customer]);
+  await assert.rejects(as('customer', 'select public.siesie_maintenance()'), /permission denied/);
+  const cleaned = (await service('select public.siesie_maintenance() as result'))[0].result;
+  assert.equal(cleaned.callsClosed, 1); assert.ok(cleaned.callSignals >= 1); assert.equal(cleaned.calls, 1); assert.equal(cleaned.notices, 2);
+  assert.equal((await db.query('select state from public.siesie_calls where id=$1', [staleCall])).rows[0].state, 'missed');
+  assert.equal((await db.query('select count(*)::int as n from public.siesie_calls where id=$1', [oldCall])).rows[0].n, 0);
+  const kept = (await db.query('select text from public.siesie_notices where user_id=$1', [ids.customer])).rows.map((r) => r.text);
+  assert.ok(kept.includes('Old but unread')); assert.ok(!kept.includes('Old and read')); assert.ok(!kept.includes('Ancient'));
+  assert.equal((await db.query('select count(*)::int as n from public.siesie_jobs')).rows[0].n > 30, true, 'Bookings are never removed');
+  pass('Retention clears finished calls, old notices and nothing else; only the service role can run it');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

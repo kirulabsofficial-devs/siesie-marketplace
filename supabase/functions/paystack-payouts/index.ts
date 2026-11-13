@@ -1,6 +1,6 @@
 import { processPayouts, recordPayout, resolveDispute, retryPayout } from "../_shared/payments.ts";
 import { sendAdminAlerts } from "../_shared/alerts.ts";
-import { alertConfig, alertDeps, browserHeaders, DbError, failure, paymentDeps, readJson, sameSecret, userFrom } from "../_shared/edge.ts";
+import { alertConfig, alertDeps, allowedNow, browserHeaders, DbError, failure, paymentDeps, readJson, sameSecret, userFrom } from "../_shared/edge.ts";
 
 // Sends workers their share. Called every 10 minutes by the pg_cron job in
 // supabase/cron.sql, and straight after a customer confirms so payouts don't wait.
@@ -33,7 +33,10 @@ Deno.serve(async (req: Request) => {
     if (!user) return reply(401, { error: "Log in to continue." });
     const deps = paymentDeps();
     // Any signed-in user may nudge the queue; it only sends payouts that are already due.
+    // One nudge per person every 10 seconds is plenty: the scheduled run covers the rest,
+    // and without a limit a script could keep the payout run and Paystack busy.
     if (action === "process") {
+      if (!(await allowedNow(`payouts:${user.id}`, 10))) return reply(200, { ok: true });
       await processPayouts(deps);
       await alerts();
       return reply(200, { ok: true });

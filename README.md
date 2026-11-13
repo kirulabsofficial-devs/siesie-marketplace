@@ -6,7 +6,7 @@ A React prototype for home services in Ghana, with server-backed test sessions a
 
 ## Start locally
 
-Requires **Node.js 24.18+** and npm. SQLite is included with Node; no Docker or database install is needed.
+Requires **Node.js 24 or newer** and npm for the local server and the tests: they use the SQLite that is built into Node, so no Docker or database install is needed. The live build that Vercel runs (`npm run build:live`) only needs Node 20, which is why `package.json` allows it.
 
 ```powershell
 npm ci
@@ -99,7 +99,13 @@ npm run test:e2e
 
 # Extended local booking, dispute, registration and profile regression:
 npm run test:marketplace
+
+# Everything that needs no browser, in under a minute
+# (types, rule consistency, local API, database contract, payments):
+npm run test:fast
 ```
+
+GitHub Actions runs these and the browser journeys on every push to `main` and every pull request (`.github/workflows/ci.yml`). The live build has further suites, including a real Agora call (`npm run test:agora`); see the [live setup guide](docs/SUPABASE-LIVE.md#verification).
 
 Tests create their own temporary database and local server on a free port. They never reset `data/siesie.sqlite`. The browser suite builds the app, tests the built frontend, and saves screenshots/results to `test-results/`.
 

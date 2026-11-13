@@ -2,6 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
+import { listedOrigins, originAllowed } from "./origin.ts";
+import { explainDbError } from "./errors.ts";
 
 
 // Secrets live in Edge Function secrets, never in VITE_ variables:
@@ -13,10 +15,23 @@ import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts"
 export class ConfigError extends Error {}
 export class DbError extends Error {
   forbidden: boolean;
-  constructor(message: string, forbidden: boolean) {
+  /** A fault on our side (not something the person can correct), answered with a 500. */
+  internal: boolean;
+  constructor(message: string, forbidden: boolean, internal = false) {
     super(message);
     this.forbidden = forbidden;
+    this.internal = internal;
   }
+}
+
+/**
+ * Only messages our SQL functions raise on purpose reach the browser. Anything else (a
+ * constraint, a cast, a timeout) is logged here and replaced with wording a person can act on.
+ */
+function dbError(error: { message: string; code?: string }): DbError {
+  const explained = explainDbError(error);
+  if (explained.internal) console.error("Database error:", error.code, error.message);
+  return new DbError(explained.message, explained.forbidden, explained.internal);
 }
 
 const service = () =>
@@ -29,7 +44,7 @@ export function paymentDeps(): Deps {
   return {
     rpc: async (action, input) => {
       const { data, error } = await client.rpc("siesie_payments", { action, input });
-      if (error) throw new DbError(error.message, error.code === "42501");
+      if (error) throw dbError(error);
       return data;
     },
     paystack: paystackApi(secret),
@@ -37,8 +52,24 @@ export function paymentDeps(): Deps {
   };
 }
 
+/**
+ * Per-key cooldown kept in the database (`siesie_throttle`), so it holds across function
+ * instances. Returns true when the caller may go ahead. It fails open: a limiter that is
+ * missing or broken must never be the reason a payment or payout is held up.
+ */
+export async function allowedNow(key: string, seconds: number): Promise<boolean> {
+  try {
+    const { data, error } = await service().rpc("siesie_throttle", { throttle_key: key, window_seconds: seconds });
+    if (error) { console.error("Rate limiter unavailable:", error.code, error.message); return true; }
+    return data !== false;
+  } catch (error) {
+    console.error("Rate limiter unavailable:", error);
+    return true;
+  }
+}
+
 /** The site's public address: the first https origin in SITE_ORIGINS. */
-const siteUrl = () => (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).find((s) => s.startsWith("https://")) || "https://siesie.app";
+const siteUrl = () => listedOrigins(Deno.env.get("SITE_ORIGINS")).find((s) => s.startsWith("https://")) || "https://siesie.app";
 
 /** Customer and pro emails. Off until RESEND_API_KEY is set. */
 export function mailConfig(): MailConfig {
@@ -55,7 +86,7 @@ export function mailDeps(): MailDeps {
   return {
     rpc: async (action, input) => {
       const { data, error } = await client.rpc("siesie_mail", { action, input });
-      if (error) throw new DbError(error.message, error.code === "42501");
+      if (error) throw dbError(error);
       return data;
     },
     log: (message) => console.error(message),
@@ -78,7 +109,7 @@ export function alertDeps(): AlertDeps {
   return {
     rpc: async (action, input) => {
       const { data, error } = await client.rpc("siesie_alerts", { action, input });
-      if (error) throw new DbError(error.message, error.code === "42501");
+      if (error) throw dbError(error);
       return data;
     },
     log: (message) => console.error(message),
@@ -93,9 +124,8 @@ export async function userFrom(req: Request) {
 }
 
 export function browserHeaders(req: Request) {
-  const origins = (Deno.env.get("SITE_ORIGINS") || "").split(",").map((s) => s.trim()).filter(Boolean);
   const origin = req.headers.get("Origin") || "";
-  const allowed = !!origin && origins.includes(origin);
+  const allowed = originAllowed(origin, listedOrigins(Deno.env.get("SITE_ORIGINS")));
   const headers = {
     "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin",
     "Access-Control-Allow-Origin": allowed ? origin : "null",
@@ -125,7 +155,7 @@ export function sameSecret(given: string | null, expected: string) {
 /** Turns an error into a reply a customer or admin can act on. No money moved unless the reply says so. */
 export function failure(error: unknown, headers: Record<string, string>) {
   const reply = (status: number, message: string) => Response.json({ error: message }, { status, headers });
-  if (error instanceof DbError) return reply(error.forbidden ? 403 : 400, error.message);
+  if (error instanceof DbError) return reply(error.forbidden ? 403 : error.internal ? 500 : 400, error.message);
   if (error instanceof ConfigError) return reply(503, "Payments have not been set up yet.");
   if (error instanceof PaystackError) return reply(502, error.ambiguous ? "Paystack did not answer. Please try again in a few minutes." : `Paystack: ${error.message}`);
   console.error(error);

@@ -1,4 +1,31 @@
-# Live release status — 22 September 2026
+# Live release status
+
+## Release of 13 November 2026: what to deploy, in order
+
+This release fixes how calls get their Agora tokens, adds rate limits, retention and money checks, and makes the first page much smaller. The code is tested locally; none of it is deployed yet.
+
+1. **Rotate the Agora App Certificate.** The old one was committed on 12 November and compiled into the browser build, so treat it as public. Replace it in the Agora Console (see section 3 of [SUPABASE-LIVE.md](SUPABASE-LIVE.md)).
+2. **Set the Edge Function secrets** `AGORA_APP_ID` and the new `AGORA_APP_CERTIFICATE`. `call-ice` no longer has built-in values and answers 503 without them. Check `SITE_ORIGINS` lists the site; `https://siesie.app` now also covers `https://www.siesie.app`.
+3. **Apply the two new migrations** in the SQL editor, each once: `202611130001_hardening.sql`, then `202611130002_money_checks.sql`. First confirm that `202611120001_services_update.sql` and `202611120002_geolocation.sql` are applied; the new files build on them. If the second new file is refused, an existing booking breaks a money rule: stop and look at it. The first does not depend on it.
+4. **Redeploy the functions**, which share updated code:
+
+   ```powershell
+   supabase functions deploy call-ice
+   supabase functions deploy paystack-checkout
+   supabase functions deploy paystack-webhook --no-verify-jwt
+   supabase functions deploy paystack-payouts --no-verify-jwt
+   supabase functions deploy siesie-mail --no-verify-jwt
+   ```
+
+5. **Deploy the frontend** (push to the branch Vercel builds, or upload `live-dist`). Do this after step 4: the new frontend only accepts tokens from `call-ice`, so with an old or unconfigured function calls report "Calling is temporarily unavailable". Messages, bookings and payments are unaffected by the order.
+6. **Optional: schedule housekeeping** by running `supabase/maintenance.sql` once, after checking its retention periods against the privacy notice.
+7. **Check on two signed-in devices**: a voice call and a video call in each direction, on every address people use. If a call fails, the browser console shows the reason `call-ice` gave.
+
+Verified locally for this release: typecheck; 6 consistency checks; 13 local API tests; 11 database contract groups (including the new limits, money checks and housekeeping); 12 payment flow groups; the live browser journey (9 groups); the local and static-prototype browser journeys; and a real two-browser voice and video call through Agora using tokens built by the same code `call-ice` runs (`npm run test:agora`).
+
+Not verified, because it needs the deployed services: the redeployed functions and their secrets, the migrations on the live database, `SITE_ORIGINS` for each address in use, and calls between two real devices on different networks.
+
+## Status on 22 September 2026
 
 ## Verified locally
 
@@ -26,7 +53,7 @@
 
 - Sign in to the Vercel account that owns Siesie and deploy `live-dist` or the source with the root Vercel configuration. The new code is not yet published to the production domain. `Siesie-Live-Vercel.zip` contains the final tested live build. Vercel Drop creates new projects; use the CLI linked to the existing project when updating its current domain.
 - Check that a real sign-up confirmation and a password reset arrive in the Siesie design and that their links return to `/login`. Set the Supabase Site URL to `https://siesie.app` and allow `https://siesie.app/login**` and `https://www.siesie.app/login**`, if that isn't done yet.
-- Set up Cloudflare TURN and save its key ID and API token in Supabase Edge Function secrets. The user confirmed TURN is not set up yet. No subscription or paid service has been purchased.
+- Calls now use Agora instead of a TURN relay, so Cloudflare TURN is no longer needed. Set `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` in Supabase Edge Function secrets (see the 13 November release steps above).
 - Reconcile CLI migration history before any future `supabase db push`; the existing schema was installed manually and must not be recreated.
 - On two actual devices/networks, verify signup/confirmation/reset, verification image access, booking/quote updates, messages and relay-based voice/video calls. These remote checks are not yet complete.
 - SMS alerts to admins: Arkesel must approve the sender ID `Siesie`, or set `ARKESEL_SENDER_ID` to one it has approved. Buy SMS credit. Until then, texts may fail, but email alerts still go out. See section 5 of SUPABASE-LIVE.md.
@@ -39,4 +66,4 @@ The SQL editor bundle wraps all schema installation in a transaction. If it fail
 
 Keep the previous Vercel deployment available. Roll back the frontend if account isolation fails, authentication cannot complete, or booking/message/call actions consistently error. Do not route signed-in users into demo accounts as a fallback. If a previous deployment is a demo, clearly identify it as a prototype with separate browser-local data.
 
-Monitor Supabase Auth/API/function errors during first real-device tests. TURN or calling failures should not prevent messages or bookings. Camera and microphone tracks must stop on hang-up, decline, logout and leaving the page. Keep Paystack on test keys until a test-mode payment, payout and refund have been checked in the Paystack dashboard. If live payouts misbehave, unschedule the payout job (`select cron.unschedule('siesie-payouts');`) and remove `PAYSTACK_SECRET_KEY`; checkout then fails safely with no money taken.
+Monitor Supabase Auth/API/function errors during first real-device tests. Calling failures should not prevent messages or bookings. Camera and microphone tracks must stop on hang-up, decline, logout and leaving the page. Keep Paystack on test keys until a test-mode payment, payout and refund have been checked in the Paystack dashboard. If live payouts misbehave, unschedule the payout job (`select cron.unschedule('siesie-payouts');`) and remove `PAYSTACK_SECRET_KEY`; checkout then fails safely with no money taken.

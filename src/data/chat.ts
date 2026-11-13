@@ -15,6 +15,20 @@ let state = { conversations: [] as Conversation[], contacts: [] as Contact[], lo
 let generation = 0;
 let activeId: string | undefined;
 let flight: Promise<void> | null = null;
+/*
+ * How often to ask the server. An open inbox wants new messages within a couple of
+ * seconds. Every other page only needs the unread badge, so it asks a third as often.
+ * The contact list (who you could start a conversation with) changes rarely and can be
+ * long, so it is only fetched when an inbox opens, and refreshed once a minute while open.
+ */
+const INBOX_INTERVAL = 2000;
+const BADGE_INTERVAL = 6000;
+const CONTACTS_TTL = 60_000;
+/** Mounted Messages pages. */
+let inboxes = 0;
+/** When contacts were last loaded; 0 means they are due. */
+let contactsAt = 0;
+let reschedule: (() => void) | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -22,6 +36,7 @@ const snapshot = () => state;
 function reset() {
   generation++;
   activeId = undefined;
+  contactsAt = 0;
   state = { conversations: [], contacts: [], loading: true, error: "" };
   emit();
 }
@@ -35,6 +50,13 @@ export const useChatState = () => useSyncExternalStore(subscribe, snapshot);
 export function useConversations() { return useChatState().conversations; }
 export function useUnreadChats() { return useConversations().reduce((count, c) => count + c.unreadCount, 0); }
 export function useActiveConversation(id?: string) {
+  // Declared first so an opening inbox asks for fresh contacts in the refresh just below.
+  useEffect(() => {
+    inboxes++;
+    contactsAt = 0;
+    reschedule?.();
+    return () => { inboxes--; reschedule?.(); };
+  }, []);
   useEffect(() => {
     activeId = id;
     void refreshChat(true);
@@ -42,27 +64,41 @@ export function useActiveConversation(id?: string) {
   }, [id]);
 }
 export function startChatSync() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
   const refresh = () => { if (document.visibilityState === "visible") void refreshChat(); };
+  const schedule = () => {
+    clearTimeout(timer);
+    if (stopped) return;
+    timer = setTimeout(() => { refresh(); schedule(); }, inboxes > 0 ? INBOX_INTERVAL : BADGE_INTERVAL);
+  };
   refresh();
-  const timer = setInterval(refresh, 2000);
+  schedule();
+  reschedule = schedule;
   window.addEventListener("focus", refresh);
   window.addEventListener("online", refresh);
-  return () => { clearInterval(timer); window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); };
+  return () => {
+    stopped = true; clearTimeout(timer);
+    if (reschedule === schedule) reschedule = null;
+    window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh);
+  };
 }
 export async function refreshChat(force = false): Promise<void> {
   if (flight) { if (!force) return flight; await flight; }
   const session = getDb().session;
-  if (!session || session.role === "admin") { state = { conversations: [], contacts: [], loading: false, error: "" }; emit(); return; }
+  if (!session || session.role === "admin") { contactsAt = 0; state = { conversations: [], contacts: [], loading: false, error: "" }; emit(); return; }
   const ownGeneration = generation;
   const thread = activeId;
+  const wantContacts = inboxes > 0 && (!contactsAt || Date.now() - contactsAt > CONTACTS_TTL);
   const work = async () => {
     try {
       const [list, contacts] = await Promise.all([
-        api<{ userId: string; conversations: Conversation[] }>("/conversations"), api<{ userId: string; contacts: Contact[] }>("/contacts"),
+        api<{ userId: string; conversations: Conversation[] }>("/conversations"),
+        wantContacts ? api<{ userId: string; contacts: Contact[] }>("/contacts") : null,
       ]);
       if (ownGeneration !== generation) return;
       // Tabs in one browser share a cookie. Reconcile identity before displaying another account's response.
-      if (list.userId !== session.userId || contacts.userId !== session.userId) { reset(); void refreshSession(); return; }
+      if (list.userId !== session.userId || (contacts && contacts.userId !== session.userId)) { reset(); void refreshSession(); return; }
       const next = list.conversations.map((c) => ({ ...c, messages: state.conversations.find((old) => old.id === c.id)?.messages || [] }));
       const current = next.find((c) => c.id === thread);
       if (current) {
@@ -77,7 +113,8 @@ export async function refreshChat(force = false): Promise<void> {
       }
       if (ownGeneration !== generation) return;
       for (const c of next) c.messages = c.messages.map((m) => ({ ...m, readAt: m.senderId === session.userId && m.sequence <= c.peerReadCursor ? c.peerReadAt || undefined : undefined }));
-      state = { conversations: next, contacts: contacts.contacts, loading: false, error: "" }; emit();
+      if (contacts) contactsAt = Date.now();
+      state = { conversations: next, contacts: contacts ? contacts.contacts : state.contacts, loading: false, error: "" }; emit();
     } catch (error) {
       if (ownGeneration !== generation) return;
       state = { ...state, loading: false, error: (error as Error).message }; emit();
