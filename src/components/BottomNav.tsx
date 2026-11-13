@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router";
-import { CalendarCheck, Home, MessageCircle, Search, User } from "lucide-react";
+import { CalendarCheck, Home, MapPin, MessageCircle, Search, User } from "lucide-react";
 import { useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
 import { cn } from "../lib/cn";
@@ -42,6 +42,7 @@ export function BottomNav() {
 
   const isHome = pathname === "/";
   const isSearch = pathname.startsWith("/search") || pathname.startsWith("/workers");
+  const isMap = pathname.startsWith("/map");
   const isJobs = pathname.startsWith("/jobs") || pathname.startsWith("/work/jobs") || pathname.startsWith("/book");
   const isInbox = pathname.startsWith("/messages") || pathname.startsWith("/work/messages");
   const isProfile = pathname.startsWith("/login") || pathname.startsWith("/join") || pathname.startsWith("/admin");
@@ -49,6 +50,7 @@ export function BottomNav() {
   const tabs = [
     { key: "home", to: "/", label: "Home", Icon: Home, active: isHome },
     { key: "search", to: "/search", label: "Explore", Icon: Search, active: isSearch },
+    { key: "map", to: "/map", label: "Map", Icon: MapPin, active: isMap },
     { key: "jobs", to: jobsHref, label: "Bookings", Icon: CalendarCheck, active: isJobs, fab: true, badge: activeJobs },
     { key: "inbox", to: inboxHref, label: "Messages", Icon: MessageCircle, active: isInbox, dot: unreadChats > 0 },
     { key: "profile", to: profileHref, label: "Account", Icon: User, active: isProfile },
@@ -58,12 +60,12 @@ export function BottomNav() {
 
   return (
     <div className={cn("bottom-safe pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3", pathname.startsWith("/messages/") && "hidden md:flex")}>
-      <nav aria-label="Primary" className="glass-dock pointer-events-auto relative grid w-full max-w-md grid-cols-5 rounded-[var(--radius-sheet)] px-1.5 pt-1.5 pb-1.5">
+      <nav aria-label="Primary" className="glass-dock pointer-events-auto relative grid w-full max-w-md grid-cols-6 rounded-[var(--radius-sheet)] px-1.5 pt-1.5 pb-1.5">
         {/* Sliding highlight. One element moving reads as the same object relocating. */}
         {activeIndex >= 0 && (
           <span
             aria-hidden
-            className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/5)] rounded-[18px] bg-cobalt-wash transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
+            className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/6)] rounded-[18px] bg-cobalt-wash transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
             style={{ transform: `translateX(calc(${activeIndex} * 100%))` }}
           />
         )}

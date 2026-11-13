@@ -4,6 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { explainDbError } from '../supabase/functions/_shared/errors.ts';
 import { listedOrigins, originAllowed } from '../supabase/functions/_shared/origin.ts';
+import { findMapsKey } from '../supabase/functions/_shared/maps.ts';
 
 // Guards against the same rule being written in several places and drifting apart, and
 // against secrets or production details creeping back into code that ships to browsers.
@@ -112,4 +113,19 @@ test('only messages written for people reach the screen', () => {
   }
   assert.equal(explainDbError({ code: '57014', message: 'timeout' }).internal, true);
   assert.equal(explainDbError({ code: '22007', message: 'bad date' }).internal, false);
+});
+
+test('the maps function can only ever hand out a Google Maps key', () => {
+  const key = 'AIza' + 'x'.repeat(35);
+  const other = 'AIza' + 'y'.repeat(35);
+  assert.equal(findMapsKey({ GOOGLE_MAPS_API_KEY: key }), key);
+  assert.equal(findMapsKey({ GOOGLE_MAPS_API: ` ${key} ` }), key, 'surrounding spaces are ignored');
+  assert.equal(findMapsKey({ google_map_key: key }), key, 'any name mentioning MAP is found');
+  assert.equal(findMapsKey({ MY_MAPS: other, GOOGLE_MAPS_API_KEY: key }), key, 'the conventional name wins');
+  // Secrets that are not the Maps key never leave, whatever they are called or contain.
+  assert.equal(findMapsKey({ PAYSTACK_SECRET_KEY: 'sk_live_abcdefgh12345678', AGORA_APP_CERTIFICATE: 'a'.repeat(32), SUPABASE_SERVICE_ROLE_KEY: 'eyJ.x.y' }), null);
+  assert.equal(findMapsKey({ GOOGLE_API_KEY: key }), null, 'a Google key under a name without MAP is not assumed to be the Maps key');
+  assert.equal(findMapsKey({ GOOGLE_MAPS_API_KEY: 'sk_live_abcdefgh12345678' }), null, 'a MAP-named secret that is not a Google key is refused');
+  assert.equal(findMapsKey({ GOOGLE_MAPS_API_KEY: '' }), null);
+  assert.equal(findMapsKey({}), null);
 });

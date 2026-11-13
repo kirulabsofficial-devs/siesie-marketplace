@@ -224,6 +224,31 @@ The last two use `public.siesie_throttle`, which only the service role can call.
 
 **Lighter polling.** An open inbox still checks for messages every two seconds. Other pages check every six seconds for the unread badge, and the contact list is fetched only when an inbox opens. Reading a conversation no longer locks its row. The snapshot returns a person's 100 most recent notices. This reduces load; it does not replace push delivery, which would need Supabase Realtime.
 
+## 8. Google Maps for the nearby-professionals map
+
+The Map page (`/map`) draws on Google Maps when a key is available, and on Siesie's own built-in map otherwise. Everything on the page works on either; Google adds real streets, satellite view, a full-screen map and "Search this area".
+
+**The key.** Keep it in Edge Function secrets under a name containing `MAP` (`GOOGLE_MAPS_API_KEY` is the convention). The `maps-config` function hands it to the site, because the browser needs it to draw the map. That makes a Maps browser key public by design: what protects it is its restrictions in [Google Cloud](https://console.cloud.google.com/google/maps-apis/credentials), so set both:
+
+- **Application restriction → Websites:** `https://siesie.app/*` and `https://www.siesie.app/*` (plus `http://localhost:5178/*` if you test locally).
+- **API restriction:** Maps JavaScript API only.
+
+The Google Cloud project also needs the **Maps JavaScript API enabled** and **billing turned on**; without either, Google refuses the key.
+
+**Deploy.**
+
+```powershell
+supabase functions deploy maps-config --no-verify-jwt
+```
+
+It needs no login (visitors can open the map before they have an account) and only answers the addresses in `SITE_ORIGINS`. It can only ever return a secret whose name mentions `MAP` and whose value looks like a Google API key, so no other secret can leave through it. The browser keeps the answer for the session.
+
+**If something is wrong** the page quietly shows the built-in map and the browser console says why: no key found, Google unreachable, or Google refused the key (wrong website restriction, API not enabled, no billing). Check with `curl -H "Origin: https://siesie.app" https://YOUR_PROJECT_REF.supabase.co/functions/v1/maps-config`: 200 with a key means the function is fine and any remaining problem is on the Google side.
+
+**Local use.** The test builds have no backend to ask, so they use the built-in map. To see Google Maps there, set `VITE_GOOGLE_MAPS_API_KEY` in `.env.local`. `npm run test:map` drives the Google map in a browser (markers, zoom, satellite, full screen, "Search this area"); with no key it uses Google's watermarked keyless preview, which ignores the custom map colours.
+
+**Cost.** Each visit to the Map page that loads Google counts as one map load against the Google Maps Platform quota. Other pages never load it.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

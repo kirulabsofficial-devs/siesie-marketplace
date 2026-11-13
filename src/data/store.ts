@@ -24,7 +24,18 @@ import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
 import { commissionOn, money, reference, round2, uid } from "../lib/format";
 import { AREAS, DISPUTE_REASONS } from "../config";
-import { areaCoords, coarsenCoords, isValidCoords, workerCoversLocation } from "../lib/geo";
+import {
+  areaCoords,
+  coarsenCoords,
+  DEFAULT_MAP_RADIUS_KM,
+  haversineKm,
+  isValidCoords,
+  isWorkerAvailableNow,
+  isWorkerLocationShared,
+  workerCoversLocation,
+  workerMapCoords,
+  workerMatchesSearch,
+} from "../lib/geo";
 import { validateWorkerProfile } from "../lib/validation";
 import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages } from "./supabaseStore";
@@ -55,7 +66,15 @@ db.jobs.forEach((job) => {
   if (job.quote && job.quote.commissionPct === undefined) job.quote.commissionPct = db.settings.commissionPct;
 });
 // Ensure cached workers have neighbourhood coordinates and availability flags for map discovery.
+const seedById = Object.fromEntries(createSeed().workers.map((sw) => [sw.id, sw]));
 db.workers.forEach((w) => {
+  const sw = seedById[w.id];
+  if (sw) {
+    if (!w.serviceCenter && sw.serviceCenter) w.serviceCenter = sw.serviceCenter;
+    for (const s of sw.services) {
+      if (!w.services.includes(s)) w.services.push(s);
+    }
+  }
   if (!w.serviceCenter && w.baseArea) {
     const c = areaCoords(w.baseArea);
     if (c) w.serviceCenter = coarsenCoords(c);
@@ -154,6 +173,65 @@ export function workerStats(d: Db, workerId: string): WorkerStats {
   const rated = done.filter((j) => j.customerReview);
   const rating = rated.length ? rated.reduce((s, j) => s + j.customerReview!.rating, 0) / rated.length : null;
   return { rating: rating === null ? null : Math.round(rating * 10) / 10, reviews: rated.length, jobsDone: done.length };
+}
+
+export interface NearbyWorkerQuery {
+  center: { lat: number; lng: number } | null;
+  radiusKm?: number;
+  service?: ServiceId | null;
+  query?: string | null;
+}
+
+export interface NearbyWorkerResult {
+  w: Worker;
+  stats: WorkerStats;
+  coords: { lat: number; lng: number };
+  distanceKm: number;
+  availableToday: boolean;
+}
+
+/**
+ * Authoritative database/store query for the Nearby Professionals Map.
+ * Filters verified workers by live availability, location sharing, service/profession match,
+ * and strictly enforces the geographical radius (default 2 km) using exact latitude/longitude Haversine distance.
+ */
+export function queryNearbyWorkers(d: Db, input: NearbyWorkerQuery): NearbyWorkerResult[] {
+  if (!input.center || !isValidCoords(input.center)) return [];
+  const radiusKm =
+    typeof input.radiusKm === "number" && Number.isFinite(input.radiusKm) && input.radiusKm > 0
+      ? input.radiusKm
+      : DEFAULT_MAP_RADIUS_KM;
+  const todayDay = new Date().getDay();
+  const results: NearbyWorkerResult[] = [];
+
+  for (const w of d.workers) {
+    if (!isWorkerAvailableNow(w)) continue;
+    if (!isWorkerLocationShared(w)) continue;
+    if (!workerMatchesSearch(w, input.service, input.query)) continue;
+    const coords = workerMapCoords(w);
+    if (!coords) continue;
+    const distanceKm = haversineKm(input.center, coords);
+    if (distanceKm > radiusKm) continue;
+    results.push({
+      w,
+      stats: workerStats(d, w.id),
+      coords,
+      distanceKm,
+      availableToday: w.availability.days.includes(todayDay),
+    });
+  }
+
+  results.sort(
+    (a, b) =>
+      a.distanceKm - b.distanceKm ||
+      (b.stats.rating ?? 0) - (a.stats.rating ?? 0) ||
+      b.stats.reviews - a.stats.reviews,
+  );
+  return results;
+}
+
+export function useNearbyWorkers(input: NearbyWorkerQuery): NearbyWorkerResult[] {
+  return useDb((d) => queryNearbyWorkers(d, input));
 }
 
 export function currentUserName(d: Db) {

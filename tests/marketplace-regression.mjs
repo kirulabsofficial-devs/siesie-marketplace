@@ -16,7 +16,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const visit = async (path) => { await page.goto(base + path); await page.waitForLoadState('networkidle'); };
+  // The admin, professional and legal pages are fetched on demand and show a placeholder first,
+  // so a quiet network alone does not mean the page has been drawn.
+  const visit = async (path) => { await page.goto(base + path); await page.waitForLoadState('networkidle'); await page.locator('[data-route-loading]').waitFor({ state: 'detached' }); };
   const role = async (name) => {
     if (await page.getByRole('button', { name: 'Switch view' }).isVisible()) await page.getByRole('button', { name: 'Switch view' }).click();
     await page.getByRole('button', { name: `View prototype as ${name}`, exact: true }).click();
@@ -73,23 +75,43 @@ try {
   assert.equal(await page.getByLabel('About your work').inputValue(), 'Updated tiling profile with bathroom and kitchen installation experience.');
   console.log('PASS Profile edits remain durable in the original local demo');
 
-  // Verify Uber-style interactive map discovery, circular worker profile markers, professional search, details card, and booking flow
+  // Verify standalone Nearby Professionals Map in main navigation bar, 2 km default radius enforcement, circular worker profile markers, dedicated search, details card, and booking flow
   await role('customer');
-  await visit('/search');
+  await visit('/');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Map', exact: true }).click();
+  await page.waitForURL(base + '/map');
+  await page.getByRole('heading', { name: 'Nearby professionals map', exact: true }).waitFor();
+
   const mapSection = page.getByRole('region', { name: 'Interactive nearby professionals map' });
   await mapSection.waitFor({ state: 'visible' });
-  const markerCount = await mapSection.locator('button[data-worker-marker]').count();
-  assert.ok(markerCount >= 3, `Expected available worker markers on map, found ${markerCount}`);
+  assert.equal(await mapSection.getByLabel('Search radius').inputValue(), '2', 'Default discovery radius must be 2 km');
+
+  // Without a Google Maps key (as here) the page draws its own built-in map.
+  assert.equal(await mapSection.locator('[data-map-surface="vector"]').count(), 1, 'The built-in map is shown when Google Maps is not configured');
+  const markerButtons = mapSection.locator('button[data-worker-marker]');
+  await markerButtons.first().waitFor({ state: 'visible' });
+  const markerCount = await markerButtons.count();
+  // The three seeded professionals near East Legon, plus the applicants this test verified there earlier.
+  for (const id of ['w_abena', 'w_kwame', 'w_yaw']) assert.equal(await mapSection.locator(`button[data-worker-marker="${id}"]`).count(), 1, `Expected a marker for ${id} within 2 km of East Legon`);
+  assert.ok(markerCount >= 3 && markerCount <= 5, `Expected the 3 seeded markers plus this test's own applicants, found ${markerCount}`);
+  for (let i = 0; i < markerCount; i++) {
+    const dist = Number(await markerButtons.nth(i).getAttribute('data-worker-distance-km'));
+    assert.ok(dist <= 2, `Worker marker distance ${dist} km exceeds 2 km radius`);
+  }
   const markerHasCircularImg = await mapSection.locator('button[data-worker-marker="w_kwame"] img.rounded-full.object-cover').count();
   assert.equal(markerHasCircularImg, 1, 'Worker marker must use circular cropped profile picture');
 
-  // Professional search filters map markers dynamically
-  await page.locator('#search-input').fill('plumber');
+  // Dedicated map search filters map markers dynamically within 2 km
+  await page.locator('#map-search-input').fill('plumber');
   await mapSection.locator('button[data-worker-marker="w_abena"]').waitFor({ state: 'detached' });
   await mapSection.locator('button[data-worker-marker="w_yaw"]').waitFor({ state: 'visible' });
-  assert.equal(await mapSection.locator('button[data-worker-marker="w_abena"]').count(), 0, 'Non-matching cleaner should be filtered out when searching plumber');
-  assert.equal(await mapSection.locator('button[data-worker-marker="w_kwame"]').count(), 0, 'Non-matching tiler should be filtered out when searching plumber');
-  await page.getByRole('button', { name: 'Clear search' }).click();
+  assert.equal(await mapSection.locator('button[data-worker-marker]').count(), 1, 'Only matching plumber within 2 km should be shown');
+
+  // Empty state when no matching professionals are within 2 km
+  await page.locator('#map-search-input').fill('welder');
+  await mapSection.locator('button[data-worker-marker="w_yaw"]').waitFor({ state: 'detached' });
+  await mapSection.getByText('No available professionals within 2 km').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Clear map search' }).click();
   await mapSection.locator('button[data-worker-marker="w_kwame"]').waitFor({ state: 'visible' });
 
   // Tapping a worker marker opens the compact worker details card and initiates booking
@@ -98,11 +120,12 @@ try {
   await workerDialog.waitFor({ state: 'visible' });
   await workerDialog.getByRole('button', { name: 'Request service' }).click();
   await page.waitForURL(/\/book\/w_kwame\?service=tiling/);
-  console.log('PASS Interactive map discovery, circular profile markers, professional search, details card and booking flow');
+  console.log('PASS Standalone Map navigation, 2 km radius enforcement, circular profile markers, map search, details card and booking flow');
+
   const routes = {
     pro: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
     admin: ['/admin', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],
-    customer: ['/', '/search', '/workers/w_kwame', '/book/w_kwame', '/jobs', '/join', '/login'],
+    customer: ['/', '/search', '/map', '/workers/w_kwame', '/book/w_kwame', '/jobs', '/join', '/login'],
   };
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });

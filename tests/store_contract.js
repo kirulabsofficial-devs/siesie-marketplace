@@ -116,13 +116,24 @@ async () => {
   await actor('customer');
   s.updateCustomerLocation('c_ama', { area: 'Spintex', lat: 5.6295, lng: -0.1014 });
   assert(s.getDb().customers.find((c) => c.id === 'c_ama').location?.lat === 5.6295, 'Customer location not persisted');
+  const eastLegon = { lat: 5.6358, lng: -0.1558 };
+  const within2km = s.queryNearbyWorkers(s.getDb(), { center: eastLegon });
+  // The applicant verified a few lines up registered 0.6 km from East Legon, so they are a correct fourth result.
+  const seeded = within2km.filter((r) => r.w.id !== newId).map((r) => r.w.id).sort().join(',');
+  assert(seeded === 'w_abena,w_kwame,w_yaw' && within2km.every((r) => r.distanceKm <= 2), 'Default 2 km query must only return workers within 2 km');
+  assert(within2km.some((r) => r.w.id === newId), 'A newly verified worker nearby must appear in the nearby query');
+  assert(!s.queryNearbyWorkers(s.getDb(), { center: eastLegon, radiusKm: 0.5 }).some((r) => r.distanceKm > 0.5), 'A smaller radius must be enforced as strictly');
+  const plumbers2km = s.queryNearbyWorkers(s.getDb(), { center: eastLegon, query: 'plumber' });
+  assert(plumbers2km.length === 1 && plumbers2km[0].w.id === 'w_yaw' && plumbers2km[0].distanceKm <= 2, '2 km plumber query must return only nearby plumber');
   await actor('worker', 'w_kwame');
   s.updateWorkerLiveStatus('w_kwame', { availableNow: false, locationSharing: false });
   assert(s.getDb().workers.find((w) => w.id === 'w_kwame').availableNow === false, 'Worker availability toggle not persisted');
   assert(s.getDb().workers.find((w) => w.id === 'w_kwame').locationSharing === false, 'Worker location sharing toggle not persisted');
-  s.updateWorkerLiveStatus('w_kwame', { availableNow: true, locationSharing: true, serviceCenter: { lat: 5.6311, lng: -0.1039 } });
+  assert(!s.queryNearbyWorkers(s.getDb(), { center: eastLegon }).some((r) => r.w.id === 'w_kwame'), 'Offline worker must be excluded from nearby map query');
+  s.updateWorkerLiveStatus('w_kwame', { availableNow: true, locationSharing: true, serviceCenter: { lat: 5.6311, lng: -0.1514 } });
   assert(s.getDb().workers.find((w) => w.id === 'w_kwame').availableNow === true, 'Worker availability restore failed');
   assert(s.getDb().workers.find((w) => w.id === 'w_kwame').serviceCenter?.lat === 5.63, 'Worker live GPS center not coarsened');
+  assert(s.queryNearbyWorkers(s.getDb(), { center: eastLegon }).some((r) => r.w.id === 'w_kwame'), 'Online worker restored to nearby map query');
   await actor('customer');
   passed.push('Settings bounds, registration validation, geolocation coarsening, profile ownership and verification/resubmission cycle');
   const saved = JSON.parse(localStorage.getItem('siesie.db'));

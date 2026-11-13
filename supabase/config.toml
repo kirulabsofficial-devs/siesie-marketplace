@@ -17,3 +17,8 @@ verify_jwt = false
 # Customer and pro emails. Only the pg_net kick and pg_cron call it, with the cron secret.
 [functions.siesie-mail]
 verify_jwt = false
+
+# Google Maps browser key for the nearby-professionals map. Visitors without an account
+# can open the map, so the function checks the request's origin itself.
+[functions.maps-config]
+verify_jwt = false

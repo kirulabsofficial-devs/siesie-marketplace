@@ -11,6 +11,7 @@ import { isStaleCode, reloadForUpdate } from "./lib/updates";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { Landing } from "./pages/Landing";
 import { Search } from "./pages/Search";
+import { NearbyMap } from "./pages/NearbyMap";
 import { WorkerProfile } from "./pages/WorkerProfile";
 import { BookingRequest } from "./pages/BookingRequest";
 import { Login } from "./pages/Login";
@@ -53,8 +54,12 @@ const adminArea = () => import("./routes/admin");
 const workerArea = () => import("./routes/worker");
 const legalPages = () => import("./routes/legal");
 
-/** Nothing to show while a page's file arrives on first load; keeps the layout's height. */
-const loading = <div className="session-loading" role="status" aria-label="Loading" />;
+/**
+ * Shown while a page's file arrives on first load, styled like the existing "Opening your
+ * workspace…" state. `data-route-loading` lets tests wait for the real page: a quiet
+ * network is not enough, because the page's file is requested after the app has started.
+ */
+const loading = <h1 className="session-loading" role="status" data-route-loading>Opening…</h1>;
 function page<M>(load: () => Promise<M>, name: { [K in keyof M]: M[K] extends ComponentType ? K : never }[keyof M]) {
   return { lazy: async () => ({ Component: (await load())[name] as ComponentType }), hydrateFallbackElement: loading };
 }
@@ -75,6 +80,7 @@ const router = createRouter([{
     children: [
       { path: "/", element: <Landing /> },
       { path: "/search", element: <Search /> },
+      { path: "/map", element: <NearbyMap /> },
       { path: "/workers/:id", element: <WorkerProfile /> },
       { path: "/login", element: <Login /> },
       { path: "/join", ...page(workerArea, "WorkerJoin") },

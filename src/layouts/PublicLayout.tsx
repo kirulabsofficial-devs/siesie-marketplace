@@ -49,11 +49,16 @@ export function PublicLayout() {
       const next = new URLSearchParams(search);
       next.set("area", a);
       navigate(`/search?${next}`);
+    } else if (pathname.startsWith("/map")) {
+      const next = new URLSearchParams(search);
+      next.set("area", a);
+      navigate(`/map?${next}`);
     }
   };
 
   const links = [
     { to: "/search", label: "Find a pro" },
+    { to: "/map", label: "Map", icon: MapPin },
     { to: "/#how-it-works", label: "How it works" },
     { to: "/join", label: "For professionals" },
   ];
@@ -102,26 +107,30 @@ export function PublicLayout() {
           </div>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-            {links.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                className={({ isActive }) =>
-                  cn(
-                    "press rounded-xl px-3.5 py-2 text-sm font-bold",
-                    isActive && !l.to.includes("#")
-                      ? overlay
-                        ? "bg-white/20 text-white"
-                        : "bg-cobalt-wash text-cobalt"
-                      : overlay
-                        ? "text-white/85 hover:bg-white/15 hover:text-white"
-                        : "text-ink-soft hover:bg-grout hover:text-ink",
-                  )
-                }
-              >
-                {l.label}
-              </NavLink>
-            ))}
+            {links.map((l) => {
+              const Icon = l.icon;
+              return (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "press inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold",
+                      isActive && !l.to.includes("#")
+                        ? overlay
+                          ? "bg-white/20 text-white"
+                          : "bg-cobalt-wash text-cobalt"
+                        : overlay
+                          ? "text-white/85 hover:bg-white/15 hover:text-white"
+                          : "text-ink-soft hover:bg-grout hover:text-ink",
+                    )
+                  }
+                >
+                  {Icon && <Icon className="size-3.5 text-cobalt-bright" aria-hidden />}
+                  {l.label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -200,11 +209,15 @@ export function PublicLayout() {
                 {currentArea}
                 <ChevronDown className="ml-auto size-4 text-ink-faint" aria-hidden />
               </button>
-              {links.map((l) => (
-                <Link key={l.to} to={l.to} onClick={() => setMenu(false)} className="press rounded-xl px-3 py-3 text-sm font-bold text-ink-mid hover:bg-grout">
-                  {l.label}
-                </Link>
-              ))}
+              {links.map((l) => {
+                const Icon = l.icon;
+                return (
+                  <Link key={l.to} to={l.to} onClick={() => setMenu(false)} className="press flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-bold text-ink-mid hover:bg-grout">
+                    {Icon && <Icon className="size-4 text-cobalt-bright" aria-hidden />}
+                    {l.label}
+                  </Link>
+                );
+              })}
               {signedInCustomer ? (
                 <>
                   <Link to="/jobs" onClick={() => setMenu(false)} className="press rounded-xl px-3 py-3 text-sm font-bold text-cobalt hover:bg-cobalt-wash">

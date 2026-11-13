@@ -18,6 +18,7 @@ This release fixes how calls get their Agora tokens, adds rate limits, retention
    ```
 
 5. **Deploy the frontend** (push to the branch Vercel builds, or upload `live-dist`). Do this after step 4: the new frontend only accepts tokens from `call-ice`, so with an old or unconfigured function calls report "Calling is temporarily unavailable". Messages, bookings and payments are unaffected by the order.
+   For Google Maps on the Map page (added 13 November, section 8 of SUPABASE-LIVE.md), also run `supabase functions deploy maps-config --no-verify-jwt`, and restrict the key in Google Cloud to the site's addresses and the Maps JavaScript API. Until then the Map page shows the built-in map.
 6. **Optional: schedule housekeeping** by running `supabase/maintenance.sql` once, after checking its retention periods against the privacy notice.
 7. **Check on two signed-in devices**: a voice call and a video call in each direction, on every address people use. If a call fails, the browser console shows the reason `call-ice` gave.
 
