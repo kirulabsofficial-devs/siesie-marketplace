@@ -3,6 +3,7 @@ import { Link, type LinkProps } from "react-router";
 import { BadgeCheck, ChevronRight, Heart, Loader2, Star, X } from "lucide-react";
 import type { JobStatus, Photo, VerificationStatus } from "../data/types";
 import { cn } from "../lib/cn";
+import { workerAvatarUrl } from "../lib/avatars";
 import { initials } from "../lib/format";
 import { PhotoTile } from "./PhotoTile";
 
@@ -92,7 +93,7 @@ export function FavoriteButton({ id, className, size = "md" }: { id: string; cla
     try {
       if (next) localStorage.setItem(`fav_${id}`, "1");
       else localStorage.removeItem(`fav_${id}`);
-    } catch {}
+    } catch { }
   };
 
   const dims = { sm: "size-9", md: "size-10", lg: "size-11" }[size];
@@ -502,6 +503,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
 
 export function Avatar({
   name,
+  id,
   src,
   size = "md",
   className,
@@ -514,11 +516,12 @@ export function Avatar({
 }) {
   const [imgError, setImgError] = useState(false);
   const dims = { sm: "size-9 text-xs", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-xl" }[size];
+  const resolvedSrc = src || (id && id.startsWith("w_") ? workerAvatarUrl(id, name) : undefined);
 
-  if (src && !imgError) {
+  if (resolvedSrc && !imgError) {
     return (
       <img
-        src={src}
+        src={resolvedSrc}
         alt=""
         loading="lazy"
         decoding="async"

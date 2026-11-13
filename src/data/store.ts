@@ -24,7 +24,7 @@ import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
 import { commissionOn, money, reference, round2, uid } from "../lib/format";
 import { AREAS, DISPUTE_REASONS } from "../config";
-import { coarsenCoords, isValidCoords, workerCoversLocation } from "../lib/geo";
+import { areaCoords, coarsenCoords, isValidCoords, workerCoversLocation } from "../lib/geo";
 import { validateWorkerProfile } from "../lib/validation";
 import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages } from "./supabaseStore";
@@ -53,6 +53,15 @@ db.session = null;
 // Preserve existing prototype data while pinning fees on previously agreed quotes.
 db.jobs.forEach((job) => {
   if (job.quote && job.quote.commissionPct === undefined) job.quote.commissionPct = db.settings.commissionPct;
+});
+// Ensure cached workers have neighbourhood coordinates and availability flags for map discovery.
+db.workers.forEach((w) => {
+  if (!w.serviceCenter && w.baseArea) {
+    const c = areaCoords(w.baseArea);
+    if (c) w.serviceCenter = coarsenCoords(c);
+  }
+  if (w.availableNow === undefined) w.availableNow = w.availability?.online ?? true;
+  if (w.locationSharing === undefined) w.locationSharing = w.availability?.locationSharing ?? true;
 });
 const listeners = new Set<() => void>();
 
@@ -167,7 +176,7 @@ function mustJob(d: Db, id: string) {
   return j;
 }
 
-export class ActionError extends Error {}
+export class ActionError extends Error { }
 
 function requireActor(d: Db, role: Role, userId?: string) {
   if (d.session?.role !== role || (userId && d.session.userId !== userId)) {
@@ -279,18 +288,19 @@ export async function refreshSession() {
   const generation = sessionGeneration;
   if (LIVE_BACKEND) {
     if (liveRefresh?.generation === generation) return liveRefresh.promise;
-    const promise = (async () => { try {
-      const next = await liveSnapshot();
-      if (generation !== sessionGeneration) return;
-      const changed = db.session?.userId !== next.session?.userId;
-      db = next;
-      listeners.forEach((fn) => fn());
-      setSessionState({ ready: true, testMode: false, error: "" });
-      if (changed) window.dispatchEvent(new Event("siesie:account-changed"));
-    } catch (error) {
-      if (generation !== sessionGeneration) return;
-      setSessionState({ ready: true, error: (error as Error).message });
-    }
+    const promise = (async () => {
+      try {
+        const next = await liveSnapshot();
+        if (generation !== sessionGeneration) return;
+        const changed = db.session?.userId !== next.session?.userId;
+        db = next;
+        listeners.forEach((fn) => fn());
+        setSessionState({ ready: true, testMode: false, error: "" });
+        if (changed) window.dispatchEvent(new Event("siesie:account-changed"));
+      } catch (error) {
+        if (generation !== sessionGeneration) return;
+        setSessionState({ ready: true, error: (error as Error).message });
+      }
     })();
     liveRefresh = { generation, promise };
     try { await promise; } finally { if (liveRefresh?.promise === promise) liveRefresh = null; }
@@ -418,10 +428,10 @@ export function requestBooking(input: BookingInput) {
   const cleanLocation =
     input.location && isValidCoords(input.location)
       ? {
-          lat: Math.round(input.location.lat * 10000) / 10000,
-          lng: Math.round(input.location.lng * 10000) / 10000,
-          area: input.location.area || input.area,
-        }
+        lat: Math.round(input.location.lat * 10000) / 10000,
+        lng: Math.round(input.location.lng * 10000) / 10000,
+        area: input.location.area || input.area,
+      }
       : undefined;
   if (LIVE_BACKEND) return remoteAction<string>("request_booking", { ...input, ...(cleanLocation ? { location: cleanLocation } : {}), id });
   commit((d) => {
@@ -597,7 +607,7 @@ export function respondToDispute(jobId: string, text: string, evidence: Photo[])
 
 export type WorkerProfileInput = Pick<
   Worker,
-  "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter"
+  "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter" | "avatar" | "locationSharing" | "availableNow"
 > & { ghanaCardNumber: string; frontPhoto?: string; selfie?: string };
 
 /** POST /workers (registration + verification submission) */
@@ -619,6 +629,15 @@ export async function registerWorker(input: WorkerProfileInput) {
     d.workers.push({
       ...rest,
       id,
+      avatar: rest.avatar ?? selfie,
+      availableNow: rest.availableNow ?? rest.availability.online ?? true,
+      locationSharing: rest.locationSharing ?? rest.availability.locationSharing ?? true,
+      availability: {
+        ...rest.availability,
+        online: rest.availableNow ?? rest.availability.online ?? true,
+        locationSharing: rest.locationSharing ?? rest.availability.locationSharing ?? true,
+        ...(rest.avatar || selfie ? { avatar: rest.avatar ?? selfie } : {}),
+      },
       verification: "pending",
       ghanaCard: { number: ghanaCardNumber, submittedAt: now(), frontPhoto, selfie },
       portfolio: [],
@@ -630,7 +649,15 @@ export async function registerWorker(input: WorkerProfileInput) {
 }
 
 /** PATCH /workers/:id */
-export function updateWorker(workerId: string, patch: Partial<Pick<Worker, "services" | "areas" | "bio" | "pricing" | "availability" | "payout" | "baseArea" | "serviceRadiusKm" | "serviceCenter">>) {
+export function updateWorker(
+  workerId: string,
+  patch: Partial<
+    Pick<
+      Worker,
+      "services" | "areas" | "bio" | "pricing" | "availability" | "payout" | "baseArea" | "serviceRadiusKm" | "serviceCenter" | "avatar" | "locationSharing" | "availableNow"
+    >
+  >,
+) {
   const sanitized = {
     ...patch,
     ...(patch.serviceCenter && isValidCoords(patch.serviceCenter) ? { serviceCenter: coarsenCoords(patch.serviceCenter) } : {}),
@@ -643,6 +670,63 @@ export function updateWorker(workerId: string, patch: Partial<Pick<Worker, "serv
     const error = validateWorkerProfile({ ...w, ...sanitized });
     if (error) throw new ActionError(error);
     Object.assign(w, sanitized);
+    if (sanitized.availableNow !== undefined) w.availability = { ...w.availability, online: sanitized.availableNow };
+    if (sanitized.locationSharing !== undefined) w.availability = { ...w.availability, locationSharing: sanitized.locationSharing };
+    if (sanitized.availability?.online !== undefined) w.availableNow = sanitized.availability.online;
+    if (sanitized.availability?.locationSharing !== undefined) w.locationSharing = sanitized.availability.locationSharing;
+  });
+}
+
+/**
+ * Updates a worker's live availability, location sharing toggle, and/or current service coordinates
+ * so the customer discovery map reflects changes immediately.
+ */
+export function updateWorkerLiveStatus(
+  workerId: string,
+  input: {
+    availableNow?: boolean;
+    locationSharing?: boolean;
+    serviceCenter?: { lat: number; lng: number };
+    baseArea?: string;
+  },
+) {
+  const w = findWorker(db, workerId);
+  if (!w) throw new ActionError("Worker not found.");
+  const nextOnline = input.availableNow ?? w.availableNow ?? w.availability?.online ?? true;
+  const nextSharing = input.locationSharing ?? w.locationSharing ?? w.availability?.locationSharing ?? true;
+  const nextCenter = input.serviceCenter && isValidCoords(input.serviceCenter) ? coarsenCoords(input.serviceCenter) : w.serviceCenter;
+  const nextBaseArea = input.baseArea && AREAS.includes(input.baseArea) ? input.baseArea : w.baseArea;
+  const nextAreas = nextBaseArea && !w.areas.includes(nextBaseArea) ? [...w.areas, nextBaseArea] : w.areas;
+  const nextAvailability = {
+    ...w.availability,
+    online: nextOnline,
+    locationSharing: nextSharing,
+    updatedAt: now(),
+    liveOffset: { dLat: 0, dLng: 0 },
+  };
+
+  if (LIVE_BACKEND) {
+    return remoteAction("update_worker", {
+      workerId,
+      baseArea: nextBaseArea,
+      areas: nextAreas,
+      serviceCenter: nextCenter,
+      availability: nextAvailability,
+    });
+  }
+
+  commit((d) => {
+    requireActor(d, "worker", workerId);
+    const target = findWorker(d, workerId);
+    if (!target) throw new ActionError("Worker not found.");
+    target.availableNow = nextOnline;
+    target.locationSharing = nextSharing;
+    if (nextCenter) target.serviceCenter = nextCenter;
+    if (nextBaseArea) {
+      target.baseArea = nextBaseArea;
+      target.areas = nextAreas;
+    }
+    target.availability = nextAvailability;
   });
 }
 

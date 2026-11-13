@@ -15,7 +15,7 @@ const empty: ProfileFields = {
   serviceRadiusKm: DEFAULT_SERVICE_RADIUS_KM,
   bio: "", yearsExperience: 0,
   pricing: { mode: "quote", from: 100, to: 500, unit: "per job" },
-  availability: { days: [1, 2, 3, 4, 5], note: "" },
+  availability: { days: [1, 2, 3, 4, 5], note: "", online: true, locationSharing: true },
   payout: { type: "momo", network: "mtn", number: "", name: "" },
 };
 
@@ -137,6 +137,20 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
         <div className="flex flex-wrap gap-2">{AREAS.map((a) => <ChoiceChip key={a} checked={value.areas.includes(a)} onChange={() => update("areas", toggle(value.areas, a))}>{a}</ChoiceChip>)}</div>
       </fieldset>
       <fieldset className="mt-5"><legend className="mb-2 font-bold">Working days</legend><div className="flex flex-wrap gap-2">{WEEKDAYS.map((day, i) => <ChoiceChip key={day} checked={value.availability.days.includes(i)} onChange={() => update("availability", { ...value.availability, days: toggle(value.availability.days, i) })}>{day}</ChoiceChip>)}</div></fieldset>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <ChoiceChip
+          checked={value.availability.online !== false}
+          onChange={(checked) => update("availability", { ...value.availability, online: checked })}
+        >
+          Available for immediate map discovery
+        </ChoiceChip>
+        <ChoiceChip
+          checked={value.availability.locationSharing !== false}
+          onChange={(checked) => update("availability", { ...value.availability, locationSharing: checked })}
+        >
+          Share service location on live map
+        </ChoiceChip>
+      </div>
       <Field label="Availability note" optional className="mt-5">{(p) => <input {...p} className="field" maxLength={200} placeholder="For example, mornings only on Saturdays" value={value.availability.note} onChange={(e) => update("availability", { ...value.availability, note: e.target.value })} />}</Field>
     </Tile>
     <Tile className="p-5 sm:p-7">

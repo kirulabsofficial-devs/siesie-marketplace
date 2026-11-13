@@ -116,6 +116,14 @@ async () => {
   await actor('customer');
   s.updateCustomerLocation('c_ama', { area: 'Spintex', lat: 5.6295, lng: -0.1014 });
   assert(s.getDb().customers.find((c) => c.id === 'c_ama').location?.lat === 5.6295, 'Customer location not persisted');
+  await actor('worker', 'w_kwame');
+  s.updateWorkerLiveStatus('w_kwame', { availableNow: false, locationSharing: false });
+  assert(s.getDb().workers.find((w) => w.id === 'w_kwame').availableNow === false, 'Worker availability toggle not persisted');
+  assert(s.getDb().workers.find((w) => w.id === 'w_kwame').locationSharing === false, 'Worker location sharing toggle not persisted');
+  s.updateWorkerLiveStatus('w_kwame', { availableNow: true, locationSharing: true, serviceCenter: { lat: 5.6311, lng: -0.1039 } });
+  assert(s.getDb().workers.find((w) => w.id === 'w_kwame').availableNow === true, 'Worker availability restore failed');
+  assert(s.getDb().workers.find((w) => w.id === 'w_kwame').serviceCenter?.lat === 5.63, 'Worker live GPS center not coarsened');
+  await actor('customer');
   passed.push('Settings bounds, registration validation, geolocation coarsening, profile ownership and verification/resubmission cycle');
   const saved = JSON.parse(localStorage.getItem('siesie.db'));
   assert(saved.jobs.find((j) => j.id === id).payout.reference === 'transfer-1', 'Payout not persisted');

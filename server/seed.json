@@ -72,7 +72,9 @@
       "phone": "0545550103",
       "area": "Madina",
       "services": [
-        "maintenance"
+        "maintenance",
+        "plumbing",
+        "electrical"
       ],
       "verified": true,
       "joinedAt": "2026-03-25T00:00:00.000Z"
@@ -133,7 +135,8 @@
       "phone": "0505550108",
       "area": "Kasoa",
       "services": [
-        "maintenance"
+        "maintenance",
+        "carpentry"
       ],
       "verified": true,
       "joinedAt": "2026-07-03T00:00:00.000Z"

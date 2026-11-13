@@ -59,9 +59,23 @@ export interface Worker {
   serviceRadiusKm?: number;
   /** Coarsened neighbourhood-level service coordinates (never exact live GPS). */
   serviceCenter?: { lat: number; lng: number };
+  /** Profile picture URL or portrait data URL for circular map markers and profile cards. */
+  avatar?: string;
+  /** Whether the worker shares their live service location on the customer discovery map. */
+  locationSharing?: boolean;
+  /** Whether the worker is currently online and available for immediate service requests. */
+  availableNow?: boolean;
   bio: string;
   pricing: { mode: "fixed" | "quote"; from: number; to: number; unit: string };
-  availability: { days: number[]; note: string };
+  availability: {
+    days: number[];
+    note: string;
+    online?: boolean;
+    locationSharing?: boolean;
+    avatar?: string;
+    updatedAt?: string;
+    liveOffset?: { dLat: number; dLng: number };
+  };
   verification: VerificationStatus;
   verificationNote?: string;
   ghanaCard?: { number: string; submittedAt: string; frontPhoto?: string; selfie?: string };

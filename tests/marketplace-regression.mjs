@@ -72,6 +72,33 @@ try {
   await page.reload();
   assert.equal(await page.getByLabel('About your work').inputValue(), 'Updated tiling profile with bathroom and kitchen installation experience.');
   console.log('PASS Profile edits remain durable in the original local demo');
+
+  // Verify Uber-style interactive map discovery, circular worker profile markers, professional search, details card, and booking flow
+  await role('customer');
+  await visit('/search');
+  const mapSection = page.getByRole('region', { name: 'Interactive nearby professionals map' });
+  await mapSection.waitFor({ state: 'visible' });
+  const markerCount = await mapSection.locator('button[data-worker-marker]').count();
+  assert.ok(markerCount >= 3, `Expected available worker markers on map, found ${markerCount}`);
+  const markerHasCircularImg = await mapSection.locator('button[data-worker-marker="w_kwame"] img.rounded-full.object-cover').count();
+  assert.equal(markerHasCircularImg, 1, 'Worker marker must use circular cropped profile picture');
+
+  // Professional search filters map markers dynamically
+  await page.locator('#search-input').fill('plumber');
+  await mapSection.locator('button[data-worker-marker="w_abena"]').waitFor({ state: 'detached' });
+  await mapSection.locator('button[data-worker-marker="w_yaw"]').waitFor({ state: 'visible' });
+  assert.equal(await mapSection.locator('button[data-worker-marker="w_abena"]').count(), 0, 'Non-matching cleaner should be filtered out when searching plumber');
+  assert.equal(await mapSection.locator('button[data-worker-marker="w_kwame"]').count(), 0, 'Non-matching tiler should be filtered out when searching plumber');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await mapSection.locator('button[data-worker-marker="w_kwame"]').waitFor({ state: 'visible' });
+
+  // Tapping a worker marker opens the compact worker details card and initiates booking
+  await mapSection.locator('button[data-worker-marker="w_kwame"]').click();
+  const workerDialog = mapSection.getByRole('dialog', { name: /Selected professional: Kwame Asante/ });
+  await workerDialog.waitFor({ state: 'visible' });
+  await workerDialog.getByRole('button', { name: 'Request service' }).click();
+  await page.waitForURL(/\/book\/w_kwame\?service=tiling/);
+  console.log('PASS Interactive map discovery, circular profile markers, professional search, details card and booking flow');
   const routes = {
     pro: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
     admin: ['/admin', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],

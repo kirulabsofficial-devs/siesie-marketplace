@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { AREAS } from "../config";
-import type { Worker } from "../data/types";
+import { AREAS, SERVICES } from "../config";
+import type { ServiceId, Worker } from "../data/types";
 
 export interface GeoPoint {
   lat: number;
@@ -129,6 +129,104 @@ export function areasWithinRadius(center: GeoPoint, radiusKm: number): string[] 
 export function workerCenterCoords(worker: Pick<Worker, "baseArea" | "serviceCenter">): GeoPoint | null {
   if (isValidCoords(worker.serviceCenter)) return worker.serviceCenter;
   return areaCoords(worker.baseArea);
+}
+
+/**
+ * Checks whether a worker has enabled location sharing for map discovery.
+ * Defaults to true for verified workers unless explicitly disabled.
+ */
+export function isWorkerLocationShared(
+  worker: Pick<Worker, "locationSharing" | "availability">,
+): boolean {
+  if (worker.locationSharing === false) return false;
+  if (worker.availability?.locationSharing === false) return false;
+  return true;
+}
+
+/**
+ * Checks whether a worker is currently available for discovery on the live map.
+ */
+export function isWorkerAvailableNow(
+  worker: Pick<Worker, "verification" | "availableNow" | "availability">,
+): boolean {
+  if (worker.verification !== "verified") return false;
+  if (worker.availableNow === false) return false;
+  if (worker.availability?.online === false) return false;
+  return (worker.availability?.days?.length ?? 0) > 0;
+}
+
+/**
+ * Returns the map marker coordinates for a worker, applying a small deterministic
+ * neighbourhood offset (and any live movement offset) so multiple workers in the
+ * same area remain individually clickable without exposing exact home addresses.
+ */
+export function workerMapCoords(
+  worker: Pick<Worker, "id" | "baseArea" | "serviceCenter" | "availability">,
+): GeoPoint | null {
+  const base = workerCenterCoords(worker);
+  if (!base) return null;
+  const hash = [...worker.id].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 19);
+  const angle = ((hash % 360) * Math.PI) / 180;
+  const ring = 0.0022 + ((hash >> 4) % 5) * 0.0009;
+  const liveDLat = worker.availability?.liveOffset?.dLat ?? 0;
+  const liveDLng = worker.availability?.liveOffset?.dLng ?? 0;
+  return {
+    lat: roundN(base.lat + Math.sin(angle) * ring + liveDLat, 4),
+    lng: roundN(base.lng + Math.cos(angle) * ring + liveDLng, 4),
+  };
+}
+
+const PROFESSION_SYNONYMS: Record<string, string[]> = {
+  plumber: ["plumber", "plumbing", "pipe", "leak", "water heater", "drain"],
+  plumbing: ["plumber", "plumbing", "pipe", "leak", "water heater", "drain"],
+  electrician: ["electrician", "electrical", "electri", "socket", "wiring", "rewiring", "meter", "breaker"],
+  electrical: ["electrician", "electrical", "electri", "socket", "wiring", "rewiring", "meter"],
+  cleaner: ["cleaner", "cleaning", "clean", "deep clean", "housekeeping"],
+  cleaning: ["cleaner", "cleaning", "clean", "deep clean", "housekeeping"],
+  tiler: ["tiler", "tiling", "tile", "tiles", "porcelain", "grout", "paver", "backsplash", "terrazzo"],
+  tiling: ["tiler", "tiling", "tile", "tiles", "porcelain", "grout", "paver", "backsplash", "terrazzo"],
+  carpenter: ["carpenter", "carpentry", "wood", "wardrobe", "cabinet", "ceiling"],
+  carpentry: ["carpenter", "carpentry", "wood", "wardrobe", "cabinet", "ceiling"],
+  handyman: ["handyman", "maintenance", "repair", "repairs", "fix", "fixes"],
+  painter: ["painter", "painting", "paint"],
+  ac: ["air conditioning", "ac", "hvac", "cooling", "split unit"],
+};
+
+/**
+ * Matches a worker against an optional service category and free-text search query
+ * (supporting profession names like "plumber", "electrician", "cleaner", "tiler", etc.).
+ */
+export function workerMatchesSearch(
+  worker: Pick<Worker, "name" | "bio" | "services" | "baseArea" | "areas">,
+  service?: ServiceId | null,
+  query?: string | null,
+): boolean {
+  if (service && !worker.services.includes(service)) {
+    return false;
+  }
+  const cleanQuery = (query ?? "").toLowerCase().trim();
+  if (!cleanQuery) return true;
+
+  const words = cleanQuery.split(/\s+/).filter(Boolean);
+  const serviceText = worker.services
+    .map((s) => {
+      const meta = SERVICES[s];
+      return meta ? [s, meta.label, meta.worker].join(" ") : s;
+    })
+    .join(" ");
+
+  const searchable = [worker.name, worker.bio, worker.baseArea, ...worker.areas, serviceText]
+    .join(" ")
+    .toLowerCase();
+
+  return words.every((word) => {
+    if (searchable.includes(word)) return true;
+    const stemmed = word.endsWith("s") && word.length > 4 ? word.slice(0, -1) : word;
+    if (searchable.includes(stemmed)) return true;
+    const synonyms = PROFESSION_SYNONYMS[word] ?? PROFESSION_SYNONYMS[stemmed];
+    if (synonyms && synonyms.some((syn) => searchable.includes(syn))) return true;
+    return false;
+  });
 }
 
 /**
@@ -352,4 +450,91 @@ if (typeof window !== "undefined" && typeof navigator !== "undefined" && "permis
     .catch(() => {
       /* permissions API not supported */
     });
+}
+
+/**
+ * Subscribes to battery-efficient live GPS updates while the map is mounted and visible.
+ * Ignores jitter (< 50 m) and throttles updates to at most once every 20 seconds.
+ */
+export function watchLiveLocation(onLocation?: (loc: UserLocation) => void): () => void {
+  if (typeof window === "undefined" || typeof navigator === "undefined" || !("geolocation" in navigator) || !navigator.geolocation) {
+    return () => { };
+  }
+
+  let watchId: number | null = null;
+  let lastEmitMs = 0;
+  let stopped = false;
+
+  const startWatch = () => {
+    if (stopped || watchId !== null || document.visibilityState === "hidden") return;
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const nowMs = Date.now();
+          if (nowMs - lastEmitMs < 20_000) return;
+          const lat = roundN(pos.coords.latitude, 4);
+          const lng = roundN(pos.coords.longitude, 4);
+          const current = state.location;
+          if (current && current.source === "gps" && haversineKm(current, { lat, lng }) < 0.05) {
+            return;
+          }
+          lastEmitMs = nowMs;
+          const area = nearestArea(lat, lng);
+          const loc: UserLocation = {
+            lat,
+            lng,
+            area,
+            source: "gps",
+            updatedAt: new Date(nowMs).toISOString(),
+          };
+          saveLocation(loc);
+          emit({ location: loc, status: "granted", error: null });
+          onLocation?.(loc);
+        },
+        () => {
+          /* silent watch fallback */
+        },
+        { enableHighAccuracy: false, maximumAge: 60_000, timeout: 15_000 },
+      );
+    } catch {
+      /* ignore watch errors */
+    }
+  };
+
+  const stopWatch = () => {
+    if (watchId !== null && navigator.geolocation) {
+      try {
+        navigator.geolocation.clearWatch(watchId);
+      } catch {
+        /* ignore */
+      }
+      watchId = null;
+    }
+  };
+
+  const handleVisibility = () => {
+    if (document.visibilityState === "hidden") {
+      stopWatch();
+    } else if (state.status === "granted") {
+      startWatch();
+    }
+  };
+
+  if (state.status === "granted") {
+    startWatch();
+  } else if ("permissions" in navigator && navigator.permissions?.query) {
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((perm) => {
+        if (!stopped && perm.state === "granted") startWatch();
+      })
+      .catch(() => { });
+  }
+
+  document.addEventListener("visibilitychange", handleVisibility);
+  return () => {
+    stopped = true;
+    document.removeEventListener("visibilitychange", handleVisibility);
+    stopWatch();
+  };
 }

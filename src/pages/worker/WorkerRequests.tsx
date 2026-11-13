@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { CalendarDays, Clock3, MapPin, ShieldAlert, ShieldCheck, Star, Wallet } from "lucide-react";
+import { CalendarDays, Clock3, LocateFixed, MapPin, Radio, ShieldAlert, ShieldCheck, Star, Wallet } from "lucide-react";
 import type { Job, Worker } from "../../data/types";
 import { BRAND, SERVICES } from "../../config";
-import { findCustomer, findWorker, jobCommissionPct, resubmitVerification, useDb, workerStats } from "../../data/store";
+import { findCustomer, findWorker, jobCommissionPct, resubmitVerification, updateWorkerLiveStatus, useDb, workerStats } from "../../data/store";
 import { Button, EmptyState, Field, Gallery, StatCard, Stars, Tile } from "../../components/ui";
 import { JobGroup, JobRow } from "../../components/JobRow";
 import { useAction } from "../../components/Toast";
 import { ago, commissionOn, firstName, money, weekday } from "../../lib/format";
-import { formatDistance, workerDistanceKm } from "../../lib/geo";
+import { detectLocation, formatDistance, isWorkerAvailableNow, isWorkerLocationShared, useGeoState, workerDistanceKm } from "../../lib/geo";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
@@ -42,6 +42,8 @@ export function WorkerRequests() {
         <p className="text-sm font-semibold text-ink-soft">Hi {firstName(worker.name)}</p>
         <h1 className="display mt-1 text-[1.875rem] sm:text-[2.5rem]">Your requests</h1>
       </header>
+
+      <LiveMapRadarControl worker={worker} />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div data-reveal="pop" style={{ ["--i" as string]: 0 }} className="h-full">
@@ -144,6 +146,114 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
 
       <AcceptDialog job={job} worker={worker} customerName={customerName} open={accepting} onClose={() => setAccepting(false)} />
       <DeclineDialog job={job} open={declining} onClose={() => setDeclining(false)} />
+    </Tile>
+  );
+}
+
+function LiveMapRadarControl({ worker }: { worker: Worker }) {
+  const run = useAction();
+  const { status: geoStatus } = useGeoState();
+  const online = isWorkerAvailableNow(worker);
+  const sharing = isWorkerLocationShared(worker);
+
+  if (worker.verification !== "verified") return null;
+
+  const handleToggleOnline = () => {
+    void run(
+      () => updateWorkerLiveStatus(worker.id, { availableNow: !online }),
+      !online ? "You are now available on the discovery map." : "You are now offline on the discovery map.",
+    );
+  };
+
+  const handleToggleSharing = () => {
+    void run(
+      () => updateWorkerLiveStatus(worker.id, { locationSharing: !sharing }),
+      !sharing ? "Live location sharing enabled." : "Live location sharing paused.",
+    );
+  };
+
+  const handleRefreshGps = async () => {
+    const loc = await detectLocation();
+    if (loc) {
+      void run(
+        () =>
+          updateWorkerLiveStatus(worker.id, {
+            availableNow: true,
+            locationSharing: true,
+            baseArea: loc.area,
+            serviceCenter: { lat: loc.lat, lng: loc.lng },
+          }),
+        `Map location updated to ${loc.area}.`,
+      );
+    }
+  };
+
+  return (
+    <Tile className="mt-5 flex flex-wrap items-center justify-between gap-4 border-cobalt-edge bg-cobalt-wash/45 p-4 sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ${
+            online && sharing ? "bg-celadon-wash text-emerald-700" : "bg-grout text-ink-soft"
+          }`}
+        >
+          <Radio className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="display-narrow text-base text-ink">Live discovery map</h2>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                online && sharing ? "bg-celadon-wash text-emerald-700" : "bg-grout text-ink-soft"
+              }`}
+            >
+              {online && sharing ? "Visible on customer map" : "Hidden from customer map"}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            Base area: <strong className="text-ink-mid">{worker.baseArea}</strong> · Customers nearby see your profile marker when you are available and sharing location.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-pressed={online}
+          onClick={handleToggleOnline}
+          className={`press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${
+            online
+              ? "border-emerald-600/30 bg-celadon-wash text-emerald-800"
+              : "border-grout-deep bg-white text-ink-mid hover:bg-tile-dim"
+          }`}
+        >
+          <span className={`size-2 rounded-full ${online ? "bg-emerald-600" : "bg-ink-faint"}`} />
+          {online ? "Available now" : "Set available"}
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={sharing}
+          onClick={handleToggleSharing}
+          className={`press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${
+            sharing
+              ? "border-cobalt-edge bg-white text-cobalt"
+              : "border-grout-deep bg-white text-ink-mid hover:bg-tile-dim"
+          }`}
+        >
+          <MapPin className="size-3.5" aria-hidden />
+          {sharing ? "Location sharing on" : "Location sharing off"}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRefreshGps}
+          disabled={geoStatus === "locating"}
+          className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-cobalt-bright px-3.5 text-xs font-bold text-white shadow-xs hover:bg-cobalt disabled:opacity-50"
+        >
+          <LocateFixed className="size-3.5" aria-hidden />
+          {geoStatus === "locating" ? "Updating GPS…" : "Update GPS"}
+        </button>
+      </div>
     </Tile>
   );
 }

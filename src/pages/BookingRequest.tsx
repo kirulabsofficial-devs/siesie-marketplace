@@ -54,12 +54,15 @@ export function BookingRequest() {
   );
   const [photos, setPhotos] = useState<Photo[]>([]);
   const bookableAreas = worker ? workerBookableAreas(worker) : [];
+  const requestedArea = params.get("area") ?? "";
   const defaultArea =
-    geoLocation && worker && workerCoversLocation(worker, geoLocation.area, geoLocation)
-      ? geoLocation.area
-      : customer && worker && workerCoversLocation(worker, customer.area)
-        ? customer.area
-        : "";
+    requestedArea && bookableAreas.includes(requestedArea)
+      ? requestedArea
+      : geoLocation && worker && workerCoversLocation(worker, geoLocation.area, geoLocation)
+        ? geoLocation.area
+        : customer && worker && workerCoversLocation(worker, customer.area)
+          ? customer.area
+          : "";
   const [area, setArea] = useState(defaultArea);
   const [pinnedCoords, setPinnedCoords] = useState<{ lat: number; lng: number; area?: string } | null>(
     geoLocation?.source === "gps" ? { lat: geoLocation.lat, lng: geoLocation.lng, area: geoLocation.area } : null,
