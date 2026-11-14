@@ -1,22 +1,27 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { ArrowLeft, Check, Clock, MapPin, ShieldCheck, Sparkles } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router";
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Clock, MapPin, MessageCircle, ReceiptText, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
-import { Avatar, EmptyState, FavoriteButton, Gallery, IconButton, Segmented, Stars, Tile, VerifiedBadge } from "../components/ui";
-import { SERVICE_PHOTOS, SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
+import { Avatar, EmptyState, FavoriteButton, IconButton, Segmented, Stars, Tile } from "../components/ui";
+import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
+import { PortfolioGallery } from "../components/Lightbox";
+import { SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
 import { DEFAULT_SERVICE_RADIUS_KM, formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
+import { priceFrom } from "../lib/pricing";
 import { date, firstName, money } from "../lib/format";
 import { cn } from "../lib/cn";
 import { useTitle } from "../lib/hooks";
 import { useReveal } from "../lib/motion";
+import { LIVE_BACKEND } from "../data/runtime";
 import { NotFound } from "./NotFound";
 
+/** What every booking includes. The inspection promise only applies where escrow is switched on. */
 const PROMISES = [
-  { icon: Sparkles, label: "Professional tools included" },
+  { icon: Sparkles, label: "Brings professional tools" },
   { icon: Check, label: "Site cleaned afterwards" },
-  { icon: ShieldCheck, label: "48h inspection guarantee" },
+  ...(LIVE_BACKEND ? [] : [{ icon: ShieldCheck, label: "48h to inspect the work" }]),
 ];
 
 export function WorkerProfile() {
@@ -39,6 +44,7 @@ export function WorkerProfile() {
   const tiers = SERVICE_TIERS[primary] || SERVICE_TIERS.tiling;
   const [selectedTierId, setSelectedTierId] = useState<ServiceTier["id"]>(tiers[0].id);
   const selectedTier = tiers.find((t) => t.id === selectedTierId) ?? tiers[0];
+  const [coverFailed, setCoverFailed] = useState(false);
 
   const ref = useReveal<HTMLDivElement>();
 
@@ -49,221 +55,183 @@ export function WorkerProfile() {
   if (!worker || worker.verification !== "verified") return <NotFound />;
 
   const fn = firstName(worker.name);
-  const heroPhoto =
-    worker.portfolio[0]?.src ||
-    SERVICE_PHOTOS[worker.portfolio[0]?.id] ||
-    SERVICE_PHOTOS[`svc-${primary}`] ||
-    "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1200&q=80";
-
+  const cover = coverFailed ? undefined : workerCoverPhoto(worker);
   const tierPrice = Math.round(worker.pricing.from * selectedTier.priceMultiplier);
-
-  const handleBookPackage = () => {
-    const titleParam = encodeURIComponent(`${selectedTier.label} ${SERVICES[primary].label} Package`);
-    const target = `/book/${worker.id}?service=${primary}&tier=${selectedTier.id}&title=${titleParam}`;
-    navigate(isCustomer ? target : `/login?as=customer&next=${encodeURIComponent(target)}`);
-  };
+  const target = `/book/${worker.id}?service=${primary}&tier=${selectedTier.id}&title=${encodeURIComponent(`${selectedTier.label} ${SERVICES[primary].label} Package`)}`;
+  const requestQuote = () => navigate(isCustomer ? target : `/login?as=customer&next=${encodeURIComponent(target)}`);
+  const otherServices = worker.services.slice(1);
 
   return (
-    // Bottom padding clears the fixed booking bar, which replaces the tab dock here.
-    <div ref={ref} className="mx-auto max-w-4xl px-4 pt-4 pb-32 sm:px-6 sm:pt-6">
-      <div className="flex items-center justify-between gap-3 pb-4">
+    // Bottom padding clears the fixed quote bar on phones, which replaces the tab bar here.
+    <div ref={ref} className="profile-page">
+      <div className="profile-topbar">
         <IconButton label="Go back" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-5" aria-hidden />
         </IconButton>
-        <h1 className="display-narrow text-lg text-ink">Service details</h1>
+        <nav aria-label="Breadcrumb" className="profile-crumbs">
+          <Link to="/search">Find a pro</Link>
+          <span aria-hidden>/</span>
+          <Link to={`/search?service=${primary}`}>{SERVICES[primary].label}</Link>
+        </nav>
         <FavoriteButton id={worker.id} size="lg" />
       </div>
 
-      <div data-reveal="fade" className="relative aspect-[16/10] overflow-hidden rounded-[var(--radius-sheet)] bg-ink shadow-[var(--shadow-card)] sm:aspect-[21/9]">
-        <img src={heroPhoto} alt={`Work by ${worker.name}`} className="size-full object-cover" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
-
-        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-brand-fill/90 px-3 py-1 text-xs font-extrabold text-white backdrop-blur-md">Service professional</span>
-          <VerifiedBadge status={worker.verification} />
-        </div>
-
-        <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4 text-white">
-          <div className="min-w-0">
-            <span className="eyebrow text-white/70">{SERVICES[primary].label} specialist</span>
-            <h2 className="display mt-0.5 truncate text-2xl sm:text-4xl">{worker.name}</h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
-              <span className="inline-flex items-center gap-1 text-white/85">
-                <MapPin className="size-3.5" aria-hidden />
-                {worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}
-              </span>
-              <span className="rounded-full bg-tile/95 px-2 py-0.5">
-                <Stars value={stats.rating} count={stats.reviews} />
-              </span>
-            </div>
-          </div>
-
-          <Avatar name={worker.name} id={worker.id} size="lg" className="hidden ring-2 ring-white/60 sm:block" />
-        </div>
+      <div className="profile-cover" data-reveal="fade">
+        {cover ? <img src={cover} alt={`Work by ${worker.name}`} onError={() => setCoverFailed(true)} /> : <PhotoPlaceholder service={primary} label="Portfolio photos coming soon" />}
       </div>
 
-      <div className="mt-6 flex flex-col gap-6">
-        <Tile data-reveal className="p-5 sm:p-7">
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
-            <h3 className="display-narrow text-base text-ink">About this service</h3>
-            <span className="shrink-0 text-xs font-semibold text-ink-soft">{worker.yearsExperience} years experience</span>
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-ink-mid sm:text-base">{worker.bio}</p>
-          <MessageLink peerId={worker.id} className="mt-4" />
-
-          <ul className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3.5">
-            {PROMISES.map(({ icon: Icon, label }) => (
-              <li key={label} className="inline-flex items-center gap-1.5 rounded-lg bg-grout px-2.5 py-1.5 text-xs font-bold text-ink-mid">
-                <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </Tile>
-
-        <Tile data-reveal className="border-brand-edge p-5 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="display-narrow text-base text-ink">Service packages</h3>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-wash px-2.5 py-1 text-xs font-extrabold text-brand">
-              <ShieldCheck className="size-3.5" aria-hidden />
-              Escrow protected
-            </span>
-          </div>
-
-          <Segmented
-            className="mt-4"
-            label="Choose a package"
-            value={selectedTierId}
-            onChange={setSelectedTierId}
-            options={tiers.map((t) => ({ id: t.id, label: t.label, sub: t.badge }))}
-          />
-
-          {/* Keyed on the tier so switching replays the entry animation — the
-              panel reads as new content arriving, not text silently swapping. */}
-          <div key={selectedTier.id} className="animate-rise mt-5 rounded-[var(--radius-card)] border border-line-strong/70 bg-tile-dim p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-ink sm:text-base">{selectedTier.label} package</h4>
-                <p className="mt-1 text-xs leading-relaxed text-ink-mid sm:text-sm">{selectedTier.summary}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <span className="block text-xs font-semibold text-ink-faint">Package price</span>
-                <span className="text-lg font-extrabold tabular-nums text-brand sm:text-xl">{money(tierPrice, { whole: true })}</span>
-              </div>
+      <div className="profile-layout">
+        <div className="profile-main">
+          <header className="profile-identity" data-reveal>
+            <Avatar name={worker.name} id={worker.id} size="xl" className="profile-avatar" />
+            <div className="min-w-0">
+              <p className="profile-badges">
+                <span className="profile-verified"><BadgeCheck size={15} aria-hidden /> Ghana Card verified</span>
+                {worker.availableNow && <span className="profile-available"><span aria-hidden /> Available now</span>}
+              </p>
+              <h1>{worker.name}</h1>
+              <p className="profile-role">{SERVICES[primary].worker} · {worker.yearsExperience} {worker.yearsExperience === 1 ? "year" : "years"} experience</p>
+              <p className="profile-facts">
+                <span><MapPin size={16} aria-hidden />{worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}</span>
+                <span><Stars value={stats.rating} count={stats.reviews} size="md" /></span>
+              </p>
             </div>
+          </header>
 
-            <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-ink-soft">
-              <Clock className="size-4 shrink-0 text-brand" aria-hidden />
-              Estimated duration: {selectedTier.duration}
-            </p>
+          <Tile data-reveal className="profile-block">
+            <h2>About {fn}</h2>
+            <p className="profile-bio">{worker.bio || `${fn} hasn't written an introduction yet.`}</p>
+            {otherServices.length > 0 && (
+              <p className="profile-also">Also offers: {otherServices.map((s) => SERVICES[s].label).join(", ")}</p>
+            )}
+            <ul className="profile-promises">
+              {PROMISES.map(({ icon: Icon, label }) => (
+                <li key={label}><Icon size={16} aria-hidden />{label}</li>
+              ))}
+            </ul>
+            <MessageLink peerId={worker.id} className="mt-5 lg:hidden">{`Message ${fn}`}</MessageLink>
+          </Tile>
 
-            <div className="mt-4 border-t border-line-strong/70 pt-3.5">
-              <p className="eyebrow mb-2 text-ink-faint">What is included</p>
-              <ul className="space-y-2">
+          <Tile data-reveal className="profile-block">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2>Service packages</h2>
+              <span className="text-sm text-ink-soft">Your final quote is agreed before you pay</span>
+            </div>
+            <Segmented className="mt-4" label="Choose a package" value={selectedTierId} onChange={setSelectedTierId} options={tiers.map((t) => ({ id: t.id, label: t.label, sub: t.badge }))} />
+            {/* Keyed on the tier so switching replays the entry: new content arriving, not text silently swapping. */}
+            <div key={selectedTier.id} className="profile-package animate-rise">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3>{selectedTier.label} package</h3>
+                  <p>{selectedTier.summary}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className="block text-sm text-ink-soft">From</span>
+                  <span className="figure text-xl font-bold text-ink sm:text-2xl">{money(tierPrice, { whole: true })}</span>
+                </div>
+              </div>
+              <p className="profile-duration"><Clock size={16} aria-hidden /> Usually takes {selectedTier.duration}</p>
+              <p className="eyebrow mt-5 mb-2.5 text-ink-soft">What's included</p>
+              <ul className="profile-includes">
                 {selectedTier.includes.map((item) => (
-                  <li key={item} className="flex items-start gap-2 text-xs text-ink-mid sm:text-sm">
-                    <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-celadon-wash text-celadon-deep">
-                      <Check className="size-3 stroke-[3]" aria-hidden />
-                    </span>
-                    <span>{item}</span>
-                  </li>
+                  <li key={item}><span aria-hidden><Check className="size-3.5" strokeWidth={3} /></span>{item}</li>
                 ))}
               </ul>
             </div>
-          </div>
-        </Tile>
+          </Tile>
 
-        <Tile data-reveal className="p-5 sm:p-6">
-          <h3 className="display-narrow text-base text-ink">Availability</h3>
-          <ul className="mt-3 grid max-w-sm grid-cols-7 gap-1.5">
-            {WEEKDAYS.map((d, i) => {
-              const on = worker.availability.days.includes(i);
-              return (
-                <li
-                  key={d}
-                  className={cn("grid aspect-square place-items-center rounded-xl text-xs font-extrabold", on ? "bg-brand-fill text-white" : "bg-grout text-ink-faint")}
-                >
-                  <span aria-hidden>{d.slice(0, 2)}</span>
-                  <span className="sr-only">
-                    {d}: {on ? "available" : "not available"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="mt-2.5 text-xs text-ink-soft">{worker.availability.note}</p>
-          <div className="mt-4 border-t border-line pt-3.5">
-            <p className="text-xs font-bold text-ink">
-              Service coverage · <span className="font-semibold text-ink-soft">Up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</span>
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {worker.areas.map((a) => (
-                <span key={a} className="rounded-full bg-grout px-2.5 py-1 text-xs font-semibold text-ink-mid">
-                  {a}
-                </span>
-              ))}
+          <section data-reveal className="profile-section">
+            <div className="profile-section-head">
+              <h2>Past work</h2>
+              {worker.portfolio.length > 0 && <span>{worker.portfolio.length} {worker.portfolio.length === 1 ? "photo" : "photos"}</span>}
             </div>
-          </div>
-        </Tile>
+            {worker.portfolio.length
+              ? <PortfolioGallery photos={worker.portfolio} owner={worker.name} />
+              : <EmptyState icon={<Sparkles size={22} />} title={`${fn} hasn't added photos yet`} body="Ask for photos of similar jobs in a message before you book." />}
+          </section>
 
-        <section data-reveal>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="display-narrow text-base text-ink">Past work</h3>
-            <span className="text-xs font-semibold text-ink-soft">{worker.portfolio.length} photos</span>
-          </div>
-          {worker.portfolio.length ? <Gallery photos={worker.portfolio} /> : <EmptyState title={`${fn} has not uploaded past job photos yet.`} />}
-        </section>
-
-        <section data-reveal>
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="display-narrow text-base text-ink">Customer reviews</h3>
-              <p className="text-xs text-ink-soft">Only verified paid clients can leave ratings</p>
-            </div>
-            <Stars value={stats.rating} count={stats.reviews} size="md" />
-          </div>
-
-          {reviews.length === 0 ? (
-            <EmptyState title="No customer reviews yet" body={`${fn} is freshly verified on Siesie. Every booking is still covered by escrow protection.`} />
-          ) : (
-            <ul className="space-y-3">
-              {reviews.map(({ job, customer }) => (
-                <li key={job.id} className="rounded-[var(--radius-card)] border border-line bg-tile p-4 shadow-[var(--shadow-flush)] sm:p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <Stars value={job.customerReview!.rating} />
-                    <span className="text-xs text-ink-faint">{date(job.customerReview!.at, true)}</span>
-                  </div>
-                  {job.customerReview!.text && <p className="mt-2 text-xs leading-relaxed text-ink-mid sm:text-sm">“{job.customerReview!.text}”</p>}
-                  <p className="mt-2.5 text-xs font-bold text-ink-soft">
-                    {firstName(customer.name)}, {job.area} · {job.title}
-                  </p>
-                </li>
-              ))}
+          <Tile data-reveal className="profile-block">
+            <h2>Availability and coverage</h2>
+            <ul className="profile-days">
+              {WEEKDAYS.map((d, i) => {
+                const on = worker.availability.days.includes(i);
+                return (
+                  <li key={d} className={cn(on ? "is-on" : "is-off")}>
+                    <span aria-hidden>{d.slice(0, 2)}</span>
+                    <span className="sr-only">{d}: {on ? "available" : "not available"}</span>
+                  </li>
+                );
+              })}
             </ul>
-          )}
-        </section>
+            <p className="mt-3 inline-flex items-center gap-2 text-[0.9375rem] text-ink-mid"><CalendarDays size={16} className="text-brand" aria-hidden />{worker.availability.note || "Ask for a date that suits you."}</p>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-[0.9375rem] font-bold text-ink">Works up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {worker.areas.map((a) => <span key={a} className="rounded-full bg-grout px-3 py-1.5 text-sm font-semibold text-ink-mid">{a}</span>)}
+              </div>
+            </div>
+          </Tile>
+
+          <section data-reveal className="profile-section">
+            <div className="profile-section-head">
+              <div>
+                <h2>Customer reviews</h2>
+                <p className="mt-1 text-sm text-ink-soft">Only customers who booked {fn} through Siesie can leave a review.</p>
+              </div>
+              {stats.rating !== null && <span className="profile-score"><Star size={18} aria-hidden /><strong className="figure">{stats.rating.toFixed(1)}</strong><span>· {stats.reviews} {stats.reviews === 1 ? "review" : "reviews"}</span></span>}
+            </div>
+            {reviews.length === 0 ? (
+              <EmptyState icon={<Star size={22} />} title="No reviews yet" body={`${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
+            ) : (
+              <ul className="profile-reviews">
+                {reviews.map(({ job, customer }) => (
+                  <li key={job.id}>
+                    <div className="flex items-center justify-between gap-3">
+                      <Stars value={job.customerReview!.rating} />
+                      <time className="text-sm text-ink-faint" dateTime={job.customerReview!.at}>{date(job.customerReview!.at, true)}</time>
+                    </div>
+                    {job.customerReview!.text && <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-ink-mid">“{job.customerReview!.text}”</p>}
+                    <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
+                      <Avatar name={customer.name} size="sm" className="!size-7 !text-[11px]" />
+                      {firstName(customer.name)}, {job.area} · {job.title}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        {/* Desktop: a sticky quote panel beside the profile. Phones get the fixed bar below. */}
+        <aside className="profile-aside" aria-label={`Request a quote from ${fn}`}>
+          <div className="profile-quote-card">
+            <p className="text-sm text-ink-soft">Starting from</p>
+            <p className="mt-0.5"><span className="figure text-3xl font-bold tracking-tight text-ink">{priceFrom(worker)}</span> <span className="text-[0.9375rem] text-ink-soft">{worker.pricing.unit}</span></p>
+            <div className="profile-quote-pick">
+              <span>{selectedTier.label} package</span>
+              <strong className="figure">{money(tierPrice, { whole: true })}</strong>
+            </div>
+            <button type="button" onClick={requestQuote} className="profile-cta">Request a quote <ArrowRight size={18} aria-hidden /></button>
+            <MessageLink peerId={worker.id} className="mt-2 w-full">{`Message ${fn}`}</MessageLink>
+            <ul className="profile-quote-notes">
+              <li><BadgeCheck size={16} aria-hidden />Ghana Card checked by Siesie</li>
+              <li><ReceiptText size={16} aria-hidden />You agree the quote before paying</li>
+              <li><MessageCircle size={16} aria-hidden />Scope, date and quote kept together</li>
+            </ul>
+          </div>
+        </aside>
       </div>
 
-      {/*
-        Booking bar. On this route it replaces the tab dock (BottomNav hides
-        itself on /workers/*) so the two fixed bars can never stack.
-      */}
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line-strong/80 bg-tile/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <span className="block text-[11px] font-semibold text-ink-faint">{selectedTier.label} package</span>
-            <span className="text-base font-extrabold whitespace-nowrap tabular-nums text-ink sm:text-lg">{money(tierPrice, { whole: true })}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleBookPackage}
-            className="press sheen inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-full bg-brand-fill px-6 text-sm font-extrabold text-white shadow-[var(--shadow-brand)] sm:max-w-xs"
-          >
-            Book {selectedTier.label.toLowerCase()}
-            <span className="sr-only"> package for {money(tierPrice, { whole: true })}</span>
-          </button>
+      {/* Quote bar for phones. The tab bar hides itself on /workers/*, so the two fixed bars never stack. */}
+      <div className="profile-bar pb-safe">
+        <div>
+          <span className="block text-sm text-ink-soft">{selectedTier.label} package</span>
+          <span className="figure text-lg font-bold text-ink">{money(tierPrice, { whole: true })}</span>
         </div>
+        <button type="button" onClick={requestQuote} className="profile-cta">
+          Request a quote
+          <span className="sr-only"> from {worker.name}, {selectedTier.label} package from {money(tierPrice, { whole: true })}</span>
+        </button>
       </div>
     </div>
   );

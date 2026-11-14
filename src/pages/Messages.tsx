@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowUpRight, Check, CheckCheck, MessageCircle, Phone, Plus, Search, Send, Video } from "lucide-react";
-import { Avatar, Dialog } from "../components/ui";
-import { useDb } from "../data/store";
+import { ArrowLeft, ArrowUpRight, CalendarDays, Check, CheckCheck, ChevronRight, MessageCircle, Phone, Plus, Search, Send, Video } from "lucide-react";
+import { Avatar, Dialog, StatusPill } from "../components/ui";
+import { escrowState, useDb } from "../data/store";
+import type { Job } from "../data/types";
+import { ESCROW_LABEL } from "../components/MoneyTrack";
+import { money, date as shortDate } from "../lib/format";
 import { markConversationRead, MESSAGE_LIMIT, refreshChat, sendMessage, startConversation, unreadIn, useActiveConversation, useChatState, useConversations, type Conversation } from "../data/chat";
 import { cn } from "../lib/cn";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
@@ -156,6 +159,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
       </div>}
       <Link className="chat-profile-link" to={customer ? `/workers/${peer.id}` : "/work/jobs"}>{customer ? "View profile" : "Your jobs"}<ArrowUpRight size={15} aria-hidden /></Link>
     </header>
+    <BookingSummary peerId={peer.id} userId={userId} customer={customer} />
     <div className="chat-log" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" ref={log} onScroll={() => {
       const el = log.current; if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     }}>
@@ -181,3 +185,38 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   </section>;
 }
 
+
+const CLOSED: Job["status"][] = ["closed", "cancelled", "declined"];
+
+/**
+ * The booking this conversation is about, pinned above the thread: scope, date, quote
+ * and where the money is, so nobody has to scroll back to find them. Picks the most
+ * recent open booking between the two people, or the latest one if all are closed.
+ */
+function BookingSummary({ peerId, userId, customer }: { peerId: string; userId: string; customer: boolean }) {
+  const job = useDb((d) => {
+    const shared = d.jobs.filter((j) => (customer ? j.customerId === userId && j.workerId === peerId : j.workerId === userId && j.customerId === peerId));
+    const sorted = [...shared].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return sorted.find((j) => !CLOSED.includes(j.status)) ?? sorted[0];
+  });
+  if (!job) return null;
+  const href = customer ? `/jobs/${job.id}` : `/work/jobs/${job.id}`;
+  const amount = job.payment?.amount ?? job.quote?.amount;
+  const moneyState = escrowState(job);
+  const payNow = customer && job.status === "quoted";
+  return (
+    <Link to={href} className="chat-booking" aria-label={`Booking: ${job.title}. Open the booking`}>
+      <span className="chat-booking-main">
+        <span className="chat-booking-title">{job.title}</span>
+        <span className="chat-booking-meta">
+          <StatusPill status={job.status} />
+          <span><CalendarDays size={14} aria-hidden />{shortDate(job.preferredDate)}</span>
+        </span>
+      </span>
+      <span className="chat-booking-money">
+        {amount !== undefined ? <><strong className="figure">{money(amount)}</strong><small>{moneyState === "unpaid" ? (job.quote ? "Quoted" : "Awaiting quote") : ESCROW_LABEL[moneyState]}</small></> : <small>Awaiting quote</small>}
+      </span>
+      <span className={cn("chat-booking-go", payNow && "is-pay")}>{payNow ? "Review & pay" : "Open"}<ChevronRight size={16} aria-hidden /></span>
+    </Link>
+  );
+}

@@ -105,10 +105,11 @@ export function PaystackCheckout({
         <p className="text-[0.9375rem] text-ink-soft">
           You'll pay on Paystack's secure page with mobile money or a Visa or Mastercard card, then come straight back here. Your wallet PIN and card details are never entered on {BRAND.name}.
         </p>
-        {error && <p className="rounded-[var(--radius-tile)] bg-kiln-wash p-3 font-bold text-kiln-deep">{error}</p>}
+        {error && <p role="alert" className="rounded-[var(--radius-tile)] bg-kiln-wash p-3 font-bold text-kiln-deep">{error} You can try again.</p>}
         <Button size="lg" busy={leaving} onClick={() => void goToPaystack()}>
           Continue to Paystack
         </Button>
+        <p role="status" className="-mt-2 text-center text-sm text-ink-soft">{leaving ? "Opening Paystack's secure checkout…" : "Secured by Paystack. You'll come straight back here."}</p>
       </div>
     </Dialog>
   );
@@ -146,8 +147,8 @@ export function PaystackCheckout({
                 <label
                   key={m.id}
                   className={cn(
-                    "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[var(--radius-tile)] border-2 px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
-                    method === m.id ? "border-brand bg-brand-wash text-brand" : "border-grout-deep hover:border-ink-soft",
+                    "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[var(--radius-tile)] border px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+                    method === m.id ? "border-brand bg-brand-wash text-brand shadow-[inset_0_0_0_1px_var(--color-brand)]" : "border-line-strong hover:border-ink-faint",
                   )}
                 >
                   <input type="radio" name="method" className="sr-only" checked={method === m.id} onChange={() => setMethod(m.id)} />

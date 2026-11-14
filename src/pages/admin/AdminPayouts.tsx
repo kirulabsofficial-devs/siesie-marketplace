@@ -79,7 +79,7 @@ export function AdminPayouts() {
     {!jobs.length ? <EmptyState title={TEST_MODE ? "No payouts waiting." : "Every payout has been sent."} body={TEST_MODE ? "Customer confirmations and expired inspection windows add jobs to this queue." : manual ? "Confirmed jobs appear here until you record the payout you sent." : "Confirmed jobs appear here only while Paystack is sending the money, or if a transfer fails."} /> : <div className="grid gap-4 xl:grid-cols-2">{jobs.map((j, i) => {
       const label = action(j);
       return <Tile className="flex flex-col p-5 sm:p-6" key={j.id} data-reveal="pop" style={{ ["--i" as string]: Math.min(i, 8) }}>
-        <p className="figure text-xs text-ink-faint">{j.id}</p><h2 className="display-narrow mt-1 text-lg">{j.title}</h2><p className="mt-1 text-ink-soft">{findWorker(db, j.workerId)?.name}</p>
+        <p className="reference text-xs text-ink-faint">{j.id}</p><h2 className="display-narrow mt-1 text-lg">{j.title}</h2><p className="mt-1 text-ink-soft">{findWorker(db, j.workerId)?.name}</p>
         {!TEST_MODE && <LiveStatus job={j} manual={manual} />}
         <dl className="mt-4 divide-y divide-grout"><DefinitionRow term="Agreed amount">{money(j.payout!.gross)}</DefinitionRow><DefinitionRow term="Commission">{money(j.payout!.commission)}</DefinitionRow><DefinitionRow term="Send to worker">{money(j.payout!.net)}</DefinitionRow><DefinitionRow term="Destination">{manual ? sendTo(findWorker(db, j.workerId)?.payout) : j.payout!.destination}</DefinitionRow></dl>
         <p className="mt-3 text-sm text-ink-soft">{j.dispute?.resolution ? "Dispute decision" : j.autoConfirmed ? "Inspection window elapsed" : "Confirmed by customer"} · {dateTime(j.confirmedAt ?? j.payout!.queuedAt)}</p>

@@ -42,7 +42,7 @@ export function AdminJobRow({ job, href }: { job: Job; href?: string }) {
         <p className="text-sm text-ink-soft">
           {names.customer} → {names.worker}
         </p>
-        <p className="figure mt-1 text-xs text-ink-faint">{job.id}</p>
+        <p className="reference mt-1 text-xs text-ink-faint">{job.id}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span className="figure font-bold text-ink">{money(job.payment?.amount ?? job.quote?.amount ?? 0)}</span>

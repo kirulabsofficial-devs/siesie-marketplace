@@ -6,6 +6,7 @@
 @import "./storefront.css" layer(components);
 @import "./chat.css" layer(components);
 @import "./chrome.css" layer(components);
+@import "./app.css" layer(components);
 
 @layer base {
   html {
@@ -100,10 +101,15 @@
     letter-spacing: -0.02em;
     line-height: 1.15;
   }
-  /* Money, counts and dates: the body face with tabular figures, so columns line up. */
+  /*
+    Money, counts and dates: Bricolage with tabular figures, so columns line up and
+    zeros stay plain (the body face slashes its zeros, which reads as code on a price).
+  */
   .figure {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.01em;
   }
   /* Booking references and codes only. */
   .reference {

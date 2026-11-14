@@ -51,15 +51,15 @@ export function TabDock({ tabs, activeIndex, label, className }: { tabs: DockTab
                 {!!t.badge && (
                   <span
                     className={cn(
-                      "absolute -top-1.5 -right-2.5 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[10px] font-extrabold ring-2 ring-tile",
-                      t.urgent ? "bg-kiln-deep text-white" : "bg-ink text-canvas",
+                      "absolute -top-1.5 -right-2.5 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[11px] font-bold ring-2 ring-tile",
+                      t.urgent ? "bg-kiln text-white" : "bg-brand-fill text-on-brand",
                     )}
                   >
                     {t.badge > 9 ? "9+" : t.badge}
                   </span>
                 )}
               </span>
-              <span className="text-[10px] font-bold tracking-tight">{t.label}</span>
+              <span className="text-xs font-semibold leading-none">{t.label}</span>
             </NavLink>
           );
         })}

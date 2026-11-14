@@ -244,7 +244,7 @@ export function StatCard({
         references and inline amounts, but its very wide GH₵ pushes a headline
         figure onto two lines in a half-width card.
       */}
-      <p className="mt-2 text-xl font-extrabold tracking-tight tabular-nums text-ink sm:text-2xl">{value}</p>
+      <p className="figure mt-2 text-xl font-bold tracking-tight text-ink min-[420px]:text-2xl sm:text-[1.75rem]">{value}</p>
       {note && <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{note}</p>}
     </div>
   );
@@ -301,7 +301,7 @@ export function Field({
         {optional && <span className="ml-1.5 font-normal text-ink-faint">(optional)</span>}
       </label>
       {hint && (
-        <p id={hintId} className="-mt-1 text-xs text-ink-soft">
+        <p id={hintId} className="-mt-0.5 text-sm text-ink-soft">
           {hint}
         </p>
       )}
@@ -410,7 +410,7 @@ export function Segmented<T extends string>({
             )}
           >
             <span>{o.label}</span>
-            {o.sub && <span className={cn("text-[10px] font-semibold", active ? "text-brand-lift" : "text-ink-faint")}>{o.sub}</span>}
+            {o.sub && <span className={cn("text-xs font-semibold", active ? "text-brand" : "text-ink-faint")}>{o.sub}</span>}
           </button>
         );
       })}
@@ -480,7 +480,7 @@ export function Stars({ value, count, size = "sm" }: { value: number | null; cou
           <Star key={i} className={cn(size === "md" ? "size-4" : "size-3", i <= Math.round(value) ? "fill-star text-star" : "fill-grout-deep text-grout-deep")} />
         ))}
       </span>
-      <span className="font-extrabold text-ink">{value.toFixed(1)}</span>
+      <span className="figure font-bold text-ink">{value.toFixed(1)}</span>
       {count !== undefined && <span className="font-medium text-ink-faint">({count})</span>}
       <span className="sr-only">
         {value.toFixed(1)} out of 5{count !== undefined ? ` from ${count} reviews` : ""}

@@ -26,7 +26,7 @@ export function WorkerJob() {
   const amount = job.payment?.amount ?? job.quote?.amount ?? 0;
   const { commission, net } = commissionOn(amount, jobCommissionPct(db, job));
   return <>
-    <PageHeader title={job.title} lead={<><span className="figure">{job.id}</span> · {customer.name}</>} back={<Link to="/work/jobs" className="mb-3 inline-block font-bold text-brand">← All jobs</Link>} actions={<StatusPill status={job.status} />} />
+    <PageHeader title={job.title} lead={<><span className="reference">{job.id}</span> · {customer.name}</>} back={<Link to="/work/jobs" className="mb-3 inline-block font-bold text-brand">← All jobs</Link>} actions={<StatusPill status={job.status} />} />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start">
       <div className="flex min-w-0 flex-col gap-5">
         <Tile className="p-5 sm:p-6">

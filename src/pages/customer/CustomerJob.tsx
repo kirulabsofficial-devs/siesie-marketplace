@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Phone } from "lucide-react";
+import { ArrowLeft, Check, Phone } from "lucide-react";
 import { BRAND, DISPUTE_REASONS } from "../../config";
 import { cancelRequest, confirmCompletion, findCustomer, findJob, findWorker, leaveReview, openDispute, recordPayment, refreshSession, useDb, workerStats } from "../../data/store";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
@@ -40,9 +40,9 @@ export function CustomerJob() {
   switch (job.status) {
     case "requested":
       panel = (
-        <ActionPanel title={`Waiting for ${w} to reply`}>
+        <ActionPanel title={`Request sent to ${w}`} tone="brand">
           <p>
-            {w} will accept with a price and date, or decline. You'll see the update here. Nothing is charged until you pay.
+            {w} will review your request and send a quote with a price and date. You'll see it here and in your notifications. Nothing is charged until you accept and pay.
           </p>
           <Button variant="secondary" className="mt-4" onClick={() => run(() => cancelRequest(job.id), "Request withdrawn.")}>
             Withdraw request
@@ -201,20 +201,22 @@ export function CustomerJob() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <Link to="/jobs" className="inline-flex items-center gap-1.5 font-bold text-ink-soft hover:text-ink">
+    <div className="app-page max-w-6xl">
+      <Link to="/jobs" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 font-semibold text-ink-soft hover:bg-grout hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden />
-        My jobs
+        My bookings
       </Link>
       <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="display-narrow text-[1.75rem] sm:text-[2.25rem]">{job.title}</h1>
+          <h1 className="display text-[1.875rem] sm:text-[2.5rem]">{job.title}</h1>
           <p className="mt-1 text-ink-soft">
-            <span className="figure">{job.id}</span> · requested {date(job.createdAt)}
+            <span className="reference">{job.id}</span> · requested {date(job.createdAt)}
           </p>
         </div>
         <StatusPill status={job.status} className="mt-2" />
       </header>
+
+      {!["declined", "cancelled"].includes(job.status) && <BookingProgress status={job.status} />}
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start">
         <div className="flex flex-col gap-5">
@@ -280,10 +282,11 @@ export function CustomerJob() {
         }}
       />
 
-      <Dialog open={confirming} onClose={() => setConfirming(false)} title="Release the payment?">
-        <p>
-          This confirms {w} finished the job and releases <span className="figure font-bold">{money(amount)}</span> for payout. You can't undo it.
+      <Dialog open={confirming} onClose={() => setConfirming(false)} title="Confirm the job is done?">
+        <p className="text-[1.0625rem] leading-relaxed">
+          This confirms {w} finished the job to your satisfaction and releases <span className="figure font-bold">{money(amount)}</span> to {w}. You can't undo it.
         </p>
+        <p className="mt-3 rounded-[var(--radius-tile)] bg-grout p-3 text-[0.9375rem] text-ink-mid">Not happy with something? Choose “Not yet” and report a problem instead. The payment stays put while it's reviewed.</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button
             onClick={async () => {
@@ -340,13 +343,33 @@ function usePaymentReturn(status: string | undefined) {
 }
 
 function ActionPanel({ title, children, tone = "plain" }: { title: string; children: React.ReactNode; tone?: "plain" | "brand" | "kiln" }) {
-  const cls = tone === "brand" ? "bg-brand-wash ring-2 ring-brand" : tone === "kiln" ? "bg-kiln-wash ring-2 ring-kiln/40" : "bg-tile";
+  const cls = tone === "brand" ? "border-brand-edge bg-brand-wash" : tone === "kiln" ? "border-kiln/35 bg-kiln-wash" : "border-line bg-tile";
   return (
-    <section className={`rounded-[var(--radius-tile)] p-5 shadow-[var(--shadow-tile)] sm:p-6 ${cls}`} aria-labelledby="action-h">
-      <h2 id="action-h" className="display-narrow mb-3 text-xl sm:text-2xl">
+    <section className={`rounded-[var(--radius-sheet)] border p-5 shadow-[var(--shadow-tile)] sm:p-7 ${cls}`} aria-labelledby="action-h">
+      <h2 id="action-h" className="display-narrow mb-3 text-[1.375rem] sm:text-2xl">
         {title}
       </h2>
       <div className="text-[1.0625rem]">{children}</div>
     </section>
+  );
+}
+
+/** Where a booking is, from request to released payment. Words carry the state; colour only supports it. */
+const STEPS = ["Requested", "Quote sent", "Paid", "In progress", "Work done", "Released"] as const;
+function BookingProgress({ status }: { status: string }) {
+  const reached = ({ requested: 0, quoted: 1, in_progress: 3, completed: 4, disputed: 4, confirmed: 5, closed: 5 } as Record<string, number>)[status] ?? 0;
+  const disputed = status === "disputed";
+  return (
+    <ol className="booking-progress" aria-label="Booking progress">
+      {STEPS.map((label, i) => {
+        const state = i < reached || (i === reached && reached === 5) ? "done" : i === reached ? (disputed ? "alert" : "current") : "todo";
+        return (
+          <li key={label} className={`is-${state}`} aria-current={state === "current" || state === "alert" ? "step" : undefined}>
+            <span className="booking-progress-dot" aria-hidden>{state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}</span>
+            <span className="booking-progress-label">{state === "alert" ? "Under review" : label}<span className="sr-only">{state === "done" ? " (done)" : state === "todo" ? " (to come)" : " (now)"}</span></span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

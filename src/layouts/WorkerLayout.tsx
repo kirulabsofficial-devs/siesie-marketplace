@@ -7,6 +7,7 @@ import { NoticeBell } from "../components/NoticeBell";
 import { TabDock, type DockTab } from "../components/TabDock";
 import { SiteFooter } from "../components/SiteFooter";
 import { Avatar } from "../components/ui";
+import { ThemeToggle } from "../components/ThemeSwitcher";
 import { findWorker, signOut, useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
 import { cn } from "../lib/cn";
@@ -48,41 +49,27 @@ export function WorkerLayout() {
       </a>
       <DemoBar />
 
-      <header
-        className={cn(
-          "worker-header sticky top-0 z-30 border-b bg-tile/85 backdrop-blur-xl transition-[box-shadow,border-color] duration-[var(--dur-move)]",
-          scrolled ? "border-line-strong/70 shadow-[var(--shadow-flush)]" : "border-transparent",
-        )}
-      >
-        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+      <header className={cn("app-header worker-header", scrolled && "is-scrolled")}>
+        <div className="app-header-inner">
           <Brand to="/work" suffix="Pro" />
 
           {/* Desktop keeps a real nav bar; phones use the dock at the bottom. */}
           <nav className="hidden gap-1 lg:flex" aria-label="Worker">
             {tabs.map((t) => (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                end={t.end}
-                className={({ isActive }) => cn("press inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-bold", isActive ? "bg-brand-wash text-brand" : "text-ink-soft hover:bg-grout hover:text-ink")}
-              >
+              <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn("public-nav-link gap-2", isActive && "is-active")}>
                 {t.label}
-                {!!t.badge && (
-                  <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-extrabold text-white", t.urgent ? "bg-kiln-deep" : "bg-ink")}>{t.badge}</span>
-                )}
+                {!!t.badge && <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold", t.urgent ? "bg-kiln text-white" : "bg-brand-fill text-on-brand")}>{t.badge}</span>}
               </NavLink>
             ))}
           </nav>
 
-          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle tone="plain" />
             <NoticeBell userId={session.userId} jobBase="/work/jobs" />
-            {worker && <Avatar name={worker.name} id={worker.id} size="sm" />}
-            <button
-              onClick={signOut}
-              className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-3 text-xs font-bold text-ink-mid hover:bg-tile-dim"
-            >
-              <LogOut className="size-3.5" aria-hidden />
-              Log out{worker ? ` ${firstName(worker.name)}` : ""}
+            {worker && <Avatar name={worker.name} id={worker.id} size="sm" className="hidden sm:block" />}
+            <button onClick={signOut} className="header-ghost !px-3 sm:!px-4" aria-label={`Log out${worker ? ` ${firstName(worker.name)}` : ""}`}>
+              <LogOut className="size-4" aria-hidden />
+              <span className="ml-1.5 hidden sm:inline">Log out</span>
             </button>
           </div>
         </div>
@@ -92,35 +79,7 @@ export function WorkerLayout() {
         <Outlet />
       </main>
 
-      {!isMessages && <SiteFooter
-        className="dock-clearance lg:pb-0"
-        tagline="Know the money is secured before you buy materials."
-        columns={[
-          {
-            title: "Your work",
-            links: [
-              { label: "Requests", to: "/work" },
-              { label: "Jobs", to: "/work/jobs" },
-              { label: "Messages", to: "/work/messages" },
-              { label: "Earnings", to: "/work/earnings" },
-            ],
-          },
-          {
-            title: "Your account",
-            links: [
-              { label: "Profile and areas", to: "/work/profile" },
-              { label: "Verification", to: "/work/profile" },
-            ],
-          },
-          {
-            title: "How it works",
-            links: [
-              { label: "Escrow protection", to: "/#how-payment-works" },
-              { label: "Browse the marketplace", to: "/search" },
-            ],
-          },
-        ]}
-      />}
+      {!isMessages && <SiteFooter compact className="dock-clearance lg:pb-[22px]" columns={[]} />}
 
       <TabDock tabs={tabs} activeIndex={activeIndex} label="Worker" className={cn("lg:hidden", inConversation && "hidden md:flex")} />
     </div>

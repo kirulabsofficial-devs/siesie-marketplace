@@ -87,7 +87,7 @@ try {
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await page.waitForURL(base + '/jobs');
   await page.reload();
-  await page.getByRole('heading', { name: 'My jobs', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'My bookings', exact: true }).waitFor();
   await visit('/book/w_kwame');
   await page.getByLabel('What needs doing?').fill('Vercel sample booking');
   await page.getByLabel('Details', { exact: true }).fill('A sample bathroom floor tiling request for the static prototype.');

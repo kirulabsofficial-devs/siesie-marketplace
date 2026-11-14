@@ -26,7 +26,7 @@ export function JobRow({ job, href, counterpart, hint, urgent }: { job: Job; hre
       <div className={cn("min-w-0", urgent && "pl-2")}>
         <p className="truncate text-[1.0625rem] font-bold text-ink transition-colors group-hover:text-brand">{job.title}</p>
         <p className="mt-0.5 text-sm text-ink-soft">
-          <span className="inline-flex items-center gap-1.5"><ServiceIcon service={job.service} size={15} />{SERVICES[job.service].label}</span> · {counterpart} · <span className="figure">{job.id}</span>
+          <span className="inline-flex items-center gap-1.5"><ServiceIcon service={job.service} size={15} />{SERVICES[job.service].label}</span> · {counterpart} · <span className="reference">{job.id}</span>
         </p>
         {hint && <p className={cn("mt-1.5 text-[0.9375rem] font-bold", urgent ? "text-brand" : "text-ink-mid")}>{hint}</p>}
       </div>

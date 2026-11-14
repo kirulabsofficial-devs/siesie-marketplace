@@ -502,7 +502,7 @@ export function UberServiceMap({
                 />
                 <span>
                   <strong className="block text-ink">{item.w.name}</strong>
-                  <span className="block text-[10px] font-semibold text-ink-soft">
+                  <span className="block text-xs font-semibold text-ink-soft">
                     {item.profession.roleLabel} · {formatDistance(item.distanceKm)}
                   </span>
                 </span>

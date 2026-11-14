@@ -398,3 +398,9 @@
   .hero-copy, .hero-visual, .hero-search { animation: none !important; }
   .category-tile:hover, .featured-card:hover .featured-photo img, .pro-card:hover, .pro-card:hover .pro-card-photo > img { transform: none !important; }
 }
+
+/* -- Work and admin headers: same chrome as the public header, denser ---- */
+.app-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-canvas) 88%, transparent); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); transition: box-shadow var(--dur-move) var(--ease-swift); }
+.app-header.is-scrolled { box-shadow: var(--shadow-flush); }
+.app-header-inner { display: flex; align-items: center; gap: 12px; max-width: 1280px; min-height: 64px; margin-inline: auto; padding: 6px var(--page-gutter); }
+@media (max-width: 380px) { .app-header .brand-wordmark { font-size: 20px; } .app-header .brand-lockup > .rounded-full { display: none; } }

@@ -46,6 +46,22 @@
 .chat-peer p { color: var(--color-ink-soft); font-size: 13px; margin-top: 2px; }
 .chat-profile-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--color-brand); font-weight: 700; font-size: 13px; }
 .chat-back { display: none; }
+/* Booking pinned above the thread: the scope, date, quote and money state in one glance. */
+.chat-booking { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 12px 20px; border-bottom: 1px solid var(--color-line); background: var(--color-tile-dim); transition: background-color var(--dur-quick) var(--ease-swift); }
+.chat-booking:hover { background: var(--color-brand-wash); }
+.chat-booking-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.chat-booking-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
+.chat-booking-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--color-ink-soft); }
+.chat-booking-meta > span:last-child { display: inline-flex; align-items: center; gap: 5px; }
+.chat-booking-money { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.chat-booking-money strong { font-size: 17px; font-weight: 700; }
+.chat-booking-money small { font-size: 13px; color: var(--color-ink-soft); }
+.chat-booking-go { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; border-radius: 999px; border: 1px solid var(--color-line-strong); background: var(--color-tile); font-size: 14px; font-weight: 700; color: var(--color-ink); }
+.chat-booking-go.is-pay { background: var(--color-brand-fill); border-color: var(--color-brand-fill); color: var(--color-on-brand); }
+@media (min-width: 768px) {
+  .chat-booking { grid-template-columns: minmax(0, 1fr) auto auto; padding: 12px 24px; }
+  .chat-booking-go { grid-column: auto; padding: 0 16px; }
+}
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 28px; background: var(--color-canvas); }
 .chat-day { text-align: center; font-size: 12px; font-weight: 600; color: var(--color-ink-faint); margin: 8px 0 22px; }
 .chat-message { width: fit-content; max-width: 78%; background: var(--color-tile); border: 1px solid var(--color-line); border-radius: 18px 18px 18px 6px; padding: 11px 15px 8px; margin-bottom: 14px; box-shadow: var(--shadow-flush); }

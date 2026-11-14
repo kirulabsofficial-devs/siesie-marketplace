@@ -390,7 +390,7 @@ export function NearbyMap() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <h3 className="truncate text-sm font-extrabold text-ink">{w.name}</h3>
-                        <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-[10px] font-bold text-celadon-deep">
+                        <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep">
                           {formatDistance(distanceKm)}
                         </span>
                       </div>

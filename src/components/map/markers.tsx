@@ -108,12 +108,12 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
           )}
         >
           <span>{firstName(item.w.name)}</span>
-          <span className="text-[10px] font-semibold opacity-80">· {item.profession.roleLabel}</span>
-          <span className={cn("text-[10px] font-bold", selected ? "text-canvas/80" : "text-celadon-deep group-hover:text-canvas/80")}>
+          <span className="text-xs font-semibold opacity-80">· {item.profession.roleLabel}</span>
+          <span className={cn("text-xs font-bold", selected ? "text-canvas/80" : "text-celadon-deep group-hover:text-canvas/80")}>
             · {item.distanceKm.toFixed(1)} km
           </span>
           {item.stats.rating !== null && (
-            <span className="inline-flex items-center gap-0.5 text-[10px]">
+            <span className="inline-flex items-center gap-0.5 text-xs">
               <Star className="size-2.5 fill-current" aria-hidden />
               {item.stats.rating.toFixed(1)}
             </span>
@@ -139,7 +139,7 @@ export function SearchPin({ label, glide = false, style }: { label: string; glid
           <span className="size-2 rounded-full bg-tile" />
         </span>
       </span>
-      <span className="mt-0.5 block whitespace-nowrap rounded-full bg-ink/90 px-2.5 py-0.5 text-center text-[10px] font-bold text-canvas shadow-xs">
+      <span className="mt-0.5 block whitespace-nowrap rounded-full bg-ink/90 px-2.5 py-0.5 text-center text-xs font-bold text-canvas shadow-xs">
         {label}
       </span>
     </div>

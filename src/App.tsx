@@ -143,6 +143,9 @@ const router = createRouter([{
     },
     children: [
       { index: true, ...page(adminArea, "AdminOverview") },
+      { path: "bookings", ...page(adminArea, "AdminBookings") },
+      { path: "professionals", ...page(adminArea, "AdminProfessionals") },
+      { path: "customers", ...page(adminArea, "AdminCustomers") },
       { path: "verifications", ...page(adminArea, "AdminVerifications") },
       { path: "payouts", ...page(adminArea, "AdminPayouts") },
       { path: "disputes", ...page(adminArea, "AdminDisputes") },

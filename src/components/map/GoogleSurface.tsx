@@ -305,7 +305,7 @@ export const GoogleSurface = forwardRef<MapSurfaceHandle, GoogleSurfaceProps>(fu
             <SearchPin label={centerLabel} />
           </MapOverlay>
           <MapOverlay api={api} map={map} position={ringTop} pane="overlayLayer" className="z-0">
-            <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-[135%] whitespace-nowrap rounded-full border border-white/80 bg-tile/90 px-2 py-0.5 text-[10px] font-extrabold text-brand shadow-xs backdrop-blur-sm">
+            <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-[135%] whitespace-nowrap rounded-full border border-white/80 bg-tile/90 px-2 py-0.5 text-xs font-extrabold text-brand shadow-xs backdrop-blur-sm">
               {radiusKm} km radius
             </span>
           </MapOverlay>
