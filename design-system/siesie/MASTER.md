@@ -44,6 +44,8 @@ On a coloured fill (`bg-kiln`, `bg-celadon-fill`, `bg-brand-fill`) the text is `
 - **Status pills** (`StatusPill`): colour plus icon plus words, never colour alone.
 - **Empty states** (`EmptyState`): say what is missing and offer the next step.
 - **Missing photos** (`PhotoPlaceholder`): the service icon on a tiled ground with a line of text. Never a broken image.
+- **Service icons** (`ServiceIcon`): Siesie's 3D icons, one per service, sitting straight on the surface (no tinted square behind them). 52px on service cards, 44px in the discovery rail, at least 20px anywhere else. Masters (512px) live in `design-system/siesie/service-icons`; the app ships 160px exports in `public/icons/services`. A new service needs both, and `npm run test:consistency` fails until it has them.
+- **Interface icons**: Lucide for in-page actions; Phosphor for the bottom bars (filled `--color-nav-active` when active, regular `--color-nav-idle` otherwise) and the arrow on service cards. Never 3D icons in navigation.
 - **Dialogs**: native `<dialog>` (focus stays inside, Escape closes).
 - **Errors**: plain language, keep what the person typed, offer a retry. Never show raw database or API errors.
 

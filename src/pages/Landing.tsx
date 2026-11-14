@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Grid2X2, Hammer, LocateFixed, LockKeyhole, MapPin, MessagesSquare, PlugZap, ReceiptText, Search, ShieldCheck, ShowerHead, SprayCan, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, LocateFixed, LockKeyhole, MapPin, MessagesSquare, ReceiptText, Search, ShieldCheck } from "lucide-react";
+import { ArrowUpRight as PhArrowUpRight } from "@phosphor-icons/react";
+import { ServiceIcon } from "../components/ServiceRail";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import type { EscrowState, ServiceId } from "../data/types";
 import { useDb, workerStats } from "../data/store";
@@ -15,13 +17,13 @@ import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 
 /** The six everyday services the storefront leads with. All twenty live in search. */
-const CATEGORIES: { label: string; detail: string; service: ServiceId; icon: typeof SprayCan }[] = [
-  { label: "Home cleaning", detail: "A fresh start", service: "cleaning", icon: SprayCan },
-  { label: "Tiling & finishes", detail: "Beautiful finishes", service: "tiling", icon: Grid2X2 },
-  { label: "Plumbing", detail: "Every drop sorted", service: "plumbing", icon: ShowerHead },
-  { label: "Electrical", detail: "Keep things running", service: "electrical", icon: PlugZap },
-  { label: "Carpentry", detail: "Made to work", service: "carpentry", icon: Hammer },
-  { label: "Repairs & maintenance", detail: "The little fixes", service: "maintenance", icon: Wrench },
+const CATEGORIES: { label: string; detail: string; service: ServiceId }[] = [
+  { label: "Home cleaning", detail: "A fresh start", service: "cleaning" },
+  { label: "Tiling & finishes", detail: "Beautiful finishes", service: "tiling" },
+  { label: "Plumbing", detail: "Every drop sorted", service: "plumbing" },
+  { label: "Electrical", detail: "Keep things running", service: "electrical" },
+  { label: "Carpentry", detail: "Made to work", service: "carpentry" },
+  { label: "Repairs & maintenance", detail: "The little fixes", service: "maintenance" },
 ];
 const CORE_SERVICES = CATEGORIES.map((c) => c.service);
 
@@ -35,11 +37,11 @@ export function Landing() {
       <section className="sf-section" id="services" aria-labelledby="services-title">
         <SectionHeading eyebrow="A little help goes a long way" title="One home. Every service." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
         <div className="category-grid">
-          {CATEGORIES.map(({ label, detail, service, icon: Icon }, i) => (
-            <Link key={service} className="category-tile" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
-              <span className="category-icon"><Icon size={24} strokeWidth={1.6} aria-hidden /></span>
+          {CATEGORIES.map(({ label, detail, service }, i) => (
+            <Link key={service} className="category-tile group" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
+              <ServiceIcon service={service} size={52} eager className="h-13 w-13 transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
               <span className="category-copy"><strong>{label}</strong><small>{detail}</small></span>
-              <ArrowUpRight className="category-arrow" size={18} aria-hidden />
+              <PhArrowUpRight className="category-arrow" size={16} weight="bold" aria-hidden />
             </Link>
           ))}
         </div>

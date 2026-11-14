@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { Briefcase, Inbox, LogOut, MessageCircle, UserRound, Wallet } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { Briefcase, ChatCircle, Tray, User, Wallet } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -30,11 +31,11 @@ export function WorkerLayout() {
   }, [pathname]);
 
   const tabs: DockTab[] = [
-    { to: "/work", label: "Requests", icon: Inbox, end: true, badge: requests },
+    { to: "/work", label: "Requests", icon: Tray, end: true, badge: requests },
     { to: "/work/jobs", label: "Jobs", icon: Briefcase, badge: disputes, urgent: true },
-    { to: "/work/messages", label: "Messages", icon: MessageCircle, badge: unreadChats },
+    { to: "/work/messages", label: "Messages", icon: ChatCircle, badge: unreadChats },
     { to: "/work/earnings", label: "Earnings", icon: Wallet },
-    { to: "/work/profile", label: "Profile", icon: UserRound },
+    { to: "/work/profile", label: "Profile", icon: User },
   ];
 
   const activeIndex = tabs.findIndex((tab) => tab.end ? pathname === tab.to : pathname.startsWith(tab.to));

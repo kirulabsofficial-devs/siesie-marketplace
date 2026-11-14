@@ -1,19 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import {
-  ArrowRight,
-  Compass,
-  Grid2X2,
-  Hammer,
-  LocateFixed,
-  PlugZap,
-  Radio,
-  Search as SearchIcon,
-  ShowerHead,
-  SprayCan,
-  Wrench,
-  X,
-} from "lucide-react";
+import { ArrowRight, Compass, LocateFixed, Radio, Search as SearchIcon, X } from "lucide-react";
+import { ServiceIcon } from "../components/ServiceRail";
 import { AREAS, BRAND, SERVICE_IDS } from "../config";
 import type { ServiceId } from "../data/types";
 import { findCustomer, updateCustomerLocation, useDb, useNearbyWorkers } from "../data/store";
@@ -34,20 +22,21 @@ import {
 import { useTitle } from "../lib/hooks";
 import { priceFrom } from "../lib/pricing";
 
+/** Quick filters. "icon" is the 3D service icon shown on the chip; the filter itself is unchanged. */
 const QUICK_PROFESSIONS: Array<{
   id: string;
   label: string;
   service: ServiceId | null;
   query: string;
-  Icon: typeof Wrench;
+  icon: ServiceId | null;
 }> = [
-  { id: "all", label: "All nearby", service: null, query: "", Icon: Compass },
-  { id: "plumber", label: "Plumbers", service: null, query: "plumber", Icon: ShowerHead },
-  { id: "electrician", label: "Electricians", service: null, query: "electrician", Icon: PlugZap },
-  { id: "cleaner", label: "Cleaners", service: "cleaning", query: "", Icon: SprayCan },
-  { id: "tiler", label: "Tilers", service: "tiling", query: "", Icon: Grid2X2 },
-  { id: "carpenter", label: "Carpenters", service: null, query: "carpenter", Icon: Hammer },
-  { id: "handyman", label: "Handymen", service: "maintenance", query: "", Icon: Wrench },
+  { id: "all", label: "All nearby", service: null, query: "", icon: null },
+  { id: "plumber", label: "Plumbers", service: null, query: "plumber", icon: "plumbing" },
+  { id: "electrician", label: "Electricians", service: null, query: "electrician", icon: "electrical" },
+  { id: "cleaner", label: "Cleaners", service: "cleaning", query: "", icon: "cleaning" },
+  { id: "tiler", label: "Tilers", service: "tiling", query: "", icon: "tiling" },
+  { id: "carpenter", label: "Carpenters", service: null, query: "carpenter", icon: "carpentry" },
+  { id: "handyman", label: "Handymen", service: "maintenance", query: "", icon: "maintenance" },
 ];
 
 export function NearbyMap() {
@@ -286,7 +275,7 @@ export function NearbyMap() {
           aria-label="Filter map by profession"
           className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
         >
-          {QUICK_PROFESSIONS.map(({ id, label, service, query, Icon }) => {
+          {QUICK_PROFESSIONS.map(({ id, label, service, query, icon }) => {
             const isActive =
               id === "all"
                 ? !activeService && !activeQuery
@@ -305,7 +294,7 @@ export function NearbyMap() {
                   });
                 }}
               >
-                <Icon className="size-3.5" aria-hidden />
+                {icon ? <ServiceIcon service={icon} size={22} className="-my-1 -ml-1" /> : <Compass className="size-4" aria-hidden />}
                 {label}
               </FilterChip>
             );

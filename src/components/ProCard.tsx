@@ -17,7 +17,7 @@ import { ServiceIcon } from "./ServiceRail";
 export function PhotoPlaceholder({ service, label = "Portfolio photos coming soon", className }: { service: ServiceId; label?: string; className?: string }) {
   return (
     <div className={cn("photo-placeholder", className)} role="img" aria-label={`${SERVICES[service].label}: ${label}`}>
-      <span className="photo-placeholder-icon"><ServiceIcon service={service} size={26} /></span>
+      <ServiceIcon service={service} size={64} className="photo-placeholder-icon" />
       <span className="photo-placeholder-label">{label}</span>
     </div>
   );

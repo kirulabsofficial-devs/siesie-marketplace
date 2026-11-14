@@ -154,12 +154,12 @@
 /* -- 03 Service categories --------------------------------------------- */
 .category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .category-tile { position: relative; display: flex; flex-direction: column; gap: 14px; min-height: 132px; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-tile); transition: border-color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift), transform var(--dur-move) var(--ease-set), box-shadow var(--dur-move) var(--ease-set); }
-.category-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--color-brand-wash); color: var(--color-brand); transition: background-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
 .category-copy strong { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; }
 .category-copy small { display: block; margin-top: 4px; font-size: 14px; color: var(--color-ink-soft); }
-.category-arrow { position: absolute; top: 16px; right: 14px; color: var(--color-ink-faint); transition: transform var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
+/* The 3D icon sits straight on the card; no tinted square behind it. */
+.category-tile .service-icon { display: block; margin: -4px 0 0 -4px; }
+.category-arrow { position: absolute; top: 16px; right: 16px; color: var(--color-nav-idle); transition: transform var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
 .category-tile:hover { border-color: var(--color-brand-edge); box-shadow: var(--shadow-tile); }
-.category-tile:hover .category-icon { background: var(--color-brand-fill); color: var(--color-on-brand); }
 .category-tile:hover .category-arrow { color: var(--color-brand); transform: translate(2px, -2px); }
 @media (hover: hover) { .category-tile:hover { transform: translateY(-2px); } }
 @media (min-width: 720px) { .category-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } .category-tile { padding: 20px; min-height: 150px; } }
@@ -226,7 +226,7 @@
 
 /* Missing photo: an intentional placeholder, never a broken image. */
 .photo-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; min-height: 120px; padding: 16px; text-align: center; color: var(--color-ink-soft); background-color: var(--color-grout); background-image: linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px); background-size: 28px 28px; background-position: -1px -1px; }
-.photo-placeholder-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--color-tile); color: var(--color-brand); box-shadow: var(--shadow-tile); }
+.photo-placeholder-icon { display: block; }
 .photo-placeholder-label { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--color-tile) 85%, transparent); }
 
 .sf-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border: 1px dashed var(--color-line-strong); border-radius: var(--radius-card); font-size: 15px; color: var(--color-ink-soft); }

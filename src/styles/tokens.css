@@ -51,6 +51,10 @@
   --color-brand-edge: #c9dac9;
   --color-on-brand: #ffffff;
 
+  /* Navigation and quiet icons: the tab bar and small directional arrows */
+  --color-nav-active: #1b4332;
+  --color-nav-idle: #6b726e;
+
   /* Ratings */
   --color-star: #c18a1c;
 
@@ -143,6 +147,8 @@
   --color-brand-edge: #2d4535;
 
   --color-star: #e2b14e;
+  --color-nav-active: #8fcaa4;
+  --color-nav-idle: #a6a294;
 
   --color-ochre: #e0a43a;
   --color-ochre-deep: #f2c46c;

@@ -46,6 +46,19 @@ test('every place that lists the services agrees', async () => {
   assert.deepEqual(sorted(quoted(latest.match(/s where s not in \((.*?)\)\)/s)[1])), union, 'SQL check_worker');
 });
 
+test('every service has its 3D icon, and every icon file exists', async () => {
+  const types = await read('src/data/types.ts');
+  const union = sorted(quoted(types.slice(types.indexOf('export type ServiceId'), types.indexOf('export type Role'))));
+  const rail = await read('src/components/ServiceRail.tsx');
+  const block = rail.slice(rail.indexOf('export const SERVICE_ICON_SRC'), rail.indexOf('};', rail.indexOf('export const SERVICE_ICON_SRC')));
+  const entries = [...block.matchAll(/^ {2}([a-z_]+): "([^"]+)",/gm)];
+  assert.deepEqual(sorted(entries.map((m) => m[1])), union, 'SERVICE_ICON_SRC covers every service');
+  const shipped = new Set(await readdir(new URL('../public/icons/services/', import.meta.url)));
+  for (const [, service, src] of entries) {
+    assert.ok(src.startsWith('/icons/services/') && shipped.has(src.slice('/icons/services/'.length)), `${service}: ${src} is in public/`);
+  }
+});
+
 test('every area has coordinates', async () => {
   const config = await read('src/config.ts');
   const areas = [...config.slice(config.indexOf('export const AREAS'), config.indexOf('export const MOMO_NETWORKS')).matchAll(/"([^"]+)"/g)].map((m) => m[1]);

@@ -32,14 +32,17 @@
 
 /* Horizontal service rail on the discovery page. */
 .service-rail { position: relative; display: flex; align-items: stretch; gap: 8px; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border-bottom: 1px solid var(--color-line); scrollbar-width: thin; scrollbar-color: var(--color-grout-deep) transparent; scroll-snap-type: x proximity; }
-.service-rail-link { position: relative; display: flex; flex: 1 0 104px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 96px; padding: 16px 10px 18px; color: var(--color-ink-soft); font-size: 14px; white-space: nowrap; scroll-snap-align: center; border-radius: 14px 14px 0 0; transition: color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
+.service-rail-link { position: relative; display: flex; flex: 1 0 108px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 104px; padding: 14px 10px 16px; color: var(--color-ink-soft); font-size: 14px; white-space: nowrap; scroll-snap-align: center; border-radius: 14px 14px 0 0; transition: color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
 .service-rail-link::after { content: ""; position: absolute; bottom: 0; height: 2px; width: calc(100% - 28px); background: currentColor; transform: scaleX(0); transition: transform var(--dur-quick) var(--ease-swift); }
 .service-rail-link:hover { color: var(--color-brand); background: var(--color-tile-dim); }
 .service-rail-link[aria-current="page"] { color: var(--color-brand); font-weight: 700; }
 .service-rail-link[aria-current="page"]::after { transform: scaleX(1); }
 .service-rail-link:focus-visible { outline-offset: -4px; }
 .discovery-page > .service-rail { margin: 8px 0 24px; }
-.service-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.service-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; background: transparent; user-select: none; }
+.service-rail-icon { display: grid; place-items: center; width: 48px; height: 48px; transition: transform 200ms var(--ease-swift); }
+.service-rail-link:hover .service-rail-icon, .service-rail-link[aria-current="page"] .service-rail-icon { transform: scale(1.05); }
+.service-mosaic { display: grid; grid-template-columns: 1fr 1fr; place-items: center; }
 
 @media (max-width: 850px) {
   .prototype-caption-detail { display: none; }
@@ -56,9 +59,9 @@
   .prototype-bar-inner:has(.prototype-view-label) > .prototype-caption { display: none; }
   .prototype-bar-inner:has(.prototype-view-label) { justify-content: center; }
   .service-rail { gap: 4px; }
-  .service-rail-link { flex-basis: 92px; min-height: 84px; gap: 8px; padding: 14px 8px 16px; font-size: 13px; }
-  .service-rail-link > svg { width: 24px; height: 24px; }
+  .service-rail-link { flex-basis: 96px; min-height: 96px; gap: 6px; padding: 12px 8px 14px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .service-rail-link:hover .service-rail-icon, .service-rail-link[aria-current="page"] .service-rail-icon { transform: none; }
   .session-loading[role="status"]::before { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
 }

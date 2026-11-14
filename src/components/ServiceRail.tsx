@@ -1,59 +1,87 @@
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import {
-  AirVent,
-  Bug,
-  Camera,
-  Droplets,
-  Flame,
-  Flower2,
-  Grid2X2,
-  Hammer,
-  House,
-  Paintbrush,
-  Palette,
-  Plug,
-  ShieldCheck,
-  Shirt,
-  Sparkles,
-  SprayCan,
-  Truck,
-  Tv,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
 import type { ServiceId } from "../data/types";
+import { cn } from "../lib/cn";
 
-export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = {
-  tiling: Grid2X2,
-  cleaning: SprayCan,
-  maintenance: Wrench,
-  plumbing: Droplets,
-  electrical: Plug,
-  painting: Paintbrush,
-  carpentry: Hammer,
-  air_conditioning: AirVent,
-  appliance_repair: Tv,
-  gardening: Flower2,
-  moving: Truck,
-  pest_control: Bug,
-  security: ShieldCheck,
-  welding: Flame,
-  interior_design: Palette,
-  roofing: House,
-  handyman: Wrench,
-  laundry: Shirt,
-  beauty: Sparkles,
-  photography: Camera,
+/**
+ * Siesie's 3D service icons. Transparent PNGs exported at 160px from the 512px masters
+ * in design-system/siesie/service-icons, so they stay sharp at 52px on 3x screens
+ * while the full set weighs about 600 KB instead of 3.7 MB.
+ */
+export const SERVICE_ICON_SRC: Record<ServiceId, string> = {
+  tiling: "/icons/services/tiling.png",
+  cleaning: "/icons/services/cleaning.png",
+  maintenance: "/icons/services/home-maintenance.png",
+  plumbing: "/icons/services/plumbing.png",
+  electrical: "/icons/services/electrical-services.png",
+  painting: "/icons/services/painting.png",
+  carpentry: "/icons/services/carpentry.png",
+  air_conditioning: "/icons/services/air-conditioning.png",
+  appliance_repair: "/icons/services/appliance-repair.png",
+  gardening: "/icons/services/gardening-and-landscaping.png",
+  moving: "/icons/services/moving-and-relocation.png",
+  pest_control: "/icons/services/pest-control.png",
+  security: "/icons/services/security-systems.png",
+  welding: "/icons/services/welding-and-metalwork.png",
+  interior_design: "/icons/services/interior-decoration.png",
+  roofing: "/icons/services/roofing.png",
+  handyman: "/icons/services/furniture-assembly-and-installation.png",
+  laundry: "/icons/services/laundry-and-ironing.png",
+  beauty: "/icons/services/beauty-and-grooming.png",
+  photography: "/icons/services/photography-and-videography.png",
 };
-const categories: { label: string; service?: ServiceId; query?: string; icon: LucideIcon }[] = [
-  { label: "All services", icon: House },
-  { label: "Cleaners", service: "cleaning", icon: SprayCan },
-  { label: "Handymen", service: "maintenance", icon: Wrench },
-  { label: "Plumbers", service: "maintenance", query: "plumbing", icon: Droplets },
-  { label: "Electrical pros", service: "maintenance", query: "electri", icon: Plug },
-  { label: "Tilers", service: "tiling", icon: Grid2X2 },
-  { label: "Carpenters", service: "maintenance", query: "carpentry", icon: Hammer },
+
+/** A service's 3D icon. Decorative: the service name always sits beside it. */
+export function ServiceIcon({ service, size = 18, className, eager }: { service: ServiceId; size?: number; className?: string; eager?: boolean }) {
+  return (
+    <img
+      src={SERVICE_ICON_SRC[service]}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden
+      draggable={false}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      className={cn("service-icon object-contain", className)}
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+/** Four services in a small grid, standing in for "All services". */
+export function ServiceMosaic({ size = 44, className }: { size?: number; className?: string }) {
+  const cell = Math.round(size / 2);
+  return (
+    <span className={cn("service-mosaic", className)} style={{ width: size, height: size }} aria-hidden>
+      {(["cleaning", "tiling", "plumbing", "electrical"] as const).map((s) => <ServiceIcon key={s} service={s} size={cell} />)}
+    </span>
+  );
+}
+
+/** The rail on the discovery page: every service, by the people who do it. */
+const RAIL: { label: string; service?: ServiceId }[] = [
+  { label: "All services" },
+  { label: "Cleaners", service: "cleaning" },
+  { label: "Tilers", service: "tiling" },
+  { label: "Plumbers", service: "plumbing" },
+  { label: "Electricians", service: "electrical" },
+  { label: "Handymen", service: "maintenance" },
+  { label: "Carpenters", service: "carpentry" },
+  { label: "Painters", service: "painting" },
+  { label: "AC technicians", service: "air_conditioning" },
+  { label: "Appliance repair", service: "appliance_repair" },
+  { label: "Gardeners", service: "gardening" },
+  { label: "Movers", service: "moving" },
+  { label: "Pest control", service: "pest_control" },
+  { label: "Security systems", service: "security" },
+  { label: "Welders", service: "welding" },
+  { label: "Decorators", service: "interior_design" },
+  { label: "Roofers", service: "roofing" },
+  { label: "Furniture assembly", service: "handyman" },
+  { label: "Laundry", service: "laundry" },
+  { label: "Beauty", service: "beauty" },
+  { label: "Photographers", service: "photography" },
 ];
 
 /** A shared, keyboard-accessible service selector. Every item opens a real filtered search. */
@@ -62,25 +90,26 @@ export function ServiceRail({ showAll = true }: { showAll?: boolean }) {
   const { pathname } = useLocation();
   const rail = useRef<HTMLElement>(null);
   const service = params.get("service") || undefined;
-  const query = params.get("q") || undefined;
   useEffect(() => {
     const selected = rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (selected && rail.current) rail.current.scrollLeft = Math.max(0, selected.offsetLeft - rail.current.offsetLeft - (rail.current.clientWidth - selected.clientWidth) / 2);
-  }, [service, query]);
-  return <nav ref={rail} className="service-rail" aria-label="Browse services">
-    {categories.filter((c) => showAll || c.service).map(({ label, service: value, query: term, icon: Icon }) => {
-      const selected = pathname === "/search" && service === value && query === term;
-      const next = new URLSearchParams(params);
-      if (value) next.set("service", value); else next.delete("service");
-      if (term) next.set("q", term); else next.delete("q");
-      return <Link key={label} to={`/search${next.size ? `?${next}` : ""}`} aria-current={selected ? "page" : undefined} className="service-rail-link">
-        <Icon size={27} strokeWidth={1.35} aria-hidden /><span>{label}</span>
-      </Link>;
-    })}
-  </nav>;
-}
-
-export function ServiceIcon({ service, size = 18 }: { service: ServiceId; size?: number }) {
-  const Icon = SERVICE_ICONS[service];
-  return <Icon size={size} strokeWidth={1.5} className="service-icon" aria-hidden />;
+  }, [service]);
+  return (
+    <nav ref={rail} className="service-rail" aria-label="Browse services">
+      {RAIL.filter((c) => showAll || c.service).map(({ label, service: value }, i) => {
+        const selected = pathname === "/search" && service === value;
+        const next = new URLSearchParams(params);
+        if (value) next.set("service", value); else next.delete("service");
+        next.delete("q");
+        return (
+          <Link key={label} to={`/search${next.size ? `?${next}` : ""}`} aria-current={selected ? "page" : undefined} className="service-rail-link group">
+            <span className="service-rail-icon">
+              {value ? <ServiceIcon service={value} size={44} eager={i < 6} /> : <ServiceMosaic size={44} />}
+            </span>
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }

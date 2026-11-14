@@ -110,7 +110,7 @@ export function Search() {
       </div>
       <div className={cn("discovery-controls", stuck && "is-stuck")}>
         <form role="search" className="discovery-search" onSubmit={e => { e.preventDefault(); setParam("q", searchInput.trim() || null); }}>
-          <SearchIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Search a service, professional or neighbourhood</label><input id="search-input" type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search a service or pro" />
+          <SearchIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Search a service, professional or neighbourhood</label><input id="search-input" type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Service or name" />
           {searchInput && <button type="button" aria-label="Clear search" onClick={() => { setSearchInput(""); setParam("q", null); }}><X size={18} aria-hidden /></button>}
           <button type="submit" className="search-submit">Search</button>
         </form>

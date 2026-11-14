@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router";
-import { CalendarCheck, Home, MessageCircle, Search, User } from "lucide-react";
+import { CalendarCheck, ChatCircle, House, MagnifyingGlass, User } from "@phosphor-icons/react";
 import { useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
 import { cn } from "../lib/cn";
@@ -9,7 +9,8 @@ import { cn } from "../lib/cn";
  *
  * Five destinations is the ceiling for a bottom bar: past that, targets get too
  * narrow to hit reliably with a thumb. Labels stay visible at every state, so
- * nobody has to decode a row of bare icons. The map is one tap from Explore.
+ * nobody has to decode a row of bare icons. Icons are crisp 2D Phosphor glyphs,
+ * filled for the active tab. The map is one tap from Explore.
  */
 export function BottomNav() {
   const session = useDb((d) => d.session);
@@ -32,10 +33,10 @@ export function BottomNav() {
   const profileHref = session?.role === "worker" ? "/work/profile" : session?.role === "admin" ? "/admin" : session ? "/jobs" : "/login";
 
   const tabs = [
-    { key: "home", to: "/", label: "Home", Icon: Home, active: pathname === "/" },
-    { key: "explore", to: "/search", label: "Explore", Icon: Search, active: pathname.startsWith("/search") || pathname.startsWith("/map") },
+    { key: "home", to: "/", label: "Home", Icon: House, active: pathname === "/" },
+    { key: "explore", to: "/search", label: "Explore", Icon: MagnifyingGlass, active: pathname.startsWith("/search") || pathname.startsWith("/map") },
     { key: "jobs", to: jobsHref, label: "Bookings", Icon: CalendarCheck, active: pathname.startsWith("/jobs") || pathname.startsWith("/work/jobs"), badge: activeJobs },
-    { key: "inbox", to: inboxHref, label: "Messages", Icon: MessageCircle, active: pathname.startsWith("/messages") || pathname.startsWith("/work/messages"), badge: unreadChats },
+    { key: "inbox", to: inboxHref, label: "Messages", Icon: ChatCircle, active: pathname.startsWith("/messages") || pathname.startsWith("/work/messages"), badge: unreadChats },
     { key: "account", to: profileHref, label: "Account", Icon: User, active: pathname.startsWith("/admin") || pathname.startsWith("/work/profile") },
   ];
   const activeIndex = tabs.findIndex((t) => t.active);
@@ -56,10 +57,10 @@ export function BottomNav() {
             key={key}
             to={to}
             aria-current={active ? "page" : undefined}
-            className={cn("press relative z-10 flex min-h-14 flex-col items-center justify-center gap-1 rounded-[20px]", active ? "text-brand" : "text-ink-soft hover:text-ink")}
+            className={cn("press relative z-10 flex min-h-14 flex-col items-center justify-center gap-1 rounded-[20px]", active ? "text-nav-active" : "text-nav-idle hover:text-ink")}
           >
             <span className="relative">
-              <Icon className="size-[22px]" strokeWidth={active ? 2.1 : 1.75} aria-hidden />
+              <Icon size={24} weight={active ? "fill" : "regular"} aria-hidden />
               {badge ? (
                 <span className="absolute -top-1.5 -right-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-fill px-1 text-[11px] font-bold leading-none text-on-brand ring-2 ring-tile">
                   {badge > 9 ? "9+" : badge}

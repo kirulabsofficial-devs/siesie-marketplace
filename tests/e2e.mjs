@@ -140,7 +140,7 @@ try {
   await customer.goto(base + '/search');
   const services = customer.getByRole('navigation', { name: 'Browse services' });
   await services.getByRole('link', { name: 'Plumbers', exact: true }).click();
-  await customer.waitForURL(/service=maintenance.*q=plumbing/);
+  await customer.waitForURL(/service=plumbing$/);
   await waitFor(async () => await services.getByRole('link', { name: 'Plumbers', exact: true }).getAttribute('aria-current') === 'page', 'plumbing selected indicator');
   await services.getByRole('link', { name: 'Cleaners', exact: true }).click();
   await customer.waitForURL(/service=cleaning$/);
