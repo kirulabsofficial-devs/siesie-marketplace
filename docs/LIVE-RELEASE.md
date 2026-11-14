@@ -1,8 +1,20 @@
 # Live release status
 
+## Deployed on 14 November 2026
+
+The release below is live, except where marked.
+
+- **Frontend:** commits up to `918cf20` are on siesie.app (call fix, smaller first page, Map page with Google Maps and its built-in fallback).
+- **Functions:** `call-ice`, `paystack-checkout`, `paystack-webhook`, `paystack-payouts`, `siesie-mail` redeployed and `maps-config` added. Each refuses unknown sites, missing logins, forged webhook signatures and missing cron secrets as intended.
+- **Secrets:** `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` set. **The certificate is still the one that leaked**, so step 1 below is still outstanding. Then replace the secret with the new value.
+- **Database:** `202611120001_services_update`, `202611120002_geolocation`, `202611130001_hardening` and `202611130002_money_checks` applied, in that order, each in its own transaction. None had been applied before. All 7 existing bookings passed the money rules. Scheduled payout and email runs return 200 afterwards.
+- **Google Maps:** the key is found and served, but Google refuses to draw maps for it with `BillingNotEnabledMapError`. Enable billing on the key's Google Cloud project. Until then the Map page shows the built-in map; browsers that saw the refusal try Google again after 30 minutes.
+
+Still outstanding: rotating the Agora certificate (step 1), Google Cloud billing and key restrictions, housekeeping (step 6, optional), and calls on two real devices (step 7).
+
 ## Release of 13 November 2026: what to deploy, in order
 
-This release fixes how calls get their Agora tokens, adds rate limits, retention and money checks, and makes the first page much smaller. The code is tested locally; none of it is deployed yet.
+This release fixes how calls get their Agora tokens, adds rate limits, retention and money checks, and makes the first page much smaller.
 
 1. **Rotate the Agora App Certificate.** The old one was committed on 12 November and compiled into the browser build, so treat it as public. Replace it in the Agora Console (see section 3 of [SUPABASE-LIVE.md](SUPABASE-LIVE.md)).
 2. **Set the Edge Function secrets** `AGORA_APP_ID` and the new `AGORA_APP_CERTIFICATE`. `call-ice` no longer has built-in values and answers 503 without them. Check `SITE_ORIGINS` lists the site; `https://siesie.app` now also covers `https://www.siesie.app`.
