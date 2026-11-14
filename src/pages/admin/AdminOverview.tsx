@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { ArrowRight, BadgeCheck, Banknote, Coins, Scale, Send, Wallet } from "lucide-react";
+import { ArrowRightIcon, CoinsIcon, MoneyIcon, PaperPlaneTiltIcon, ScalesIcon, SealCheckIcon, WalletIcon } from "@phosphor-icons/react";
 import { escrowState, useDb } from "../../data/store";
 import { PageHeader, Tile } from "../../components/ui";
 import { money } from "../../lib/format";
@@ -14,9 +14,9 @@ export function AdminOverview() {
   const sum = (states: string[]) => paid.filter((j) => states.includes(escrowState(j))).reduce((s, j) => s + j.payment!.amount, 0);
 
   const tasks = [
-    { title: "Verify workers", body: "Check identity submissions before profiles go live.", count: db.workers.filter((w) => w.verification === "pending").length, href: "/admin/verifications", icon: BadgeCheck, urgent: false },
-    { title: "Release payouts", body: "Confirmed work is ready for its final payment.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: Send, urgent: false },
-    { title: "Resolve disputes", body: "Review both sides while payments stay frozen.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: Scale, urgent: true },
+    { title: "Verify workers", body: "Check identity submissions before profiles go live.", count: db.workers.filter((w) => w.verification === "pending").length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "Release payouts", body: "Confirmed work is ready for its final payment.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
+    { title: "Resolve disputes", body: "Review both sides while payments stay frozen.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];
 
   const ref = useReveal<HTMLDivElement>();
@@ -33,10 +33,10 @@ export function AdminOverview() {
 
       <Metrics
         items={[
-          { label: "Payments collected · GMV", value: money(sum(["held", "disputed", "released", "refunded", "split"])), note: "Gross collections before refunds and fees", tone: "brand", icon: <Banknote className="size-4.5" aria-hidden /> },
-          { label: "Held for jobs", value: money(sum(["held"])), note: "Includes confirmed payouts awaiting release", tone: "held", icon: <Wallet className="size-4.5" aria-hidden /> },
-          { label: "Frozen in disputes", value: money(sum(["disputed"])), tone: "alert", icon: <Scale className="size-4.5" aria-hidden /> },
-          { label: "Commission earned", value: money(paid.reduce((s, j) => s + (j.payout?.status === "sent" ? j.payout.commission : 0), 0)), note: "Fees on completed transfers only", tone: "released", icon: <Coins className="size-4.5" aria-hidden /> },
+          { label: "Payments collected · GMV", value: money(sum(["held", "disputed", "released", "refunded", "split"])), note: "Gross collections before refunds and fees", tone: "brand", icon: <MoneyIcon className="size-4.5" aria-hidden /> },
+          { label: "Held for jobs", value: money(sum(["held"])), note: "Includes confirmed payouts awaiting release", tone: "held", icon: <WalletIcon className="size-4.5" aria-hidden /> },
+          { label: "Frozen in disputes", value: money(sum(["disputed"])), tone: "alert", icon: <ScalesIcon className="size-4.5" aria-hidden /> },
+          { label: "Commission earned", value: money(paid.reduce((s, j) => s + (j.payout?.status === "sent" ? j.payout.commission : 0), 0)), note: "Fees on completed transfers only", tone: "released", icon: <CoinsIcon className="size-4.5" aria-hidden /> },
         ]}
       />
 
@@ -70,7 +70,7 @@ export function AdminOverview() {
             <p className="mt-1.5 flex-1 text-sm text-ink-soft">{task.body}</p>
             <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-brand">
               Open queue
-              <ArrowRight className="size-4 transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5" aria-hidden />
+              <ArrowRightIcon className="size-4 transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5" aria-hidden />
             </span>
           </Link>
         ))}
@@ -81,7 +81,7 @@ export function AdminOverview() {
           <h2 className="display-narrow text-xl">Recent jobs</h2>
           <Link to="/admin/transactions" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
             All transactions
-            <ArrowRight className="size-4" aria-hidden />
+            <ArrowRightIcon className="size-4" aria-hidden />
           </Link>
         </div>
         {[...db.jobs]

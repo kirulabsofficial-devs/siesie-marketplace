@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { Job } from "../data/types";
 import { SERVICES } from "../config";
 import { escrowState } from "../data/store";
@@ -43,7 +43,7 @@ export function JobRow({ job, href, counterpart, hint, urgent }: { job: Job; hre
         )}
       </div>
 
-      <ChevronRight className="col-start-2 row-start-1 size-5 text-ink-faint transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5 sm:col-start-3" aria-hidden />
+      <CaretRightIcon className="col-start-2 row-start-1 size-5 text-ink-faint transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5 sm:col-start-3" aria-hidden />
     </Link>
   );
 }

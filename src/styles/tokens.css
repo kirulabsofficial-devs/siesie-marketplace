@@ -55,6 +55,13 @@
   --color-nav-active: #1b4332;
   --color-nav-idle: #6b726e;
 
+  /*
+    Interface icons (Phosphor). icon: deep forest for ticks and value-prop marks.
+    icon-soft: sage for secondary marks, empty states and the duotone layer.
+  */
+  --color-icon: #1b4332;
+  --color-icon-soft: #52796f;
+
   /* Ratings */
   --color-star: #c18a1c;
 
@@ -149,6 +156,8 @@
   --color-star: #e2b14e;
   --color-nav-active: #8fcaa4;
   --color-nav-idle: #a6a294;
+  --color-icon: #8fcaa4;
+  --color-icon-soft: #8fb3a5;
 
   --color-ochre: #e0a43a;
   --color-ochre-deep: #f2c46c;

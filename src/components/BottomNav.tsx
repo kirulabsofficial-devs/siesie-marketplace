@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router";
-import { CalendarCheck, ChatCircle, House, MagnifyingGlass, User } from "@phosphor-icons/react";
+import { CalendarCheckIcon, ChatCircleIcon, HouseIcon, MagnifyingGlassIcon, UserIcon } from "@phosphor-icons/react";
 import { useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
 import { cn } from "../lib/cn";
@@ -30,14 +30,15 @@ export function BottomNav() {
 
   const jobsHref = session?.role === "worker" ? "/work/jobs" : session?.role === "customer" ? "/jobs" : "/login?as=customer&next=/jobs";
   const inboxHref = session?.role === "worker" ? "/work/messages" : session?.role === "customer" ? "/messages" : "/login?as=customer&next=/messages";
-  const profileHref = session?.role === "worker" ? "/work/profile" : session?.role === "admin" ? "/admin" : session ? "/jobs" : "/login";
+  // Customers and signed-out visitors get the Account screen (which offers log in); pros and admins their own profile.
+  const profileHref = session?.role === "worker" ? "/work/profile" : session?.role === "admin" ? "/admin" : "/account";
 
   const tabs = [
-    { key: "home", to: "/", label: "Home", Icon: House, active: pathname === "/" },
-    { key: "explore", to: "/search", label: "Explore", Icon: MagnifyingGlass, active: pathname.startsWith("/search") || pathname.startsWith("/map") },
-    { key: "jobs", to: jobsHref, label: "Bookings", Icon: CalendarCheck, active: pathname.startsWith("/jobs") || pathname.startsWith("/work/jobs"), badge: activeJobs },
-    { key: "inbox", to: inboxHref, label: "Messages", Icon: ChatCircle, active: pathname.startsWith("/messages") || pathname.startsWith("/work/messages"), badge: unreadChats },
-    { key: "account", to: profileHref, label: "Account", Icon: User, active: pathname.startsWith("/admin") || pathname.startsWith("/work/profile") },
+    { key: "home", to: "/", label: "Home", Icon: HouseIcon, active: pathname === "/" },
+    { key: "explore", to: "/search", label: "Explore", Icon: MagnifyingGlassIcon, active: pathname.startsWith("/search") || pathname.startsWith("/map") },
+    { key: "jobs", to: jobsHref, label: "Bookings", Icon: CalendarCheckIcon, active: pathname.startsWith("/jobs") || pathname.startsWith("/work/jobs"), badge: activeJobs },
+    { key: "inbox", to: inboxHref, label: "Messages", Icon: ChatCircleIcon, active: pathname.startsWith("/messages") || pathname.startsWith("/work/messages"), badge: unreadChats },
+    { key: "account", to: profileHref, label: "Account", Icon: UserIcon, active: pathname.startsWith("/account") || pathname.startsWith("/admin") || pathname.startsWith("/work/profile") },
   ];
   const activeIndex = tabs.findIndex((t) => t.active);
 

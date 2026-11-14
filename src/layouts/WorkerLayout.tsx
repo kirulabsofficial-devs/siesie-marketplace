@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { LogOut } from "lucide-react";
-import { Briefcase, ChatCircle, Tray, User, Wallet } from "@phosphor-icons/react";
+import { BriefcaseIcon, ChatCircleIcon, SignOutIcon, TrayIcon, UserIcon, WalletIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -31,11 +30,11 @@ export function WorkerLayout() {
   }, [pathname]);
 
   const tabs: DockTab[] = [
-    { to: "/work", label: "Requests", icon: Tray, end: true, badge: requests },
-    { to: "/work/jobs", label: "Jobs", icon: Briefcase, badge: disputes, urgent: true },
-    { to: "/work/messages", label: "Messages", icon: ChatCircle, badge: unreadChats },
-    { to: "/work/earnings", label: "Earnings", icon: Wallet },
-    { to: "/work/profile", label: "Profile", icon: User },
+    { to: "/work", label: "Requests", icon: TrayIcon, end: true, badge: requests },
+    { to: "/work/jobs", label: "Jobs", icon: BriefcaseIcon, badge: disputes, urgent: true },
+    { to: "/work/messages", label: "Messages", icon: ChatCircleIcon, badge: unreadChats },
+    { to: "/work/earnings", label: "Earnings", icon: WalletIcon },
+    { to: "/work/profile", label: "Profile", icon: UserIcon },
   ];
 
   const activeIndex = tabs.findIndex((tab) => tab.end ? pathname === tab.to : pathname.startsWith(tab.to));
@@ -69,7 +68,7 @@ export function WorkerLayout() {
             <NoticeBell userId={session.userId} jobBase="/work/jobs" />
             {worker && <Avatar name={worker.name} id={worker.id} size="sm" className="hidden sm:block" />}
             <button onClick={signOut} className="header-ghost !px-3 sm:!px-4" aria-label={`Log out${worker ? ` ${firstName(worker.name)}` : ""}`}>
-              <LogOut className="size-4" aria-hidden />
+              <SignOutIcon className="size-4" aria-hidden />
               <span className="ml-1.5 hidden sm:inline">Log out</span>
             </button>
           </div>

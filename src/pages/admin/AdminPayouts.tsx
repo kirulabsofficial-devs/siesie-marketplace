@@ -8,7 +8,7 @@ import { MOMO_NETWORKS } from "../../config";
 import { dateTime, money } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
-import { FlaskConical, Info } from "lucide-react";
+import { FlaskIcon, InfoIcon } from "@phosphor-icons/react";
 import type { Job, PayoutAccount } from "../../data/types";
 
 // Live payouts send themselves through Paystack; this page shows the ones still in flight
@@ -74,8 +74,8 @@ export function AdminPayouts() {
   const action = (j: Job) => (TEST_MODE ? "Review payout" : manual && j.payout!.status === "queued" ? "Record payout" : j.payout!.status === "failed" ? "Review and retry" : null);
   return <div ref={listRef}>
     <PageHeader title={TEST_MODE ? "Payouts to release" : manual ? "Payouts to send" : "Payouts"} lead={lead} />
-    {TEST_MODE && <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-ochre/40 bg-ochre-wash px-3.5 py-2 text-sm font-bold text-ochre-deep"><FlaskConical className="size-4 shrink-0" aria-hidden />Test mode: releases simulate a transfer. No money is sent.</p>}
-    {manual && <p className="mb-6 flex max-w-3xl items-start gap-2.5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash p-4 text-sm text-ink-mid"><Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />Manual payouts. Paystack settles customer payments to Siesie's account, but it can't send transfers until the business is registered. Send each worker their share yourself, then record it so they're notified.</p>}
+    {TEST_MODE && <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-ochre/40 bg-ochre-wash px-3.5 py-2 text-sm font-bold text-ochre-deep"><FlaskIcon className="size-4 shrink-0" aria-hidden />Test mode: releases simulate a transfer. No money is sent.</p>}
+    {manual && <p className="mb-6 flex max-w-3xl items-start gap-2.5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash p-4 text-sm text-ink-mid"><InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />Manual payouts. Paystack settles customer payments to Siesie's account, but it can't send transfers until the business is registered. Send each worker their share yourself, then record it so they're notified.</p>}
     {!jobs.length ? <EmptyState title={TEST_MODE ? "No payouts waiting." : "Every payout has been sent."} body={TEST_MODE ? "Customer confirmations and expired inspection windows add jobs to this queue." : manual ? "Confirmed jobs appear here until you record the payout you sent." : "Confirmed jobs appear here only while Paystack is sending the money, or if a transfer fails."} /> : <div className="grid gap-4 xl:grid-cols-2">{jobs.map((j, i) => {
       const label = action(j);
       return <Tile className="flex flex-col p-5 sm:p-6" key={j.id} data-reveal="pop" style={{ ["--i" as string]: Math.min(i, 8) }}>

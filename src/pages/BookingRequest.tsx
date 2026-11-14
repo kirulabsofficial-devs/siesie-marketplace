@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, BadgeCheck, CircleAlert, LocateFixed, Lock, MapPin } from "lucide-react";
+import { ArrowLeftIcon, CrosshairIcon, LockIcon, MapPinIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Photo, ServiceId } from "../data/types";
 import { BRAND, SERVICES } from "../config";
 import { findCustomer, findWorker, requestBooking, useDb, workerStats } from "../data/store";
@@ -139,7 +139,7 @@ export function BookingRequest() {
     // Bottom padding clears the sticky submit bar on phones; the tab bar is hidden on /book.
     <div className="book-page">
       <Link to={`/workers/${worker.id}`} className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[0.9375rem] font-semibold text-ink-soft hover:bg-grout hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden />
+        <ArrowLeftIcon className="size-4" aria-hidden />
         Back to {fn}'s profile
       </Link>
 
@@ -163,7 +163,7 @@ export function BookingRequest() {
           {openErrors.length > 0 && (
             <div ref={summaryRef} tabIndex={-1} role="alert" className="animate-rise rounded-[var(--radius-card)] border border-kiln/35 bg-kiln-wash p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kiln">
               <p className="flex items-center gap-2 font-bold text-kiln-deep">
-                <CircleAlert className="size-5 shrink-0" aria-hidden />
+                <WarningCircleIcon className="size-5 shrink-0" aria-hidden />
                 {openErrors.length === 1 ? "One thing to fix" : `${openErrors.length} things to fix`}
               </p>
               <ul className="mt-2 flex flex-col gap-1 text-[0.9375rem]">
@@ -225,7 +225,7 @@ export function BookingRequest() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <Step n={4} id="step-where" title="Where" lead="Your exact address is shared with your pro only after you pay." />
               <button type="button" onClick={handleUseCurrentLocation} disabled={geoStatus === "locating"} className="press inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-wash px-4 text-sm font-bold text-brand hover:bg-brand-edge">
-                <LocateFixed className="size-4" aria-hidden />
+                <CrosshairIcon className="size-4" aria-hidden />
                 {geoStatus === "locating" ? "Finding you…" : pinnedCoords ? `Pinned near ${pinnedCoords.area ?? area}` : "Use my location"}
               </button>
             </div>
@@ -246,7 +246,7 @@ export function BookingRequest() {
           {/* Desktop submit. On phones the sticky bar below owns this action. */}
           <div className="hidden items-center gap-4 border-t border-line pt-6 lg:flex">
             <Button type="submit" size="lg">Send request to {fn}</Button>
-            <p className="inline-flex items-center gap-2 text-[0.9375rem] text-ink-soft"><Lock className="size-4 shrink-0" aria-hidden />Nothing is charged now.</p>
+            <p className="inline-flex items-center gap-2 text-[0.9375rem] text-ink-soft"><LockIcon className="size-4 shrink-0" aria-hidden />Nothing is charged now.</p>
           </div>
         </form>
 
@@ -256,12 +256,12 @@ export function BookingRequest() {
               <Avatar name={worker.name} id={worker.id} size="lg" />
               <div className="min-w-0">
                 <p className="font-display text-lg font-semibold leading-tight text-ink">{worker.name}</p>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-celadon-deep"><BadgeCheck className="size-4" aria-hidden />Ghana Card verified</p>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-celadon-deep"><SealCheckIcon className="size-4" aria-hidden />Ghana Card verified</p>
                 <div className="mt-1"><Stars value={stats.rating} count={stats.reviews} /></div>
               </div>
             </div>
             <dl className="book-facts">
-              <div><dt>Based in</dt><dd><MapPin className="size-4 text-brand" aria-hidden />{worker.baseArea}{workerDist ? ` · ${workerDist}` : ""}</dd></div>
+              <div><dt>Based in</dt><dd><MapPinIcon className="size-4 text-brand" aria-hidden />{worker.baseArea}{workerDist ? ` · ${workerDist}` : ""}</dd></div>
               <div><dt>Prices</dt><dd className="figure">{priceText(worker)}</dd></div>
               {title.trim() && <div><dt>Your job</dt><dd>{title.trim()}</dd></div>}
               {when && <div><dt>Preferred</dt><dd>{new Date(`${when}T12:00:00`).toLocaleDateString("en-GH", { weekday: "short", day: "numeric", month: "short" })} · {slot.label.toLowerCase()}</dd></div>}
@@ -289,7 +289,7 @@ export function BookingRequest() {
 
       {/* At the page root on purpose: a fixed element inside an animated container anchors to that container. */}
       <div className="book-bar pb-safe lg:hidden">
-        <p><Lock className="size-4 shrink-0" aria-hidden />Nothing charged now</p>
+        <p><LockIcon className="size-4 shrink-0" aria-hidden />Nothing charged now</p>
         <Button type="submit" form="booking-form" size="md" className="min-w-44">Send request</Button>
       </div>
     </div>

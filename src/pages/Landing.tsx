@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, LocateFixed, LockKeyhole, MapPin, MessagesSquare, ReceiptText, Search, ShieldCheck } from "lucide-react";
-import { ArrowUpRight as PhArrowUpRight } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowUpRightIcon, CaretDownIcon, ChatsCircleIcon, CheckIcon, CrosshairIcon, IdentificationCardIcon, LockKeyIcon, MagnifyingGlassIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { ServiceIcon } from "../components/ServiceRail";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import type { EscrowState, ServiceId } from "../data/types";
@@ -17,13 +16,13 @@ import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 
 /** The six everyday services the storefront leads with. All twenty live in search. */
-const CATEGORIES: { label: string; detail: string; service: ServiceId }[] = [
-  { label: "Home cleaning", detail: "A fresh start", service: "cleaning" },
-  { label: "Tiling & finishes", detail: "Beautiful finishes", service: "tiling" },
-  { label: "Plumbing", detail: "Every drop sorted", service: "plumbing" },
-  { label: "Electrical", detail: "Keep things running", service: "electrical" },
-  { label: "Carpentry", detail: "Made to work", service: "carpentry" },
-  { label: "Repairs & maintenance", detail: "The little fixes", service: "maintenance" },
+const CATEGORIES: { label: string; service: ServiceId }[] = [
+  { label: "Home cleaning", service: "cleaning" },
+  { label: "Tiling & finishes", service: "tiling" },
+  { label: "Plumbing", service: "plumbing" },
+  { label: "Electrical", service: "electrical" },
+  { label: "Carpentry", service: "carpentry" },
+  { label: "Repairs & maintenance", service: "maintenance" },
 ];
 const CORE_SERVICES = CATEGORIES.map((c) => c.service);
 
@@ -37,11 +36,14 @@ export function Landing() {
       <section className="sf-section" id="services" aria-labelledby="services-title">
         <SectionHeading eyebrow="A little help goes a long way" title="One home. Every service." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
         <div className="category-grid">
-          {CATEGORIES.map(({ label, detail, service }, i) => (
+          {CATEGORIES.map(({ label, service }, i) => (
             <Link key={service} className="category-tile group" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
-              <ServiceIcon service={service} size={52} eager className="h-13 w-13 transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-              <span className="category-copy"><strong>{label}</strong><small>{detail}</small></span>
-              <PhArrowUpRight className="category-arrow" size={16} weight="bold" aria-hidden />
+              {/* The PNGs keep at least a 4.4% transparent margin, so 105% at rest and 110% on hover never clip. */}
+              <span className="category-icon">
+                <ServiceIcon service={service} fill eager className="scale-105 transition-transform duration-200 ease-out group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-105" />
+              </span>
+              <strong className="category-title">{label}</strong>
+              <ArrowUpRightIcon className="category-arrow" size={16} weight="bold" aria-hidden />
             </Link>
           ))}
         </div>
@@ -64,7 +66,7 @@ function SectionHeading({ eyebrow, title, id, lead, link }: { eyebrow: string; t
         <h2 id={id}>{title}</h2>
         {lead && <p className="sf-lead">{lead}</p>}
       </div>
-      {link && <Link className="sf-text-link" to={link.to}>{link.label}<ArrowRight size={16} aria-hidden /></Link>}
+      {link && <Link className="sf-text-link" to={link.to}>{link.label}<ArrowRightIcon size={16} aria-hidden /></Link>}
     </div>
   );
 }
@@ -102,40 +104,40 @@ function HomeHero() {
           <div className="hero-photo-frame">
             <img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A home professional adding the finishing touches to a freshly cleaned room" width={560} height={640} fetchPriority="high" />
           </div>
-          <p className="hero-proof"><BadgeCheck size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every pro on Siesie</small></span></p>
+          <p className="hero-proof"><SealCheckIcon size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every pro on Siesie</small></span></p>
         </div>
 
         <form className="hero-search" onSubmit={search} role="search" aria-label="Find a pro">
           <label className="hero-field" htmlFor="home-service">
             <span className="hero-field-label">Service</span>
             <span className="hero-field-control">
-              <Search size={18} aria-hidden />
+              <MagnifyingGlassIcon size={18} aria-hidden />
               <select id="home-service" value={service} onChange={(e) => setService(e.target.value as ServiceId | "")}>
                 <option value="">Any service</option>
                 <optgroup label="Popular">{CATEGORIES.map((c) => <option key={c.service} value={c.service}>{SERVICES[c.service].label}</option>)}</optgroup>
                 <optgroup label="More services">{otherServices.map((s) => <option key={s} value={s}>{SERVICES[s].label}</option>)}</optgroup>
               </select>
-              <ChevronDown size={16} aria-hidden />
+              <CaretDownIcon size={16} aria-hidden />
             </span>
           </label>
           <div className="hero-field">
             <span className="hero-field-row">
               <label className="hero-field-label" htmlFor="home-area">Neighbourhood</label>
               <button type="button" className="hero-locate tap-target" onClick={locate} disabled={status === "locating"}>
-                <LocateFixed size={15} aria-hidden />
+                <CrosshairIcon size={15} aria-hidden />
                 {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
               </button>
             </span>
             <span className="hero-field-control">
-              <MapPin size={18} aria-hidden />
+              <MapPinIcon size={18} aria-hidden />
               <select id="home-area" value={area} onChange={(e) => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}>
                 <option value="">Choose your area</option>
                 {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
-              <ChevronDown size={16} aria-hidden />
+              <CaretDownIcon size={16} aria-hidden />
             </span>
           </div>
-          <button type="submit" className="hero-submit">Find a pro <ArrowRight size={18} aria-hidden /></button>
+          <button type="submit" className="hero-submit">Find a pro <ArrowRightIcon size={18} aria-hidden /></button>
         </form>
         {geoError && <p role="status" className="hero-geo-error">{geoError}</p>}
 
@@ -152,12 +154,12 @@ function HomeHero() {
 
 function SiesieStandard() {
   const pillars = [
-    { icon: BadgeCheck, title: "Verified people", text: "Every pro's Ghana Card is checked by our team." },
-    { icon: ReceiptText, title: "Upfront prices", text: "See starting prices and agree a quote before you pay." },
+    { icon: IdentificationCardIcon, title: "Verified people", text: "Every pro's Ghana Card is checked by our team." },
+    { icon: ReceiptIcon, title: "Upfront prices", text: "See starting prices and agree a quote before you pay." },
     LIVE_BACKEND
-      ? { icon: MapPin, title: "Local to you", text: "Pros who already work in your neighbourhood." }
-      : { icon: ShieldCheck, title: "Escrow protection", text: "Money only moves when the work is done." },
-    { icon: MessagesSquare, title: "Stay connected", text: "Your messages, dates and quote stay together." },
+      ? { icon: MapPinIcon, title: "Local to you", text: "Pros who already work in your neighbourhood." }
+      : { icon: ShieldCheckIcon, title: "Escrow protection", text: "Money only moves when the work is done." },
+    { icon: ChatsCircleIcon, title: "Stay connected", text: "Your messages, dates and quote stay together." },
   ];
   return (
     <section className="sf-standard" aria-labelledby="standard-title">
@@ -166,7 +168,7 @@ function SiesieStandard() {
         <ul>
           {pillars.map(({ icon: Icon, title, text }, i) => (
             <li key={title} data-reveal style={{ "--i": i } as React.CSSProperties}>
-              <span className="sf-standard-icon"><Icon size={22} strokeWidth={1.7} aria-hidden /></span>
+              <Icon size={26} weight="duotone" className="sf-standard-icon icon-duotone" />
               <span><strong>{title}</strong><small>{text}</small></span>
             </li>
           ))}
@@ -190,7 +192,7 @@ function FeaturedServices() {
           <Link className="featured-card" key={s.service} to={`/search?service=${s.service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
             <span className="featured-photo"><img src={SERVICE_PHOTOS[s.photo]} alt={s.alt} loading="lazy" decoding="async" /></span>
             <span className="featured-copy"><small>{s.detail}</small><strong>{s.label}</strong></span>
-            <span className="featured-go" aria-hidden><ArrowUpRight size={18} /></span>
+            <span className="featured-go" aria-hidden><ArrowUpRightIcon size={18} /></span>
           </Link>
         ))}
       </div>
@@ -298,22 +300,22 @@ function PaymentProtection() {
     <section className="sf-section protection-section" id="how-payment-works" aria-labelledby="protection-title">
       <div className="protection-panel hero-brand on-brand">
         <div className="protection-copy">
-          <p className="hero-eyebrow"><LockKeyhole size={14} aria-hidden /> Siesie escrow protection</p>
+          <p className="hero-eyebrow"><LockKeyIcon size={14} aria-hidden /> Siesie escrow protection</p>
           <h2 id="protection-title">Money that only moves when the work is done.</h2>
           <p>Your payment is held securely while the work happens, so you can check the result before your pro is paid.</p>
           <ul>
-            <li><Check size={18} aria-hidden /> Pay with Mobile Money or card</li>
-            <li><Check size={18} aria-hidden /> {hours} hours to inspect the finished work</li>
-            <li><Check size={18} aria-hidden /> Dispute support if something isn't right</li>
+            <li><CheckIcon size={18} weight="bold" aria-hidden /> Pay with Mobile Money or card</li>
+            <li><CheckIcon size={18} weight="bold" aria-hidden /> {hours} hours to inspect the finished work</li>
+            <li><CheckIcon size={18} weight="bold" aria-hidden /> Dispute support if something isn't right</li>
           </ul>
         </div>
         <div className="protection-demo">
-          <div className="demo-heading"><span><ShieldCheck size={18} aria-hidden /> Your payment journey</span><small>Interactive demo</small></div>
+          <div className="demo-heading"><span><ShieldCheckIcon size={18} aria-hidden /> Your payment journey</span><small>Interactive demo</small></div>
           <div className="demo-job"><small>Bathroom retiling</small><strong>Kwame Asante</strong><p>East Legon · Agreed quote <span className="figure">GH₵ 1,850</span></p></div>
           <MoneyTrack state={demo.state} amount={1850} workerName="Kwame" size="md" split={step === "settled" ? { toWorker: 1480, toCustomer: 370 } : undefined} />
           <div className="demo-explanation" aria-live="polite"><h3>{demo.title}</h3><p>{demo.copy}</p></div>
           <div className="demo-actions">{actions[step].map((a) => <Button key={a.label} size="sm" variant={a.variant ?? "primary"} onClick={() => setStep(a.to)}>{a.label}</Button>)}</div>
-          <p className="demo-footnote"><LockKeyhole size={13} aria-hidden /> A walkthrough only. No money moves.</p>
+          <p className="demo-footnote"><LockKeyIcon size={13} aria-hidden /> A walkthrough only. No money moves.</p>
         </div>
       </div>
     </section>
@@ -333,12 +335,12 @@ function ForPros() {
           <h2 id="pros-invite-title">Good work deserves to be found.</h2>
           <p>{LIVE_BACKEND ? "Join with your Ghana Card, build a profile that shows your craft, and send quotes to customers in your area." : "Join with your Ghana Card, build a profile that shows your craft, and see that payment is secured before work begins."}</p>
           <ul>
-            <li><Check size={17} aria-hidden /> Free to join</li>
-            <li><Check size={17} aria-hidden /> Customers near your base area</li>
-            <li><Check size={17} aria-hidden /> Manage jobs from your phone</li>
+            <li><CheckIcon size={17} weight="bold" aria-hidden /> Free to join</li>
+            <li><CheckIcon size={17} weight="bold" aria-hidden /> Customers near your base area</li>
+            <li><CheckIcon size={17} weight="bold" aria-hidden /> Manage jobs from your phone</li>
           </ul>
           <div className="worker-invite-actions">
-            <LinkButton to="/join" size="lg">Join with Ghana Card <ArrowRight size={18} aria-hidden /></LinkButton>
+            <LinkButton to="/join" size="lg">Join with Ghana Card <ArrowRightIcon size={18} aria-hidden /></LinkButton>
             <Link to="/login?as=worker" className="worker-signin">Already a pro? Sign in</Link>
           </div>
         </div>
@@ -367,7 +369,7 @@ function Faq() {
         <p className="sf-lead">Still wondering? Message us on WhatsApp at <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">{BRAND.supportWhatsApp}</a> or email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p>
       </div>
       <div className="faq-list">
-        {questions.map((q) => <details key={q.question}><summary>{q.question}<ChevronDown size={20} aria-hidden /></summary><p>{q.answer}</p></details>)}
+        {questions.map((q) => <details key={q.question}><summary>{q.question}<CaretDownIcon size={20} aria-hidden /></summary><p>{q.answer}</p></details>)}
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
-import { LocateFixed } from "lucide-react";
+import { CrosshairIcon } from "@phosphor-icons/react";
 import type { Photo, Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
 import { type WorkerProfileInput } from "../data/store";
@@ -82,7 +82,7 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
           }}
           className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-edge bg-brand-wash px-3.5 text-xs font-bold text-brand hover:bg-brand-edge/60"
         >
-          <LocateFixed className="size-3.5" aria-hidden />
+          <CrosshairIcon className="size-3.5" aria-hidden />
           {geoStatus === "locating" ? "Detecting location…" : value.serviceCenter ? `GPS set (${value.baseArea || "Active"})` : "Use current location"}
         </button>
       </div>

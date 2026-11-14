@@ -19,6 +19,7 @@ import { Messages } from "./pages/Messages";
 import { NotFound } from "./pages/NotFound";
 import { CustomerJobs } from "./pages/customer/CustomerJobs";
 import { CustomerJob } from "./pages/customer/CustomerJob";
+import { Account } from "./pages/Account";
 
 function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const session = useDb((d) => d.session);
@@ -88,6 +89,8 @@ const router = createRouter([{
       { path: "/terms-of-service", element: <Navigate to="/terms" replace /> },
       { path: "/privacy", ...page(legalPages, "PrivacyPolicy") },
       { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
+      // Not behind RequireRole: signed-out visitors get a log-in prompt, pros and admins are sent to their own profile.
+      { path: "/account", element: <Account /> },
       { path: "/messages", element: <RequireRole role="customer"><Messages /></RequireRole> },
       { path: "/messages/:id", element: <RequireRole role="customer"><Messages /></RequireRole> },
       {

@@ -3,6 +3,25 @@ import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
 import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
+export interface AccountFields { name: string; phone: string; email: string; area: string }
+export type AccountErrors = Partial<Record<keyof AccountFields, string>>;
+
+/** Profile photos: what the picker accepts, and the private bucket's own limit. */
+export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+
+/** One message per field, worded so the person knows what to type. The database checks the same rules. */
+export function validateAccount(a: AccountFields, { emailRequired = false } = {}): AccountErrors {
+  const errors: AccountErrors = {};
+  const name = a.name.trim();
+  if (name.length < 2 || name.length > 100) errors.name = "Enter your full name (2–100 characters).";
+  if (!isValidGhanaMobile(a.phone)) errors.phone = "Enter a Ghana mobile number, like 024 123 4567.";
+  const email = a.email.trim();
+  if ((emailRequired || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "Enter an email address, like ama@example.com.";
+  if (!AREAS.includes(a.area)) errors.area = "Choose your neighbourhood.";
+  return errors;
+}
+
 export type ProfileFields = Pick<Worker, "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter">;
 
 export function validateWorkerProfile(p: ProfileFields): string | null {

@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { setThemeMode, useThemeMode, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/cn";
 
-const OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { id: "light", label: "Light", icon: Sun },
-  { id: "dark", label: "Dark", icon: Moon },
-  { id: "system", label: "Match my device", icon: Monitor },
+const OPTIONS: { id: ThemeMode; label: string; icon: typeof SunIcon }[] = [
+  { id: "light", label: "Light", icon: SunIcon },
+  { id: "dark", label: "Dark", icon: MoonIcon },
+  { id: "system", label: "Match my device", icon: MonitorIcon },
 ];
 
 /**
@@ -19,7 +19,7 @@ export function ThemeToggle({ className, tone = "surface" }: { className?: strin
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const Icon = resolved === "dark" ? Moon : Sun;
+  const Icon = resolved === "dark" ? MoonIcon : SunIcon;
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +45,7 @@ export function ThemeToggle({ className, tone = "surface" }: { className?: strin
           tone === "surface" && "border border-line-strong bg-tile",
         )}
       >
-        <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden />
+        <Icon className="size-[18px]" aria-hidden />
       </button>
       {open && (
         <div id={menuId} role="group" aria-label="Appearance" className="animate-drawer absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-2xl border border-line bg-tile p-1.5 text-ink shadow-[var(--shadow-lift)]">
@@ -59,7 +59,7 @@ export function ThemeToggle({ className, tone = "surface" }: { className?: strin
             >
               <OptionIcon className="size-4 shrink-0" aria-hidden />
               <span className="flex-1">{label}</span>
-              {mode === id && <Check className="size-4" aria-hidden />}
+              {mode === id && <CheckIcon className="size-4" weight="bold" aria-hidden />}
             </button>
           ))}
         </div>

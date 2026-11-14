@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowUp, Calendar, FileText, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpIcon, CalendarBlankIcon, EnvelopeSimpleIcon, FileTextIcon, MapPinIcon, PhoneIcon } from "@phosphor-icons/react";
 import { useTitle } from "../lib/hooks";
 import { Tile } from "../components/ui";
 
@@ -50,7 +50,7 @@ export function TermsOfService() {
           to="/"
           className="press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-ink-soft hover:bg-grout hover:text-ink"
         >
-          <ArrowLeft className="size-3.5" aria-hidden />
+          <ArrowLeftIcon className="size-3.5" aria-hidden />
           Back to home
         </Link>
       </nav>
@@ -58,13 +58,13 @@ export function TermsOfService() {
       {/* Hero Header */}
       <header className="mb-10">
         <div className="inline-flex items-center gap-2 rounded-full bg-brand-wash px-3 py-1 text-xs font-extrabold text-brand">
-          <FileText className="size-3.5" aria-hidden />
+          <FileTextIcon className="size-3.5" aria-hidden />
           <span>Legal Agreement</span>
         </div>
         <h1 className="display-narrow mt-3 text-3xl text-ink sm:text-4xl lg:text-5xl">Terms of Service</h1>
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-ink-soft sm:text-sm">
           <span className="inline-flex items-center gap-1.5">
-            <Calendar className="size-4 text-ink-faint" aria-hidden />
+            <CalendarBlankIcon className="size-4 text-ink-faint" aria-hidden />
             Last updated: October 16, 2026
           </span>
           <span aria-hidden className="text-grout-deep">·</span>
@@ -618,7 +618,7 @@ export function TermsOfService() {
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div className="flex items-start gap-3 rounded-2xl border border-line bg-grout/60 p-4">
-                <MapPin className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
+                <MapPinIcon className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
                 <div className="text-xs sm:text-sm text-ink-soft">
                   <p className="font-bold text-ink">Dekiru Company Limited</p>
                   <p>Kirulabs, 21 opeabere avenue</p>
@@ -629,13 +629,13 @@ export function TermsOfService() {
 
               <div className="flex flex-col justify-center gap-3 rounded-2xl border border-line bg-grout/60 p-4 text-xs sm:text-sm text-ink-soft">
                 <div className="flex items-center gap-2">
-                  <Phone className="size-4 shrink-0 text-brand" aria-hidden />
+                  <PhoneIcon className="size-4 shrink-0 text-brand" aria-hidden />
                   <a href="tel:+233547601618" className="font-bold text-ink hover:text-brand">
                     (+233) 54 760 1618
                   </a>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Mail className="size-4 shrink-0 text-brand" aria-hidden />
+                  <EnvelopeSimpleIcon className="size-4 shrink-0 text-brand" aria-hidden />
                   <a href="mailto:support@siesie.app" className="font-bold text-ink hover:text-brand">
                   support@siesie.app
                   </a>
@@ -660,7 +660,7 @@ export function TermsOfService() {
           onClick={scrollToTop}
           className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
         >
-          <ArrowUp className="size-3.5" aria-hidden />
+          <ArrowUpIcon className="size-3.5" aria-hidden />
           Back to top
         </button>
       </div>

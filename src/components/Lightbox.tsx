@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import type { Photo } from "../data/types";
 import { SERVICE_PHOTOS } from "../data/serviceData";
 import { PhotoTile } from "./PhotoTile";
@@ -53,7 +53,7 @@ function Lightbox({ photos, index, owner, onIndex, onClose }: { photos: Photo[];
     >
       <div className="lightbox-bar">
         <span className="figure">{index + 1} / {photos.length}</span>
-        <button type="button" onClick={onClose} aria-label="Close photos" autoFocus><X size={22} aria-hidden /></button>
+        <button type="button" onClick={onClose} aria-label="Close photos" autoFocus><XIcon size={22} aria-hidden /></button>
       </div>
       <figure key={photo.id} className="lightbox-figure animate-fade">
         {src ? <img src={src} alt={photo.caption || `Work by ${owner}`} /> : <PhotoTile photo={photo} showCaption={false} className="lightbox-fallback" />}
@@ -61,8 +61,8 @@ function Lightbox({ photos, index, owner, onIndex, onClose }: { photos: Photo[];
       </figure>
       {photos.length > 1 && (
         <>
-          <button type="button" className="lightbox-nav is-prev" onClick={() => go(-1)} aria-label="Previous photo"><ChevronLeft size={26} aria-hidden /></button>
-          <button type="button" className="lightbox-nav is-next" onClick={() => go(1)} aria-label="Next photo"><ChevronRight size={26} aria-hidden /></button>
+          <button type="button" className="lightbox-nav is-prev" onClick={() => go(-1)} aria-label="Previous photo"><CaretLeftIcon size={26} aria-hidden /></button>
+          <button type="button" className="lightbox-nav is-next" onClick={() => go(1)} aria-label="Next photo"><CaretRightIcon size={26} aria-hidden /></button>
         </>
       )}
     </dialog>

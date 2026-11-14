@@ -93,6 +93,22 @@ export function createApi(db, { testMode = false, sessionTtl = TTL } = {}) {
         res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
         return send(200, { ok: true });
       }
+      if (method === 'POST' && path === '/api/session/profile') {
+        const u = actor(req);
+        if (!u) fail(401, 'Your session has ended. Log in again to update your account.');
+        if (u.role !== 'customer') fail(403, 'Customer access required.');
+        const input = await body(req);
+        fields(input, ['name', 'phone', 'area']);
+        const name = text(input.name, 'name').replace(/\s+/g, ' ');
+        if (name.length < 2) fail(400, 'Enter your full name (2–100 characters).');
+        const phone = text(input.phone, 'phone').replace(/\D/g, '').replace(/^233/, '0');
+        if (!/^0[235]\d{8}$/.test(phone)) fail(400, 'Enter a Ghana mobile number, like 024 123 4567.');
+        const area = text(input.area, 'neighbourhood');
+        if (db.prepare('SELECT id FROM users WHERE phone=? AND id<>?').get(phone, u.id)) fail(409, 'That phone number belongs to another account.');
+        db.prepare('UPDATE users SET name=?, phone=?, area=? WHERE id=?').run(name, phone, area, u.id);
+        const next = db.prepare('SELECT * FROM users WHERE id=?').get(u.id);
+        return send(200, { session: { role: next.role, userId: next.id }, user: { ...userView(next), phone: next.phone, joinedAt: next.joined_at }, testMode });
+      }
       if (method === 'POST' && ['/api/test/session', '/api/test/register', '/api/test/login'].includes(path)) {
         if (!testMode) fail(404, 'Test accounts are disabled.');
         const key = req.socket.remoteAddress;

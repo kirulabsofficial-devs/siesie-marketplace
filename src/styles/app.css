@@ -31,7 +31,7 @@
 .profile-also { margin-top: 10px; font-size: 15px; color: var(--color-ink-soft); }
 .profile-promises { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-line); }
 .profile-promises li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--color-grout); font-size: 14px; font-weight: 600; color: var(--color-ink-mid); }
-.profile-promises svg { color: var(--color-brand); }
+.profile-promises svg { color: var(--color-icon); }
 .profile-package { margin-top: 18px; padding: 18px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-tile-dim); }
 .profile-package h3 { font-family: var(--font-sans); font-size: 17px; font-weight: 700; }
 .profile-package h3 + p { margin-top: 4px; font-size: 15px; line-height: 1.55; color: var(--color-ink-mid); }
@@ -39,7 +39,7 @@
 .profile-duration svg { color: var(--color-brand); }
 .profile-includes { display: grid; gap: 10px; }
 .profile-includes li { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; color: var(--color-ink-mid); }
-.profile-includes li > span { display: grid; place-items: center; width: 22px; height: 22px; margin-top: -1px; border-radius: 50%; background: var(--color-celadon-wash); color: var(--color-celadon-deep); flex-shrink: 0; }
+.profile-includes li > svg { margin-top: 1px; color: var(--color-icon); flex-shrink: 0; }
 .profile-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .profile-section-head > span { font-size: 14px; color: var(--color-ink-soft); }
 .profile-score { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--color-ink-soft); white-space: nowrap; }
@@ -160,7 +160,7 @@
 .app-tab.is-active .app-tab-count { background: var(--color-brand-fill); color: var(--color-on-brand); }
 .app-tab-empty { padding: 28px 20px; border: 1px dashed var(--color-line-strong); border-radius: var(--radius-card); text-align: center; font-size: 15px; color: var(--color-ink-soft); }
 .bookings-area { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 28px; padding: 10px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-tile); }
-.bookings-area select { min-height: 40px; padding: 0 30px 0 12px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile-dim) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235c635d' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center / 14px no-repeat; appearance: none; font-size: 15px; font-weight: 600; }
+.bookings-area select { min-height: 40px; padding: 0 30px 0 12px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile-dim) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%235c635d' viewBox='0 0 256 256'%3E%3Cpath d='M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z'/%3E%3C/svg%3E") right 10px center / 14px no-repeat; appearance: none; font-size: 15px; font-weight: 600; }
 .bookings-area button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; margin-left: auto; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--color-brand); }
 .bookings-area button:hover { background: var(--color-brand-wash); }
 
@@ -211,3 +211,13 @@
   .admin-cols-pros { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 1fr) 7rem 10rem; }
   .admin-cols-customers { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 8rem 6rem 8rem; }
 }
+
+/* Account: a photo you tap to change, then plain rows. */
+.account-avatar { position: relative; display: block; flex-shrink: 0; border-radius: 999px; cursor: pointer; }
+.account-avatar:has(:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.account-avatar:has(:disabled) { cursor: progress; }
+.account-avatar-badge { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile); color: var(--color-ink); box-shadow: var(--shadow-tile); transition: background-color var(--dur-quick) var(--ease-swift); }
+.account-avatar:hover .account-avatar-badge { background: var(--color-tile-dim); }
+.account-row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 20px; font-size: 15px; font-weight: 700; color: var(--color-ink); }
+a.account-row { transition: background-color var(--dur-quick) var(--ease-swift); }
+a.account-row:hover { background: var(--color-tile-dim); }

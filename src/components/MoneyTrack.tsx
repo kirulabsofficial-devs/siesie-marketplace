@@ -1,4 +1,4 @@
-import { Check, Lock, Pause, Undo2, Wallet } from "lucide-react";
+import { ArrowUUpLeftIcon, CheckIcon, LockIcon, PauseIcon, WalletIcon } from "@phosphor-icons/react";
 import type { EscrowState, Job, Worker } from "../data/types";
 import { BRAND } from "../config";
 import { escrowState } from "../data/store";
@@ -13,13 +13,13 @@ import { date, firstName, money, timeLeft } from "../lib/format";
 
 type Station = 0 | 1 | 2;
 
-const STATE_STYLE: Record<EscrowState, { fill: string; rail: string; icon: typeof Lock; label: string }> = {
-  unpaid: { fill: "bg-tile border-2 border-ink text-ink", rail: "bg-transparent", icon: Wallet, label: "Not paid" },
-  held: { fill: "bg-ochre text-ink border-2 border-ochre", rail: "bg-ochre", icon: Lock, label: "Held" },
-  disputed: { fill: "bg-kiln text-white border-2 border-kiln", rail: "bg-kiln", icon: Pause, label: "Frozen" },
-  released: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: Check, label: "Released" },
-  refunded: { fill: "bg-brand-fill text-white border-2 border-brand", rail: "bg-transparent", icon: Undo2, label: "Refunded" },
-  split: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: Check, label: "Split" },
+const STATE_STYLE: Record<EscrowState, { fill: string; rail: string; icon: typeof LockIcon; label: string }> = {
+  unpaid: { fill: "bg-tile border-2 border-ink text-ink", rail: "bg-transparent", icon: WalletIcon, label: "Not paid" },
+  held: { fill: "bg-ochre text-ink border-2 border-ochre", rail: "bg-ochre", icon: LockIcon, label: "Held" },
+  disputed: { fill: "bg-kiln text-white border-2 border-kiln", rail: "bg-kiln", icon: PauseIcon, label: "Frozen" },
+  released: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: CheckIcon, label: "Released" },
+  refunded: { fill: "bg-brand-fill text-white border-2 border-brand", rail: "bg-transparent", icon: ArrowUUpLeftIcon, label: "Refunded" },
+  split: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: CheckIcon, label: "Split" },
 };
 
 const LEFT = ["0%", "50%", "100%"];
@@ -88,8 +88,8 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
           {/* the glazed tile(s) */}
           {state === "split" ? (
             <>
-              <Token left={LEFT[0]} slot={slot} fill={STATE_STYLE.refunded.fill} Icon={Undo2} />
-              <Token left={LEFT[2]} slot={slot} fill={style.fill} Icon={Check} />
+              <Token left={LEFT[0]} slot={slot} fill={STATE_STYLE.refunded.fill} Icon={ArrowUUpLeftIcon} />
+              <Token left={LEFT[2]} slot={slot} fill={style.fill} Icon={CheckIcon} />
             </>
           ) : (
             <Token left={LEFT[station]} slot={slot} fill={style.fill} Icon={Icon} />
@@ -114,7 +114,7 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
   );
 }
 
-function Token({ left, slot, fill, Icon }: { left: string; slot: string; fill: string; Icon: typeof Lock }) {
+function Token({ left, slot, fill, Icon }: { left: string; slot: string; fill: string; Icon: typeof LockIcon }) {
   return (
     <div
       className={cn(
@@ -125,7 +125,7 @@ function Token({ left, slot, fill, Icon }: { left: string; slot: string; fill: s
       )}
       style={{ left }}
     >
-      <Icon className="size-5" strokeWidth={2.5} aria-hidden />
+      <Icon className="size-5" weight="bold" aria-hidden />
     </div>
   );
 }

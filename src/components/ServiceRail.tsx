@@ -31,20 +31,24 @@ export const SERVICE_ICON_SRC: Record<ServiceId, string> = {
   photography: "/icons/services/photography-and-videography.png",
 };
 
-/** A service's 3D icon. Decorative: the service name always sits beside it. */
-export function ServiceIcon({ service, size = 18, className, eager }: { service: ServiceId; size?: number; className?: string; eager?: boolean }) {
+/**
+ * A service's 3D icon. Decorative: the service name always sits beside it.
+ * `fill` makes it fill its container edge to edge (the container sets the size);
+ * otherwise it renders at `size` pixels.
+ */
+export function ServiceIcon({ service, size = 18, fill, className, eager }: { service: ServiceId; size?: number; fill?: boolean; className?: string; eager?: boolean }) {
   return (
     <img
       src={SERVICE_ICON_SRC[service]}
-      width={size}
-      height={size}
+      width={fill ? 160 : size}
+      height={fill ? 160 : size}
       alt=""
       aria-hidden
       draggable={false}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      className={cn("service-icon object-contain", className)}
-      style={{ width: size, height: size }}
+      className={cn("service-icon object-contain", fill && "h-full w-full", className)}
+      style={fill ? undefined : { width: size, height: size }}
     />
   );
 }
@@ -104,7 +108,7 @@ export function ServiceRail({ showAll = true }: { showAll?: boolean }) {
         return (
           <Link key={label} to={`/search${next.size ? `?${next}` : ""}`} aria-current={selected ? "page" : undefined} className="service-rail-link group">
             <span className="service-rail-icon">
-              {value ? <ServiceIcon service={value} size={44} eager={i < 6} /> : <ServiceMosaic size={44} />}
+              {value ? <ServiceIcon service={value} fill eager={i < 6} /> : <ServiceMosaic size={48} />}
             </span>
             <span>{label}</span>
           </Link>

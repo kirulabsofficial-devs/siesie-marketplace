@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Check, Phone } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, PhoneIcon } from "@phosphor-icons/react";
 import { BRAND, DISPUTE_REASONS } from "../../config";
 import { cancelRequest, confirmCompletion, findCustomer, findJob, findWorker, leaveReview, openDispute, recordPayment, refreshSession, useDb, workerStats } from "../../data/store";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
@@ -203,7 +203,7 @@ export function CustomerJob() {
   return (
     <div className="app-page max-w-6xl">
       <Link to="/jobs" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 font-semibold text-ink-soft hover:bg-grout hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden />
+        <ArrowLeftIcon className="size-4" aria-hidden />
         My bookings
       </Link>
       <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
@@ -247,7 +247,7 @@ export function CustomerJob() {
             <MessageLink peerId={worker.id} className="mt-4 w-full" />
             {paid ? (
               <a href={`tel:${worker.phone}`} className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-tile)] border-2 border-ink/80 font-bold hover:bg-tile-dim">
-                <Phone className="size-4" aria-hidden />
+                <PhoneIcon className="size-4" aria-hidden />
                 Call {w} · <span className="figure">{phone(worker.phone)}</span>
               </a>
             ) : (
@@ -365,7 +365,7 @@ function BookingProgress({ status }: { status: string }) {
         const state = i < reached || (i === reached && reached === 5) ? "done" : i === reached ? (disputed ? "alert" : "current") : "todo";
         return (
           <li key={label} className={`is-${state}`} aria-current={state === "current" || state === "alert" ? "step" : undefined}>
-            <span className="booking-progress-dot" aria-hidden>{state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}</span>
+            <span className="booking-progress-dot" aria-hidden>{state === "done" ? <CheckIcon className="size-3.5" weight="bold" /> : i + 1}</span>
             <span className="booking-progress-label">{state === "alert" ? "Under review" : label}<span className="sr-only">{state === "done" ? " (done)" : state === "todo" ? " (to come)" : " (now)"}</span></span>
           </li>
         );

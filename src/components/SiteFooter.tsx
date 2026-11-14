@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowRight, ChevronDown, Mail, MessageCircle } from "lucide-react";
+import { ArrowRightIcon, CaretDownIcon, ChatCircleIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { BRAND } from "../config";
 import { Brand } from "./Brand";
 import { KenteBand } from "./Kente";
@@ -55,7 +55,7 @@ export function SiteFooter({
         <div className="footer-inner">
           <p className="footer-close-title">Your home. Sorted.</p>
           {tagline && <p className="footer-close-copy">{tagline}</p>}
-          <Link to="/search" className="footer-close-cta">Find a pro <ArrowRight size={18} aria-hidden /></Link>
+          <Link to="/search" className="footer-close-cta">Find a pro <ArrowRightIcon size={18} aria-hidden /></Link>
         </div>
       </div>
 
@@ -69,11 +69,11 @@ export function SiteFooter({
             {newsletter && !LIVE_BACKEND && <JournalSignup />}
             <div className="footer-contacts">
               <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="size-4 shrink-0" aria-hidden />
+                <ChatCircleIcon className="size-4 shrink-0" aria-hidden />
                 <span><strong>{BRAND.supportWhatsApp}</strong> <small>WhatsApp</small></span>
               </a>
               <a href={`mailto:${BRAND.supportEmail}`}>
-                <Mail className="size-4 shrink-0" aria-hidden />
+                <EnvelopeSimpleIcon className="size-4 shrink-0" aria-hidden />
                 <strong>{BRAND.supportEmail}</strong>
               </a>
             </div>
@@ -115,7 +115,7 @@ function FooterGroup({ title, children }: { title: string; children: ReactNode }
   return (
     <div className="footer-group">
       <h2 className="footer-group-title">{title}</h2>
-      <button className="footer-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{title}<ChevronDown size={18} aria-hidden /></button>
+      <button className="footer-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{title}<CaretDownIcon size={18} aria-hidden /></button>
       <div id={id} className={cn("footer-group-body", open && "is-open")}>{children}</div>
     </div>
   );
@@ -138,7 +138,7 @@ function JournalSignup() {
       <label htmlFor="footer-email">New pros in your area</label>
       <div>
         <input id="footer-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" autoComplete="email" />
-        <button type="submit" aria-label="Subscribe"><ArrowRight className="size-4" aria-hidden /></button>
+        <button type="submit" aria-label="Subscribe"><ArrowRightIcon className="size-4" aria-hidden /></button>
       </div>
     </form>
   );

@@ -236,6 +236,37 @@ try {
   assert.ok(kept.includes('Old but unread')); assert.ok(!kept.includes('Old and read')); assert.ok(!kept.includes('Ancient'));
   assert.equal((await db.query('select count(*)::int as n from public.siesie_jobs')).rows[0].n > 30, true, 'Bookings are never removed');
   pass('Retention clears finished calls, old notices and nothing else; only the service role can run it');
+
+  const avatarPath = `${ids.customer}/avatar/${crypto.randomUUID()}.jpeg`;
+  const avatar = `storage://siesie-private/${avatarPath}`;
+  const profile = (who, input) => as(who, 'select public.siesie_update_profile($1::jsonb) as result', [JSON.stringify(input)]);
+  const self = async (who = 'customer') => (await snapshot(who)).customers.find((x) => x.id === ids.customer);
+  await as('customer', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [avatarPath]);
+  await assert.rejects(as('customer', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.other}/avatar/forged.jpeg`]), /row-level security/);
+  await assert.rejects(as('customer', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.customer}/elsewhere/photo.jpeg`]), /row-level security/);
+  await profile('customer', { name: '  Ama   Owusu ', phone: '+233 24 412 3456', area: 'Osu', avatar });
+  const saved = await self();
+  assert.equal(saved.name, 'Ama Owusu'); assert.equal(saved.phone, '0244123456'); assert.equal(saved.area, 'Osu'); assert.equal(saved.avatar, avatar);
+  assert.equal((await self('worker')).avatar, undefined, 'A pro never receives the customer photo path');
+  assert.equal((await self('admin')).avatar, avatar);
+  await profile('customer', { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' });
+  assert.equal((await self()).avatar, avatar, 'Leaving the photo out keeps it');
+  await profile('customer', { area: 'Labone' });
+  assert.deepEqual([(await self()).name, (await self()).phone, (await self()).area], ['Ama Owusu', '0244123456', 'Labone'], 'Fields left out keep their values');
+  const valid = { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' };
+  await assert.rejects(profile('customer', { ...valid, avatar: `storage://siesie-private/${ids.other}/avatar/${crypto.randomUUID()}.jpeg` }), /Upload your photo/);
+  await assert.rejects(profile('customer', { ...valid, avatar: `storage://siesie-private/${ids.customer}/avatar/${crypto.randomUUID()}.jpeg` }), /Upload your photo/);
+  await assert.rejects(profile('customer', { ...valid, avatar: 'https://example.com/me.jpg' }), /Upload your photo/);
+  await assert.rejects(profile('customer', { ...valid, name: 'A' }), /full name/);
+  await assert.rejects(profile('customer', { ...valid, phone: '12345' }), /Ghana mobile/);
+  await assert.rejects(profile('customer', { ...valid, role: 'admin' }), /Unexpected profile field/);
+  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241234567', area: 'East Legon' }), /Customer access/);
+  await assert.rejects(profile(null, valid), /permission denied/);
+  await profile('customer', { ...valid, avatar: null });
+  assert.equal((await self()).avatar, undefined, 'null removes the photo');
+  await as('customer', "delete from storage.objects where bucket_id='siesie-private' and name=$1", [avatarPath]);
+  assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [avatarPath])).rows[0].n, 0, 'Owners can delete their old photo');
+  pass('Customers edit their own name, phone, area and photo; the photo must be their own upload and its path stays private');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

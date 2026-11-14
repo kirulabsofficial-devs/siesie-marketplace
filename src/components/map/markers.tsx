@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Star } from "lucide-react";
+import { StarIcon } from "@phosphor-icons/react";
 import type { NearbyWorkerResult } from "../../data/store";
 import type { ServiceId } from "../../data/types";
 import { cn } from "../../lib/cn";
@@ -114,7 +114,7 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
           </span>
           {item.stats.rating !== null && (
             <span className="inline-flex items-center gap-0.5 text-xs">
-              <Star className="size-2.5 fill-current" aria-hidden />
+              <StarIcon weight="fill" className="size-2.5" aria-hidden />
               {item.stats.rating.toFixed(1)}
             </span>
           )}

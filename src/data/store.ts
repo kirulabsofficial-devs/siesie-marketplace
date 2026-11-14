@@ -36,9 +36,9 @@ import {
   workerMapCoords,
   workerMatchesSearch,
 } from "../lib/geo";
-import { validateWorkerProfile } from "../lib/validation";
+import { validateAccount, validateWorkerProfile } from "../lib/validation";
 import { LIVE_BACKEND } from "./runtime";
-import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages } from "./supabaseStore";
+import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
 import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
 
@@ -498,6 +498,74 @@ export function updateCustomerLocation(customerId: string, input: { area: string
     c.area = input.area;
     if (location) c.location = location;
   });
+}
+
+// ── Account ────────────────────────────────────────────────────────────────
+
+/** Any field left out keeps its current value. */
+export interface AccountInput {
+  name?: string;
+  phone?: string;
+  area?: string;
+  email?: string;
+  /** A new photo as a data URL, or `null` to remove the photo. */
+  avatar?: string | null;
+}
+
+/** The sign-in email of a live account, and an address waiting to be confirmed, if any. */
+export async function liveAccountEmail(): Promise<{ email: string; pending: string | null }> {
+  const { data, error } = await requireSupabase().auth.getUser();
+  if (error || !data.user) throw new ActionError("Your session has ended. Please log in again.");
+  return { email: data.user.email ?? "", pending: data.user.new_email ?? null };
+}
+
+/**
+ * PATCH /account. Saves the customer's details and photo. Live, an email change goes
+ * through Supabase's confirmation link, so `emailPending` says a link is on its way.
+ */
+export async function updateAccount(customerId: string, input: AccountInput): Promise<{ emailPending: boolean }> {
+  const current = findCustomer(db, customerId);
+  if (!current || db.session?.role !== "customer" || db.session.userId !== customerId) throw new ActionError("Log in to the account responsible for this action.");
+  const patch = {
+    ...(input.name !== undefined ? { name: input.name.trim().replace(/\s+/g, " ") } : {}),
+    ...(input.phone !== undefined ? { phone: input.phone.replace(/\D/g, "").replace(/^233/, "0") } : {}),
+    ...(input.area !== undefined ? { area: input.area } : {}),
+  };
+  const email = input.email?.trim();
+  // Only the fields being changed are checked, so a photo can be saved on its own.
+  const errors = validateAccount({ name: current.name, phone: current.phone, area: current.area, email: "", ...patch, ...(email !== undefined ? { email } : {}) }, { emailRequired: LIVE_BACKEND && email !== undefined });
+  const first = [...Object.keys(patch), ...(email !== undefined ? ["email"] : [])].map((k) => errors[k as keyof typeof errors]).find(Boolean);
+  if (first) throw new ActionError(first);
+
+  if (LIVE_BACKEND) {
+    const client = requireSupabase();
+    const previous = storagePath(current.avatar);
+    const avatar = input.avatar === undefined ? undefined : input.avatar === null ? null : await uploadImage(input.avatar, "avatar");
+    await rpc("siesie_update_profile", { input: { ...patch, ...(avatar !== undefined ? { avatar } : {}) } });
+    if (avatar !== undefined && previous && previous !== avatar) await removeImage(previous);
+    let emailPending = false;
+    if (email !== undefined) {
+      const signedIn = await liveAccountEmail();
+      if (![signedIn.email, signedIn.pending ?? ""].some((known) => known.toLowerCase() === email.toLowerCase())) {
+        const { error } = await client.auth.updateUser({ email }, { emailRedirectTo: `${window.location.origin}/account` });
+        if (error) throw new ActionError(`Your details are saved, but the email change didn't go through: ${error.message}`);
+        emailPending = true;
+      }
+    }
+    await refreshSession();
+    return { emailPending };
+  }
+  // The test server owns sign-in by phone, so it hears about a new name, phone or area first.
+  if (Object.keys(patch).length) await api("/session/profile", { name: current.name, phone: current.phone, area: current.area, ...patch });
+  commit((d) => {
+    const c = findCustomer(d, customerId);
+    if (!c) throw new ActionError("Customer not found.");
+    Object.assign(c, patch);
+    if (email !== undefined) { if (email) c.email = email; else delete c.email; }
+    if (input.avatar === null) delete c.avatar;
+    else if (input.avatar !== undefined) c.avatar = input.avatar;
+  });
+  return { emailPending: false };
 }
 
 /** POST /jobs */

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, BriefcaseBusiness, CircleAlert, LocateFixed, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeftIcon, BriefcaseIcon, ChatTextIcon, CrosshairIcon, ShieldCheckIcon, UserIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Role } from "../data/types";
 import { AREAS, BRAND, DEMO_OTP } from "../config";
 import { registerCustomer, signInWithCode, useSessionState } from "../data/store";
@@ -121,7 +121,7 @@ function DemoLogin() {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to="/" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-soft hover:bg-grout hover:text-ink">
-          <ArrowLeft className="size-4" aria-hidden />
+          <ArrowLeftIcon className="size-4" aria-hidden />
           Back to {BRAND.name}
         </Link>
         <button
@@ -149,7 +149,7 @@ function DemoLogin() {
                 selectedRole === "customer" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
               )}
             >
-              <UserRound className="size-3.5" aria-hidden />
+              <UserIcon className="size-3.5" aria-hidden />
               Customer
             </button>
             <button
@@ -161,7 +161,7 @@ function DemoLogin() {
                 selectedRole === "worker" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
               )}
             >
-              <BriefcaseBusiness className="size-3.5" aria-hidden />
+              <BriefcaseIcon className="size-3.5" aria-hidden />
               Professional
             </button>
           </div>
@@ -257,9 +257,7 @@ function DemoLogin() {
             {step === "code" && (
               <form onSubmit={verify} className="flex flex-col gap-5" noValidate>
                 <div>
-                  <span className="grid size-11 place-items-center rounded-2xl bg-brand-wash text-brand">
-                    <MessageSquareText className="size-5" aria-hidden />
-                  </span>
+                  <ChatTextIcon size={32} weight="duotone" className="text-icon-soft" />
                   <h1 className="display mt-3 text-[1.875rem]">Enter the code</h1>
                   <p className="mt-2 text-ink-soft">
                     Demo sign-in for <span className="figure font-bold text-ink">{fmtPhone(number)}</span>.
@@ -343,7 +341,7 @@ function DemoLogin() {
                         }}
                         className="inline-flex items-center gap-1 font-bold text-brand hover:underline"
                       >
-                        <LocateFixed className="size-3" aria-hidden />
+                        <CrosshairIcon className="size-3" aria-hidden />
                         {geoStatus === "locating" ? "Locating…" : "Use current location"}
                       </button>
                     </span>
@@ -360,7 +358,7 @@ function DemoLogin() {
                 </Field>
                 {error && (
                   <p role="alert" className="animate-rise inline-flex items-center gap-2 text-sm font-bold text-kiln-deep">
-                    <CircleAlert className="size-4 shrink-0" aria-hidden />
+                    <WarningCircleIcon className="size-4 shrink-0" aria-hidden />
                     {error}
                   </p>
                 )}
@@ -372,7 +370,7 @@ function DemoLogin() {
           </div>
 
             <p className="mt-7 inline-flex items-start gap-2 border-t border-grout pt-5 text-xs leading-relaxed text-ink-soft">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-celadon" aria-hidden />
+              <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-celadon" aria-hidden />
               {STATIC_PROTOTYPE ? "Use sample details. Demo accounts, bookings and messages are saved only in this browser; no real bookings or payments are made." : "Your number is only used to sign you in and to let a worker reach you about a job you booked."}
             </p>
             <p className="mt-4 text-center text-xs text-ink-faint">

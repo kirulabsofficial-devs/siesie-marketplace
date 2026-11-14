@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Clock, MapPin, MessageCircle, ReceiptText, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, ClockIcon, ImagesIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon, StarIcon, ToolboxIcon, type Icon as PhosphorIcon, type IconWeight } from "@phosphor-icons/react";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
@@ -18,10 +18,10 @@ import { LIVE_BACKEND } from "../data/runtime";
 import { NotFound } from "./NotFound";
 
 /** What every booking includes. The inspection promise only applies where escrow is switched on. */
-const PROMISES = [
-  { icon: Sparkles, label: "Brings professional tools" },
-  { icon: Check, label: "Site cleaned afterwards" },
-  ...(LIVE_BACKEND ? [] : [{ icon: ShieldCheck, label: "48h to inspect the work" }]),
+const PROMISES: { icon: PhosphorIcon; label: string; weight?: IconWeight }[] = [
+  { icon: ToolboxIcon, label: "Brings professional tools" },
+  { icon: CheckIcon, label: "Site cleaned afterwards", weight: "bold" },
+  ...(LIVE_BACKEND ? [] : [{ icon: ShieldCheckIcon, label: "48h to inspect the work" }]),
 ];
 
 export function WorkerProfile() {
@@ -66,7 +66,7 @@ export function WorkerProfile() {
     <div ref={ref} className="profile-page">
       <div className="profile-topbar">
         <IconButton label="Go back" onClick={() => navigate(-1)}>
-          <ArrowLeft className="size-5" aria-hidden />
+          <ArrowLeftIcon className="size-5" aria-hidden />
         </IconButton>
         <nav aria-label="Breadcrumb" className="profile-crumbs">
           <Link to="/search">Find a pro</Link>
@@ -86,13 +86,13 @@ export function WorkerProfile() {
             <Avatar name={worker.name} id={worker.id} size="xl" className="profile-avatar" />
             <div className="min-w-0">
               <p className="profile-badges">
-                <span className="profile-verified"><BadgeCheck size={15} aria-hidden /> Ghana Card verified</span>
+                <span className="profile-verified"><SealCheckIcon size={15} aria-hidden /> Ghana Card verified</span>
                 {worker.availableNow && <span className="profile-available"><span aria-hidden /> Available now</span>}
               </p>
               <h1>{worker.name}</h1>
               <p className="profile-role">{SERVICES[primary].worker} · {worker.yearsExperience} {worker.yearsExperience === 1 ? "year" : "years"} experience</p>
               <p className="profile-facts">
-                <span><MapPin size={16} aria-hidden />{worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}</span>
+                <span><MapPinIcon size={16} aria-hidden />{worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}</span>
                 <span><Stars value={stats.rating} count={stats.reviews} size="md" /></span>
               </p>
             </div>
@@ -105,8 +105,8 @@ export function WorkerProfile() {
               <p className="profile-also">Also offers: {otherServices.map((s) => SERVICES[s].label).join(", ")}</p>
             )}
             <ul className="profile-promises">
-              {PROMISES.map(({ icon: Icon, label }) => (
-                <li key={label}><Icon size={16} aria-hidden />{label}</li>
+              {PROMISES.map(({ icon: Icon, label, weight }) => (
+                <li key={label}><Icon size={16} weight={weight} aria-hidden />{label}</li>
               ))}
             </ul>
             <MessageLink peerId={worker.id} className="mt-5 lg:hidden">{`Message ${fn}`}</MessageLink>
@@ -130,11 +130,11 @@ export function WorkerProfile() {
                   <span className="figure text-xl font-bold text-ink sm:text-2xl">{money(tierPrice, { whole: true })}</span>
                 </div>
               </div>
-              <p className="profile-duration"><Clock size={16} aria-hidden /> Usually takes {selectedTier.duration}</p>
+              <p className="profile-duration"><ClockIcon size={16} aria-hidden /> Usually takes {selectedTier.duration}</p>
               <p className="eyebrow mt-5 mb-2.5 text-ink-soft">What's included</p>
               <ul className="profile-includes">
                 {selectedTier.includes.map((item) => (
-                  <li key={item}><span aria-hidden><Check className="size-3.5" strokeWidth={3} /></span>{item}</li>
+                  <li key={item}><CheckCircleIcon size={20} weight="fill" />{item}</li>
                 ))}
               </ul>
             </div>
@@ -147,7 +147,7 @@ export function WorkerProfile() {
             </div>
             {worker.portfolio.length
               ? <PortfolioGallery photos={worker.portfolio} owner={worker.name} />
-              : <EmptyState icon={<Sparkles size={22} />} title={`${fn} hasn't added photos yet`} body="Ask for photos of similar jobs in a message before you book." />}
+              : <EmptyState icon={<ImagesIcon size={32} weight="duotone" />} title={`${fn} hasn't added photos yet`} body="Ask for photos of similar jobs in a message before you book." />}
           </section>
 
           <Tile data-reveal className="profile-block">
@@ -163,7 +163,7 @@ export function WorkerProfile() {
                 );
               })}
             </ul>
-            <p className="mt-3 inline-flex items-center gap-2 text-[0.9375rem] text-ink-mid"><CalendarDays size={16} className="text-brand" aria-hidden />{worker.availability.note || "Ask for a date that suits you."}</p>
+            <p className="mt-3 inline-flex items-center gap-2 text-[0.9375rem] text-ink-mid"><CalendarBlankIcon size={18} className="shrink-0 text-icon-soft" aria-hidden />{worker.availability.note || "Ask for a date that suits you."}</p>
             <div className="mt-5 border-t border-line pt-4">
               <p className="text-[0.9375rem] font-bold text-ink">Works up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -178,10 +178,10 @@ export function WorkerProfile() {
                 <h2>Customer reviews</h2>
                 <p className="mt-1 text-sm text-ink-soft">Only customers who booked {fn} through Siesie can leave a review.</p>
               </div>
-              {stats.rating !== null && <span className="profile-score"><Star size={18} aria-hidden /><strong className="figure">{stats.rating.toFixed(1)}</strong><span>· {stats.reviews} {stats.reviews === 1 ? "review" : "reviews"}</span></span>}
+              {stats.rating !== null && <span className="profile-score"><StarIcon size={18} weight="fill" aria-hidden /><strong className="figure">{stats.rating.toFixed(1)}</strong><span>· {stats.reviews} {stats.reviews === 1 ? "review" : "reviews"}</span></span>}
             </div>
             {reviews.length === 0 ? (
-              <EmptyState icon={<Star size={22} />} title="No reviews yet" body={`${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
+              <EmptyState icon={<StarIcon size={32} weight="duotone" />} title="No reviews yet" body={`${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
             ) : (
               <ul className="profile-reviews">
                 {reviews.map(({ job, customer }) => (
@@ -211,12 +211,12 @@ export function WorkerProfile() {
               <span>{selectedTier.label} package</span>
               <strong className="figure">{money(tierPrice, { whole: true })}</strong>
             </div>
-            <button type="button" onClick={requestQuote} className="profile-cta">Request a quote <ArrowRight size={18} aria-hidden /></button>
+            <button type="button" onClick={requestQuote} className="profile-cta">Request a quote <ArrowRightIcon size={18} aria-hidden /></button>
             <MessageLink peerId={worker.id} className="mt-2 w-full">{`Message ${fn}`}</MessageLink>
             <ul className="profile-quote-notes">
-              <li><BadgeCheck size={16} aria-hidden />Ghana Card checked by Siesie</li>
-              <li><ReceiptText size={16} aria-hidden />You agree the quote before paying</li>
-              <li><MessageCircle size={16} aria-hidden />Scope, date and quote kept together</li>
+              <li><SealCheckIcon size={16} aria-hidden />Ghana Card checked by Siesie</li>
+              <li><ReceiptIcon size={16} aria-hidden />You agree the quote before paying</li>
+              <li><ChatCircleIcon size={16} aria-hidden />Scope, date and quote kept together</li>
             </ul>
           </div>
         </aside>

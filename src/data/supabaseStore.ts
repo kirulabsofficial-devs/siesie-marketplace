@@ -37,6 +37,8 @@ async function resolveImage(value: string): Promise<string> {
   return data.signedUrl;
 }
 async function hydrate(value: unknown, field = ""): Promise<unknown> {
+  // A profile photo that can't be signed shows initials instead; it must never block the whole snapshot.
+  if (typeof value === "string" && field === "avatar") return resolveImage(value).catch(() => undefined);
   if (typeof value === "string") return ["src", "frontPhoto", "selfie"].includes(field) ? resolveImage(value) : value;
   if (Array.isArray(value)) return Promise.all(value.map((item) => hydrate(item)));
   if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([key, item]) => [key, await hydrate(item, key)])));
@@ -63,6 +65,14 @@ export async function uploadImage(src: string | undefined, folder: string, publi
   const { error: uploadError } = await client.storage.from(bucket).upload(path, blob, { contentType: blob.type, upsert: false });
   if (uploadError) throw new Error(uploadError.message);
   return `storage://${bucket}/${path}`;
+}
+/** The storage:// path behind a signed URL from the last snapshot, if it is one. */
+export const storagePath = (src: string | undefined) => (src ? original.get(src) ?? (src.startsWith("storage://") ? src : undefined) : undefined);
+
+/** Best effort: removes a file the person no longer uses. A failure leaves an orphan, never an error. */
+export async function removeImage(path: string | undefined) {
+  const [, bucket, name] = path?.match(/^storage:\/\/([^/]+)\/(.+)$/) || [];
+  if (bucket && name) await requireSupabase().storage.from(bucket).remove([name]).catch(() => undefined);
 }
 export async function uploadPhotos(photos: Photo[], folder: string, publicPhoto = false): Promise<Photo[]> {
   return Promise.all(photos.map(async (photo) => ({ id: photo.id, caption: photo.caption, src: await uploadImage(photo.src, folder, publicPhoto) })));

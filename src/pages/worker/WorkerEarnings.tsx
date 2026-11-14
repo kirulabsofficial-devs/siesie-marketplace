@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ArrowDownToLine, Clock3, Wallet } from "lucide-react";
+import { ArrowLineDownIcon, ClockIcon, WalletIcon } from "@phosphor-icons/react";
 import { jobCommissionPct, useDb } from "../../data/store";
 import type { Payout } from "../../data/types";
 import { EmptyState, Field, PageHeader, StatCard, Tile } from "../../components/ui";
@@ -25,9 +25,9 @@ export function WorkerEarnings() {
   const ref = useReveal<HTMLDivElement>([period, records.length]);
 
   const cards = [
-    { label: "Paid to you", value: sent.reduce((n, j) => n + j.payout!.net, 0), tone: "released" as const, icon: <ArrowDownToLine className="size-4.5" aria-hidden /> },
-    { label: "Queued for release · all time", value: queued.reduce((n, j) => n + j.payout!.net, 0), tone: "held" as const, icon: <Clock3 className="size-4.5" aria-hidden /> },
-    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "brand" as const, icon: <Wallet className="size-4.5" aria-hidden /> },
+    { label: "Paid to you", value: sent.reduce((n, j) => n + j.payout!.net, 0), tone: "released" as const, icon: <ArrowLineDownIcon className="size-4.5" aria-hidden /> },
+    { label: "Queued for release · all time", value: queued.reduce((n, j) => n + j.payout!.net, 0), tone: "held" as const, icon: <ClockIcon className="size-4.5" aria-hidden /> },
+    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "brand" as const, icon: <WalletIcon className="size-4.5" aria-hidden /> },
   ];
 
   return (

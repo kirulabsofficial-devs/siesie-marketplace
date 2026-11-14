@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BadgeCheck, Clock, Search, ShieldX } from "lucide-react";
+import { ClockIcon, MagnifyingGlassIcon, SealCheckIcon, ShieldSlashIcon } from "@phosphor-icons/react";
 import type { Job, JobStatus, VerificationStatus } from "../../data/types";
 import { BRAND, SERVICES } from "../../config";
 import { findCustomer, findWorker, useDb, workerStats } from "../../data/store";
@@ -18,7 +18,7 @@ import { cn } from "../../lib/cn";
 function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
     <label className="admin-search">
-      <Search className="size-4 shrink-0" aria-hidden />
+      <MagnifyingGlassIcon className="size-4 shrink-0" aria-hidden />
       <span className="sr-only">{label}</span>
       <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} />
     </label>
@@ -91,11 +91,11 @@ function BookingRow({ job }: { job: Job }) {
   );
 }
 
-const VERIFY: Record<VerificationStatus, { label: string; cls: string; icon: typeof BadgeCheck }> = {
-  verified: { label: "Verified", cls: "bg-celadon-wash text-celadon-deep border-celadon/40", icon: BadgeCheck },
-  pending: { label: "Pending review", cls: "bg-grout text-ink-mid border-line-strong", icon: Clock },
-  rejected: { label: "Action needed", cls: "bg-kiln-wash text-kiln-deep border-kiln/35", icon: ShieldX },
-  not_submitted: { label: "Not submitted", cls: "bg-grout text-ink-soft border-line-strong", icon: Clock },
+const VERIFY: Record<VerificationStatus, { label: string; cls: string; icon: typeof SealCheckIcon }> = {
+  verified: { label: "Verified", cls: "bg-celadon-wash text-celadon-deep border-celadon/40", icon: SealCheckIcon },
+  pending: { label: "Pending review", cls: "bg-grout text-ink-mid border-line-strong", icon: ClockIcon },
+  rejected: { label: "Action needed", cls: "bg-kiln-wash text-kiln-deep border-kiln/35", icon: ShieldSlashIcon },
+  not_submitted: { label: "Not submitted", cls: "bg-grout text-ink-soft border-line-strong", icon: ClockIcon },
 };
 
 export function VerificationPill({ status }: { status: VerificationStatus }) {

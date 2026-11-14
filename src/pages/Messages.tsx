@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowUpRight, CalendarDays, Check, CheckCheck, ChevronRight, MessageCircle, Phone, Plus, Search, Send, Video } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, ChecksIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PhoneIcon, PlusIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { Avatar, Dialog, StatusPill } from "../components/ui";
 import { escrowState, useDb } from "../data/store";
 import type { Job } from "../data/types";
@@ -65,9 +65,9 @@ export function Messages() {
     <aside className="chat-sidebar" aria-label="Conversations">
       <div className="chat-list-heading">
         <div><p className="chat-eyebrow">GOOD WORK STARTS HERE</p><h1>Messages<span>.</span></h1></div>
-        <button className="chat-icon-button chat-new" onClick={() => { setError(""); setPicking(true); }} aria-label="New conversation"><Plus size={21} /></button>
+        <button className="chat-icon-button chat-new" onClick={() => { setError(""); setPicking(true); }} aria-label="New conversation"><PlusIcon size={21} /></button>
       </div>
-      <label className="chat-search"><Search size={17} aria-hidden /><input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+      <label className="chat-search"><MagnifyingGlassIcon size={17} aria-hidden /><input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       {error && !picking && <p className="chat-error" role="alert">{error}</p>}
       {connectionError && <p className="chat-error" role="alert">{connectionError} <button className="underline" onClick={() => void refreshChat(true)}>Try again</button></p>}
       {loading && <p className="chat-no-results" role="status">Opening your inbox…</p>}
@@ -82,7 +82,7 @@ export function Messages() {
             <span className="chat-list-meta"><time dateTime={last?.createdAt || c.createdAt}>{last ? new Date(last.createdAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "New"}</time>{unread > 0 && <span className="chat-unread">{unread}<span className="sr-only"> unread messages</span></span>}</span>
           </Link>;
         })}
-        {!loading && !conversations.length && <div className="chat-list-empty"><MessageCircle size={30} strokeWidth={1.4} aria-hidden /><h2>A little hello. A great start.</h2><p>{customer ? "Ask a pro about your project, availability or the details." : "Keep your customers in the loop, from first question to finished job."}</p><button onClick={() => setPicking(true)}>Start a conversation <ArrowUpRight size={16} aria-hidden /></button></div>}
+        {!loading && !conversations.length && <div className="chat-list-empty"><ChatCircleIcon size={32} weight="duotone" /><h2>A little hello. A great start.</h2><p>{customer ? "Ask a pro about your project, availability or the details." : "Keep your customers in the loop, from first question to finished job."}</p><button onClick={() => setPicking(true)}>Start a conversation <ArrowUpRightIcon size={16} aria-hidden /></button></div>}
         {!!conversations.length && !conversations.some((c) => peerFor(c)?.name.toLowerCase().includes(search.toLowerCase())) && <p className="chat-no-results">No conversations match “{search}”.</p>}
       </div>
       <div className="chat-local-note"><span className="prototype-dot" />{connectionError ? "Reconnecting…" : STATIC_PROTOTYPE ? "Demo messages · saved in this browser" : "Private conversation · shared across sessions"}</div>
@@ -90,21 +90,21 @@ export function Messages() {
 
     {conversation && peer ? <ConversationView key={`${session.userId}:${conversation.id}`} conversation={conversation} peer={peer} base={base} customer={customer} userId={session.userId} /> :
       <section className="chat-welcome" aria-label="Message workspace">
-        {id && <Link to={base} className="message-link"><ArrowLeft size={17} />All messages</Link>}
-        <div className="chat-welcome-icon"><MessageCircle size={48} strokeWidth={1.25} aria-hidden /></div>
+        {id && <Link to={base} className="message-link"><ArrowLeftIcon size={17} />All messages</Link>}
+        <ChatsCircleIcon size={56} weight="duotone" className="chat-welcome-icon" />
         <p className="chat-eyebrow">LET’S TALK ABOUT THE DETAILS</p>
         <h2>{id ? "Conversation unavailable" : <>A conversation away<br />from a job well done.</>}</h2>
         <p>{id ? "This conversation isn’t available to your account. Choose a conversation or start a new one." : "Questions, plans and progress. Keep everything in one place with your " + (customer ? "pro." : "customer.")}</p>
-        <button className="message-link" onClick={() => setPicking(true)}><Plus size={17} />New conversation</button>
+        <button className="message-link" onClick={() => setPicking(true)}><PlusIcon size={17} />New conversation</button>
       </section>}
 
     <Dialog open={picking} onClose={() => setPicking(false)} title={customer ? "Message a pro" : "Message a customer"}>
       <p className="mb-4 text-sm text-ink-soft">{customer ? "Find your pro and get the conversation started." : "Choose a customer from your jobs."}</p>
-      <label className="chat-search"><Search size={17} aria-hidden /><input aria-label="Search contacts" placeholder="Search by name" value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} /></label>
+      <label className="chat-search"><MagnifyingGlassIcon size={17} aria-hidden /><input aria-label="Search contacts" placeholder="Search by name" value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} /></label>
       {error && <p role="alert" className="chat-error">{error}</p>}
       <div className="chat-contacts">
         {contacts.filter((p) => p.name.toLowerCase().includes(contactSearch.toLowerCase())).map((p) => <button key={p.id} disabled={opening} onClick={() => void open(p.id)}>
-          <Avatar name={p.name} size="sm" /><span><strong>{p.name}</strong><small>{p.services.length ? p.services.join(" · ") : p.area}</small></span><ArrowUpRight size={17} aria-hidden />
+          <Avatar name={p.name} size="sm" /><span><strong>{p.name}</strong><small>{p.services.length ? p.services.join(" · ") : p.area}</small></span><ArrowUpRightIcon size={17} aria-hidden />
         </button>)}
         {!contacts.some((p) => p.name.toLowerCase().includes(contactSearch.toLowerCase())) && <p className="chat-no-results">{contacts.length ? "No matching contacts." : "Your customers will appear here when you receive a job request."}</p>}
       </div>
@@ -151,26 +151,26 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   };
   return <section className="chat-thread" aria-label={`Conversation with ${peer.name}`}>
     <header className="chat-thread-header">
-      <Link to={base} className="chat-icon-button chat-back" aria-label="Back to messages"><ArrowLeft size={20} /></Link>
+      <Link to={base} className="chat-icon-button chat-back" aria-label="Back to messages"><ArrowLeftIcon size={20} /></Link>
       <Avatar name={peer.name} size="sm" /><div className="chat-peer"><h2>{peer.name}</h2><p>{customer ? "Your service pro" : "Your customer"}</p></div>
       {LIVE_BACKEND && <div className="chat-call-buttons" aria-label="Call this person">
-        <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "voice")} aria-label={`Voice call ${peer.name}`} title="Voice call"><Phone size={20} /></button>
-        <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "video")} aria-label={`Video call ${peer.name}`} title="Video call"><Video size={21} /></button>
+        <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "voice")} aria-label={`Voice call ${peer.name}`} title="Voice call"><PhoneIcon size={20} /></button>
+        <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "video")} aria-label={`Video call ${peer.name}`} title="Video call"><VideoCameraIcon size={21} /></button>
       </div>}
-      <Link className="chat-profile-link" to={customer ? `/workers/${peer.id}` : "/work/jobs"}>{customer ? "View profile" : "Your jobs"}<ArrowUpRight size={15} aria-hidden /></Link>
+      <Link className="chat-profile-link" to={customer ? `/workers/${peer.id}` : "/work/jobs"}>{customer ? "View profile" : "Your jobs"}<ArrowUpRightIcon size={15} aria-hidden /></Link>
     </header>
     <BookingSummary peerId={peer.id} userId={userId} customer={customer} />
     <div className="chat-log" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" ref={log} onScroll={() => {
       const el = log.current; if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     }}>
-      {!conversation.messages.length && <div className="chat-thread-empty"><MessageCircle size={28} strokeWidth={1.5} aria-hidden /><p>Say hello to {peer.name.split(" ")[0]}.</p><span>{customer ? "Share what you have in mind for your project." : "Ask about the job or share a quick update."}</span></div>}
+      {!conversation.messages.length && <div className="chat-thread-empty"><ChatCircleIcon size={32} weight="duotone" className="text-icon-soft" /><p>Say hello to {peer.name.split(" ")[0]}.</p><span>{customer ? "Share what you have in mind for your project." : "Ask about the job or share a quick update."}</span></div>}
       {conversation.messages.map((m, i) => {
         const own = m.senderId === userId;
         const day = date(m.createdAt);
         return <div key={m.id}>
           {(i === 0 || date(conversation.messages[i - 1].createdAt) !== day) && <div className="chat-day">{day}</div>}
           <article className={cn("chat-message", own && "outgoing")} aria-label={`${own ? "You" : peer.name}, ${time(m.createdAt)}`}>
-            <p>{m.body}</p><div className="chat-message-meta"><time dateTime={m.createdAt}>{time(m.createdAt)}</time>{own && <span>{m.readAt ? <CheckCheck size={13} aria-hidden /> : <Check size={13} aria-hidden />}{m.readAt ? "Read" : "Sent"}</span>}</div>
+            <p>{m.body}</p><div className="chat-message-meta"><time dateTime={m.createdAt}>{time(m.createdAt)}</time>{own && <span>{m.readAt ? <ChecksIcon size={13} aria-hidden /> : <CheckIcon size={13} aria-hidden />}{m.readAt ? "Read" : "Sent"}</span>}</div>
           </article>
         </div>;
       })}
@@ -179,7 +179,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
       {error && <p className="chat-error" role="alert">{error}</p>}
       <div className="chat-input-row"><textarea ref={input} disabled={sending} aria-label="Write a message" placeholder={`Message ${peer.name.split(" ")[0]}…`} value={body} maxLength={MESSAGE_LIMIT} rows={2} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => {
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (body.trim()) submit(); }
-      }} /><button type="submit" disabled={sending || !body.trim()} aria-label="Send message"><Send size={19} aria-hidden /></button></div>
+      }} /><button type="submit" disabled={sending || !body.trim()} aria-label="Send message"><PaperPlaneTiltIcon size={19} aria-hidden /></button></div>
       <div className="chat-composer-hint"><span>Enter to send · Shift + Enter for a new line</span><span>{body.length}/{MESSAGE_LIMIT}</span></div>
     </form>
   </section>;
@@ -210,13 +210,13 @@ function BookingSummary({ peerId, userId, customer }: { peerId: string; userId: 
         <span className="chat-booking-title">{job.title}</span>
         <span className="chat-booking-meta">
           <StatusPill status={job.status} />
-          <span><CalendarDays size={14} aria-hidden />{shortDate(job.preferredDate)}</span>
+          <span><CalendarBlankIcon size={14} aria-hidden />{shortDate(job.preferredDate)}</span>
         </span>
       </span>
       <span className="chat-booking-money">
         {amount !== undefined ? <><strong className="figure">{money(amount)}</strong><small>{moneyState === "unpaid" ? (job.quote ? "Quoted" : "Awaiting quote") : ESCROW_LABEL[moneyState]}</small></> : <small>Awaiting quote</small>}
       </span>
-      <span className={cn("chat-booking-go", payNow && "is-pay")}>{payNow ? "Review & pay" : "Open"}<ChevronRight size={16} aria-hidden /></span>
+      <span className={cn("chat-booking-go", payNow && "is-pay")}>{payNow ? "Review & pay" : "Open"}<CaretRightIcon size={16} aria-hidden /></span>
     </Link>
   );
 }

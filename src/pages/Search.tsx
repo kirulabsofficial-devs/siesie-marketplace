@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { LocateFixed, Map as MapIcon, MapPin, Search as SearchIcon, SlidersHorizontal, X } from "lucide-react";
+import { CrosshairIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import type { ServiceId } from "../data/types";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import { findCustomer, updateCustomerLocation, useDb, workerStats } from "../data/store";
@@ -106,24 +106,24 @@ export function Search() {
           <h1>{service ? `${SERVICES[service].label}, taken care of.` : "Find your helping hand."}</h1>
           <p>{area ? `Verified professionals serving ${area}.` : location ? `Verified professionals near ${location.area}.` : "Skilled, Ghana Card–verified professionals for the place you call home. Compare, choose and book with confidence."}</p>
         </div>
-        <Link to={`/map${area ? `?area=${encodeURIComponent(area)}` : ""}`} className="discovery-map-link"><MapIcon size={18} aria-hidden />Map view</Link>
+        <Link to={`/map${area ? `?area=${encodeURIComponent(area)}` : ""}`} className="discovery-map-link"><MapTrifoldIcon size={18} aria-hidden />Map view</Link>
       </div>
       <div className={cn("discovery-controls", stuck && "is-stuck")}>
         <form role="search" className="discovery-search" onSubmit={e => { e.preventDefault(); setParam("q", searchInput.trim() || null); }}>
-          <SearchIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Search a service, professional or neighbourhood</label><input id="search-input" type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Service or name" />
-          {searchInput && <button type="button" aria-label="Clear search" onClick={() => { setSearchInput(""); setParam("q", null); }}><X size={18} aria-hidden /></button>}
+          <MagnifyingGlassIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Search a service, professional or neighbourhood</label><input id="search-input" type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Service or name" />
+          {searchInput && <button type="button" aria-label="Clear search" onClick={() => { setSearchInput(""); setParam("q", null); }}><XIcon size={18} aria-hidden /></button>}
           <button type="submit" className="search-submit">Search</button>
         </form>
-        <button className="discovery-filter-button" onClick={() => setFilterModalOpen(true)} aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}><SlidersHorizontal size={18} aria-hidden /><span>Filters</span>{activeFilterCount > 0 && <span className="discovery-filter-count" aria-hidden>{activeFilterCount}</span>}</button>
+        <button className="discovery-filter-button" onClick={() => setFilterModalOpen(true)} aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}><SlidersHorizontalIcon size={18} aria-hidden /><span>Filters</span>{activeFilterCount > 0 && <span className="discovery-filter-count" aria-hidden>{activeFilterCount}</span>}</button>
       </div>
       <div className="discovery-chips">
         <button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="discovery-chip is-brand">
-          <LocateFixed size={15} aria-hidden />
+          <CrosshairIcon size={15} aria-hidden />
           {geoStatus === "locating" ? "Finding you…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
         </button>
-        {area && <button className="discovery-chip" onClick={() => handleSelectArea("")} aria-label={`Remove area filter ${area}`}><MapPin size={15} aria-hidden />{area}<X size={15} aria-hidden /></button>}
-        {!area && location && <button className="discovery-chip" onClick={() => clearLocation()} aria-label={`Clear detected location ${location.area}`}><MapPin size={15} aria-hidden />{location.area}<X size={15} aria-hidden /></button>}
-        {query && <button className="discovery-chip" onClick={() => setParam("q", null)} aria-label={`Remove search term ${query}`}>“{query}”<X size={15} aria-hidden /></button>}
+        {area && <button className="discovery-chip" onClick={() => handleSelectArea("")} aria-label={`Remove area filter ${area}`}><MapPinIcon size={15} aria-hidden />{area}<XIcon size={15} aria-hidden /></button>}
+        {!area && location && <button className="discovery-chip" onClick={() => clearLocation()} aria-label={`Clear detected location ${location.area}`}><MapPinIcon size={15} aria-hidden />{location.area}<XIcon size={15} aria-hidden /></button>}
+        {query && <button className="discovery-chip" onClick={() => setParam("q", null)} aria-label={`Remove search term ${query}`}>“{query}”<XIcon size={15} aria-hidden /></button>}
       </div>
       {geoError && <p role="status" className="mt-3 rounded-xl bg-kiln-wash px-4 py-3 text-sm font-semibold text-kiln-deep">{geoError}</p>}
       <ServiceRail />
@@ -132,13 +132,13 @@ export function Search() {
         {results.length
           ? <div className="pro-grid">{results.map(({ w, stats, distanceKm }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} />)}</div>
           : <EmptyState
-              icon={<SearchIcon size={22} />}
+              icon={<MagnifyingGlassIcon size={22} />}
               title={area ? `No matching pros in ${area} yet.` : "No professionals match your search."}
               body={area ? "Pros from neighbouring areas often travel. See who works closest to you, or clear your filters to meet everyone." : "Try a different service or neighbourhood, or clear your filters to meet everyone."}
-              action={<div className="discovery-empty-actions">{area && <Button onClick={showNearby}><MapPin size={17} aria-hidden />Show nearby areas</Button>}<Button variant="secondary" onClick={resetAll}>Clear all filters</Button></div>}
+              action={<div className="discovery-empty-actions">{area && <Button onClick={showNearby}><MapPinIcon size={17} aria-hidden />Show nearby areas</Button>}<Button variant="secondary" onClick={resetAll}>Clear all filters</Button></div>}
             />}
       </section>
-      <Dialog open={filterModalOpen} onClose={() => setFilterModalOpen(false)} title="Filter and sort"><div className="flex flex-col gap-5 pt-1"><div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="filter-area" className="text-sm font-bold text-ink">Neighbourhood or city</label><button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand hover:underline"><LocateFixed size={15} aria-hidden />{geoStatus === "locating" ? "Finding you…" : "Use my location"}</button></div><select id="filter-area" className="field" value={area} onChange={e => handleSelectArea(e.target.value)}><option value="">All areas (Accra, Tema and Kumasi)</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select></div><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Service</legend><select className="field" aria-label="Service" value={service ?? ""} onChange={e => setParam("service", e.target.value || null)}><option value="">Any service</option>{SERVICE_IDS.map(s => <option key={s} value={s}>{SERVICES[s].label}</option>)}</select></fieldset><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Sort results by</legend><div className="flex flex-wrap gap-2">{SORTS.map(s => <FilterChip key={s.id} active={sort === s.id} onClick={() => setParam("sort", s.id)}>{s.label}</FilterChip>)}</div></fieldset><div className="flex flex-wrap gap-2 border-t border-line pt-4"><Button variant="secondary" onClick={resetAll}>Clear all</Button><Button className="flex-1" onClick={() => setFilterModalOpen(false)}>Show {results.length} {results.length === 1 ? "pro" : "pros"}</Button></div></div></Dialog>
+      <Dialog open={filterModalOpen} onClose={() => setFilterModalOpen(false)} title="Filter and sort"><div className="flex flex-col gap-5 pt-1"><div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="filter-area" className="text-sm font-bold text-ink">Neighbourhood or city</label><button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand hover:underline"><CrosshairIcon size={15} aria-hidden />{geoStatus === "locating" ? "Finding you…" : "Use my location"}</button></div><select id="filter-area" className="field" value={area} onChange={e => handleSelectArea(e.target.value)}><option value="">All areas (Accra, Tema and Kumasi)</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select></div><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Service</legend><select className="field" aria-label="Service" value={service ?? ""} onChange={e => setParam("service", e.target.value || null)}><option value="">Any service</option>{SERVICE_IDS.map(s => <option key={s} value={s}>{SERVICES[s].label}</option>)}</select></fieldset><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Sort results by</legend><div className="flex flex-wrap gap-2">{SORTS.map(s => <FilterChip key={s.id} active={sort === s.id} onClick={() => setParam("sort", s.id)}>{s.label}</FilterChip>)}</div></fieldset><div className="flex flex-wrap gap-2 border-t border-line pt-4"><Button variant="secondary" onClick={resetAll}>Clear all</Button><Button className="flex-1" onClick={() => setFilterModalOpen(false)}>Show {results.length} {results.length === 1 ? "pro" : "pros"}</Button></div></div></Dialog>
     </div>
   );
 }

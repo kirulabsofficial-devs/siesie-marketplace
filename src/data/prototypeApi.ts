@@ -130,6 +130,18 @@ function handle(path: string, data?: unknown): unknown {
   }
   const user = currentUser(state);
   if (!user) return fail(401, "Your session has ended. Choose a prototype account to continue.");
+  if (route === "/session/profile" && writing) {
+    if (user.role !== "customer") return fail(403, "Customer access required.");
+    if (Object.keys(input).some((key) => !["name", "phone", "area"].includes(key))) return fail(400, "Unexpected request field.");
+    const name = text(input.name, "name").replace(/\s+/g, " ");
+    if (name.length < 2) return fail(400, "Enter your full name (2–100 characters).");
+    const phone = normalizePhone(text(input.phone, "phone"));
+    if (!/^0[235]\d{8}$/.test(phone)) return fail(400, "Enter a Ghana mobile number, like 024 123 4567.");
+    if (state.users.some((person) => person.id !== user.id && normalizePhone(person.phone) === phone)) return fail(409, "That phone number belongs to another account.");
+    Object.assign(user, { name, phone, area: text(input.area, "neighbourhood") });
+    save(state);
+    return sessionResult(user);
+  }
   if (user.role === "admin") return fail(403, "Messaging is available to customers and pros.");
   if (route === "/contacts" && !writing) return {
     userId: user.id, contacts: state.users.filter((peer) => canContact(state, user, peer)).sort((a, b) => a.name.localeCompare(b.name)).map(contact),

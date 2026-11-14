@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, BadgeCheck, MapPin, Star } from "lucide-react";
+import { ArrowRightIcon, MapPinIcon, SealCheckIcon, StarIcon } from "@phosphor-icons/react";
 import type { ServiceId, Worker } from "../data/types";
 import { SERVICES } from "../config";
 import { SERVICE_PHOTOS } from "../data/serviceData";
@@ -41,7 +41,7 @@ export function ProCard({ worker, rating, reviews, distanceKm }: { worker: Worke
     <article className="pro-card">
       <div className="pro-card-photo">
         {photo ? <img src={photo} alt={`${SERVICES[service].label} work by ${worker.name}`} loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} /> : <PhotoPlaceholder service={service} />}
-        {worker.verification === "verified" && <span className="pro-card-verified"><BadgeCheck size={14} aria-hidden /> Ghana Card verified</span>}
+        {worker.verification === "verified" && <span className="pro-card-verified"><SealCheckIcon size={14} aria-hidden /> Ghana Card verified</span>}
         <div className="pro-card-favorite"><FavoriteButton id={worker.id} size="md" /></div>
       </div>
       <div className="pro-card-body">
@@ -53,15 +53,15 @@ export function ProCard({ worker, rating, reviews, distanceKm }: { worker: Worke
           </div>
         </div>
         <p className="pro-card-meta">
-          <span><MapPin size={14} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</span>
+          <span><MapPinIcon size={14} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</span>
           <span className="pro-card-rating">
-            {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><Star size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
+            {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><StarIcon size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
           </span>
         </p>
         <p className="pro-card-bio">{worker.bio || "This pro hasn't written an introduction yet."}</p>
         <div className="pro-card-bottom">
           <p><span>Starting from</span><strong className="figure">{priceFrom(worker)}</strong> <small>{worker.pricing.unit}</small></p>
-          <span className="pro-card-link" aria-hidden>View<ArrowRight size={16} /></span>
+          <span className="pro-card-link" aria-hidden>View<ArrowRightIcon size={16} /></span>
         </div>
       </div>
     </article>

@@ -47,6 +47,10 @@ export interface Customer {
   area: string;
   joinedAt: string;
   location?: { lat: number; lng: number; area?: string; updatedAt?: string };
+  /** Profile photo: a data URL in the prototype, a signed URL to the private bucket live. */
+  avatar?: string;
+  /** Prototype accounts only. Live accounts keep their email with Supabase Auth. */
+  email?: string;
 }
 
 export interface Worker {

@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
-import { Archive, BadgeCheck, ChevronRight, CircleCheck, CircleSlash, FileText, Heart, Hourglass, Loader2, LockKeyhole, Send, Star, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { ArchiveIcon, CaretRightIcon, CheckCircleIcon, CircleNotchIcon, FileTextIcon, HeartIcon, HourglassIcon, type Icon as PhosphorIcon, LockKeyIcon, PaperPlaneTiltIcon, ProhibitIcon, SealCheckIcon, StarIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import type { JobStatus, Photo, VerificationStatus } from "../data/types";
 import { cn } from "../lib/cn";
 import { workerAvatarUrl } from "../lib/avatars";
@@ -48,7 +48,7 @@ export const Button = forwardRef<
       aria-busy={busy || undefined}
       {...rest}
     >
-      {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {busy && <CircleNotchIcon className="size-4 animate-spin" aria-hidden />}
       {children}
     </button>
   );
@@ -118,7 +118,7 @@ export function FavoriteButton({ id, className, size = "md" }: { id: string; cla
         className,
       )}
     >
-      <Heart className={cn(iconDims, "transition-transform duration-200", fav ? "fill-kiln text-kiln scale-110" : "fill-transparent")} aria-hidden />
+      <HeartIcon weight={fav ? "fill" : "regular"} className={cn(iconDims, "transition-transform duration-200", fav && "text-kiln scale-110")} aria-hidden />
     </button>
   );
 }
@@ -185,17 +185,18 @@ export function SectionHeader({
             className="press group -mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-3 text-xs font-bold text-brand hover:bg-brand-wash sm:text-sm"
           >
             {linkLabel}
-            <ChevronRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+            <CaretRightIcon className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
           </Link>
         ))}
     </div>
   );
 }
 
+/** `icon` sits straight on the surface in sage: pass a 32px duotone Phosphor icon. */
 export function EmptyState({ title, body, action, icon }: { title: string; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-tile-dim px-6 py-10 text-center">
-      {icon && <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-brand-wash text-brand" aria-hidden>{icon}</span>}
+      {icon && <span className="mx-auto mb-3 flex w-fit text-icon-soft" aria-hidden>{icon}</span>}
       <p className="font-display text-lg font-semibold text-ink">{title}</p>
       {body && <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-ink-soft">{body}</p>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
@@ -424,22 +425,22 @@ export function Segmented<T extends string>({
  * Every status carries colour, an icon and words, so it never depends on colour alone.
  * Ochre is reserved for money being held; celadon for money released; kiln for disputes.
  */
-const STATUS: Record<JobStatus, { label: string; cls: string; icon: LucideIcon }> = {
-  requested: { label: "Requested", cls: "bg-grout text-ink-mid border-line-strong", icon: Send },
-  quoted: { label: "Accepted · awaiting payment", cls: "bg-brand-wash text-brand border-brand-edge", icon: FileText },
-  declined: { label: "Declined", cls: "bg-grout text-ink-soft border-line-strong", icon: CircleSlash },
-  cancelled: { label: "Withdrawn", cls: "bg-grout text-ink-soft border-line-strong", icon: CircleSlash },
-  in_progress: { label: "Paid · in progress", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: LockKeyhole },
-  completed: { label: "Done · awaiting check", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: Hourglass },
-  confirmed: { label: "Confirmed · payout queued", cls: "bg-celadon-wash text-celadon-deep border-celadon/40", icon: CircleCheck },
-  disputed: { label: "Disputed", cls: "bg-kiln-wash text-kiln-deep border-kiln/35", icon: TriangleAlert },
-  closed: { label: "Closed", cls: "bg-grout text-ink-soft border-line-strong", icon: Archive },
+const STATUS: Record<JobStatus, { label: string; cls: string; icon: PhosphorIcon }> = {
+  requested: { label: "Requested", cls: "bg-grout text-ink-mid border-line-strong", icon: PaperPlaneTiltIcon },
+  quoted: { label: "Accepted · awaiting payment", cls: "bg-brand-wash text-brand border-brand-edge", icon: FileTextIcon },
+  declined: { label: "Declined", cls: "bg-grout text-ink-soft border-line-strong", icon: ProhibitIcon },
+  cancelled: { label: "Withdrawn", cls: "bg-grout text-ink-soft border-line-strong", icon: ProhibitIcon },
+  in_progress: { label: "Paid · in progress", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: LockKeyIcon },
+  completed: { label: "Done · awaiting check", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: HourglassIcon },
+  confirmed: { label: "Confirmed · payout queued", cls: "bg-celadon-wash text-celadon-deep border-celadon/40", icon: CheckCircleIcon },
+  disputed: { label: "Disputed", cls: "bg-kiln-wash text-kiln-deep border-kiln/35", icon: WarningIcon },
+  closed: { label: "Closed", cls: "bg-grout text-ink-soft border-line-strong", icon: ArchiveIcon },
 };
 
 export function StatusPill({ status, className }: { status: JobStatus; className?: string }) {
   const s = STATUS[status];
   const Icon = s.icon;
-  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold", s.cls, className)}><Icon className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden />{s.label}</span>;
+  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold", s.cls, className)}><Icon className="size-3.5 shrink-0" weight="bold" aria-hidden />{s.label}</span>;
 }
 
 export function statusLabel(status: JobStatus) {
@@ -452,7 +453,7 @@ export function VerifiedBadge({ status, compact, variant = "id" }: { status: Ver
   if (variant === "top_rated") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-brand-edge bg-tile/95 px-2.5 py-1 text-xs font-extrabold text-brand shadow-[var(--shadow-flush)] backdrop-blur-sm">
-        <Star className="size-3 fill-star text-star" aria-hidden />
+        <StarIcon weight="fill" className="size-3 text-star" aria-hidden />
         Top rated
       </span>
     );
@@ -463,7 +464,7 @@ export function VerifiedBadge({ status, compact, variant = "id" }: { status: Ver
       className="inline-flex items-center gap-1 rounded-full border border-celadon/30 bg-celadon-wash px-2.5 py-1 text-xs font-bold text-celadon-deep"
       title="Ghana Card checked by our team"
     >
-      <BadgeCheck className="size-3.5" aria-hidden />
+      <SealCheckIcon className="size-3.5" aria-hidden />
       {compact ? <span className="sr-only">Verified</span> : "Verified"}
     </span>
   );
@@ -477,7 +478,7 @@ export function Stars({ value, count, size = "sm" }: { value: number | null; cou
     <span className={cn("inline-flex flex-wrap items-center gap-1.5", size === "md" ? "text-sm" : "text-xs")}>
       <span className="inline-flex items-center" aria-hidden>
         {[1, 2, 3, 4, 5].map((i) => (
-          <Star key={i} className={cn(size === "md" ? "size-4" : "size-3", i <= Math.round(value) ? "fill-star text-star" : "fill-grout-deep text-grout-deep")} />
+          <StarIcon key={i} weight="fill" className={cn(size === "md" ? "size-4" : "size-3", i <= Math.round(value) ? "text-star" : "text-grout-deep")} />
         ))}
       </span>
       <span className="figure font-bold text-ink">{value.toFixed(1)}</span>
@@ -498,7 +499,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
         {[1, 2, 3, 4, 5].map((i) => (
           <label key={i} className="cursor-pointer rounded-lg p-1 transition-transform active:scale-90 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
             <input type="radio" name={name} value={i} checked={value === i} onChange={() => onChange(i)} className="sr-only" />
-            <Star className={cn("size-8 transition-colors duration-[var(--dur-quick)]", i <= value ? "fill-star text-star" : "fill-transparent text-grout-deep hover:text-ink-faint")} aria-hidden />
+            <StarIcon weight={i <= value ? "fill" : "regular"} className={cn("size-8 transition-colors duration-[var(--dur-quick)]", i <= value ? "text-star" : "text-grout-deep hover:text-ink-faint")} aria-hidden />
             <span className="sr-only">
               {i} star{i > 1 ? "s" : ""}
             </span>
@@ -521,11 +522,13 @@ export function Avatar({
   name: string;
   id?: string;
   src?: string;
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl" | "2xl";
   className?: string;
 }) {
   const [imgError, setImgError] = useState(false);
-  const dims = { sm: "size-9 text-xs", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-xl" }[size];
+  // A new photo gets a fresh chance to load, even if the previous one failed.
+  useEffect(() => setImgError(false), [src]);
+  const dims = { sm: "size-9 text-xs", md: "size-11 text-sm", lg: "size-14 text-base", xl: "size-20 text-xl", "2xl": "size-24 text-2xl" }[size];
   const resolvedSrc = src || (id && id.startsWith("w_") ? workerAvatarUrl(id, name) : undefined);
 
   if (resolvedSrc && !imgError) {
@@ -585,7 +588,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
               {title}
             </h2>
             <button onClick={onClose} className="press -m-1 grid size-11 place-items-center rounded-full text-ink-soft hover:bg-grout hover:text-ink" aria-label="Close">
-              <X className="size-5" aria-hidden />
+              <XIcon className="size-5" aria-hidden />
             </button>
           </div>
           {children}

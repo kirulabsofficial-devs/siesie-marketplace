@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPinIcon } from "@phosphor-icons/react";
 import type { DisputeReason, Job, Photo } from "../data/types";
 import { BRAND, DISPUTE_REASONS, MOMO_NETWORKS, SERVICES } from "../config";
 import { Button, DefinitionRow, Dialog, Field, Gallery, StarInput, Tile } from "./ui";
@@ -28,7 +28,7 @@ export function JobDetails({ job, showAddress }: { job: Job; showAddress: boolea
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-full bg-brand-wash px-2.5 py-0.5 text-xs font-bold text-brand hover:bg-brand-edge"
               >
-                <MapPin className="size-3" aria-hidden />
+                <MapPinIcon className="size-3" aria-hidden />
                 Open in Maps
               </a>
             )}

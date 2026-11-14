@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { CalendarCheck, LogOut, MapPin, Menu, MessageCircle, X } from "lucide-react";
+import { CalendarCheckIcon, ChatCircleIcon, ListIcon, MapPinIcon, SignOutIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -8,7 +8,7 @@ import { BottomNav } from "../components/BottomNav";
 import { SiteFooter } from "../components/SiteFooter";
 import { ThemeToggle } from "../components/ThemeSwitcher";
 import { Avatar, Dialog } from "../components/ui";
-import { currentUserName, signOut, useDb } from "../data/store";
+import { currentUserName, findCustomer, signOut, useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
 import { AREAS, SERVICES } from "../config";
 import type { ServiceId } from "../data/types";
@@ -22,6 +22,7 @@ const FOOTER_SERVICES: ServiceId[] = ["cleaning", "tiling", "plumbing", "electri
 export function PublicLayout() {
   const session = useDb((d) => d.session);
   const name = useDb(currentUserName);
+  const photo = useDb((d) => (d.session?.role === "customer" ? findCustomer(d, d.session.userId)?.avatar : undefined));
   const { pathname, hash, search } = useLocation();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
@@ -80,7 +81,7 @@ export function PublicLayout() {
             <Brand />
             {/* The neighbourhood is the most consulted piece of context in a local marketplace, so it stays in view. */}
             <button type="button" onClick={() => setAreaModal(true)} className="location-pill">
-              <MapPin className="size-4 shrink-0 text-brand" aria-hidden />
+              <MapPinIcon className="size-4 shrink-0 text-brand" aria-hidden />
               <span className="truncate">{currentArea}</span>
               <span className="location-pill-change" aria-hidden>Change</span>
               <span className="sr-only">, change your neighbourhood</span>
@@ -100,17 +101,17 @@ export function PublicLayout() {
             {signedInCustomer ? (
               <>
                 <Link to="/messages" className="header-icon hidden lg:grid" aria-label={`Messages${unreadChats ? `, ${unreadChats} unread` : ""}`}>
-                  <MessageCircle size={20} aria-hidden />
+                  <ChatCircleIcon size={20} aria-hidden />
                   {unreadChats > 0 && <span className="header-count">{unreadChats > 9 ? "9+" : unreadChats}</span>}
                 </Link>
                 <Link to="/jobs" className="header-icon hidden lg:grid" aria-label="Bookings">
-                  <CalendarCheck size={20} aria-hidden />
+                  <CalendarCheckIcon size={20} aria-hidden />
                 </Link>
                 <NoticeBell userId={session!.userId} jobBase="/jobs" />
-                <Link to="/jobs" className="account-chip">
-                  <Avatar name={name || "Member"} id={session!.userId} size="sm" />
+                <Link to="/account" className="account-chip">
+                  <Avatar name={name || "Member"} id={session!.userId} src={photo} size="sm" />
                   <span className="hidden lg:inline">{name ? firstName(name) : "Account"}</span>
-                  <span className="sr-only">Your bookings</span>
+                  <span className="sr-only">Your account</span>
                 </Link>
                 <button onClick={signOut} className="header-ghost hidden lg:inline-flex">Log out</button>
               </>
@@ -124,7 +125,7 @@ export function PublicLayout() {
             )}
 
             <button className="header-icon lg:hidden" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="mobile-menu" aria-label={menu ? "Close menu" : "Open menu"}>
-              {menu ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+              {menu ? <XIcon className="size-5" aria-hidden /> : <ListIcon className="size-5" aria-hidden />}
             </button>
           </div>
         </div>
@@ -132,7 +133,7 @@ export function PublicLayout() {
         {menu && (
           <nav id="mobile-menu" className="mobile-menu animate-drawer lg:hidden" aria-label="Mobile">
             <button type="button" onClick={() => { setMenu(false); setAreaModal(true); }} className="mobile-menu-link">
-              <MapPin className="size-5 text-brand" aria-hidden />
+              <MapPinIcon className="size-5 text-brand" aria-hidden />
               <span className="flex-1">{currentArea}</span>
               <span className="text-sm font-semibold text-brand">Change</span>
             </button>
@@ -145,10 +146,11 @@ export function PublicLayout() {
             </div>
             {signedInCustomer ? (
               <>
+                <Link to="/account" onClick={() => setMenu(false)} className="mobile-menu-link">Your account</Link>
                 <Link to="/jobs" onClick={() => setMenu(false)} className="mobile-menu-link">My bookings</Link>
                 <Link to="/messages" onClick={() => setMenu(false)} className="mobile-menu-link">Messages{unreadChats ? ` (${unreadChats} unread)` : ""}</Link>
                 <button onClick={() => { setMenu(false); signOut(); }} className="mobile-menu-link text-kiln-deep">
-                  <LogOut className="size-5" aria-hidden />
+                  <SignOutIcon className="size-5" aria-hidden />
                   Log out
                 </button>
               </>
@@ -184,7 +186,7 @@ export function PublicLayout() {
                 currentArea === area ? "border-brand bg-brand-wash text-brand" : "border-line-strong bg-tile text-ink-mid hover:bg-tile-dim",
               )}
             >
-              <MapPin className={cn("size-4 shrink-0", currentArea === area ? "text-brand" : "text-ink-faint")} aria-hidden />
+              <MapPinIcon className={cn("size-4 shrink-0", currentArea === area ? "text-brand" : "text-ink-faint")} aria-hidden />
               <span className="truncate">{area}</span>
             </button>
           ))}

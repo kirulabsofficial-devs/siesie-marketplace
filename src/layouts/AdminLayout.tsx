@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { BadgeCheck, CalendarCheck, ExternalLink, Gauge, HardHat, LogOut, Menu, ReceiptText, Scale, Send, Settings, Users, X } from "lucide-react";
+import { ArrowSquareOutIcon, CalendarCheckIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -19,7 +19,7 @@ function adminLink(n: Notice) {
   return "/admin/transactions";
 }
 
-type Item = { to: string; label: string; icon: typeof Gauge; end?: boolean; count?: number; urgent?: boolean };
+type Item = { to: string; label: string; icon: typeof GaugeIcon; end?: boolean; count?: number; urgent?: boolean };
 
 /**
  * Operations HQ. Dense and calm: no editorial styling, grouped navigation, counts on
@@ -42,25 +42,25 @@ export function AdminLayout() {
   }, [pathname]);
 
   const groups: { title: string; items: Item[] }[] = [
-    { title: "", items: [{ to: "/admin", label: "Overview", icon: Gauge, end: true }] },
+    { title: "", items: [{ to: "/admin", label: "Overview", icon: GaugeIcon, end: true }] },
     {
       title: "Queues",
       items: [
-        { to: "/admin/verifications", label: "Verifications", icon: BadgeCheck, count: counts.verify },
-        { to: "/admin/payouts", label: "Payouts to release", icon: Send, count: counts.payouts },
-        { to: "/admin/disputes", label: "Disputes", icon: Scale, count: counts.disputes, urgent: true },
+        { to: "/admin/verifications", label: "Verifications", icon: SealCheckIcon, count: counts.verify },
+        { to: "/admin/payouts", label: "Payouts to release", icon: PaperPlaneTiltIcon, count: counts.payouts },
+        { to: "/admin/disputes", label: "Disputes", icon: ScalesIcon, count: counts.disputes, urgent: true },
       ],
     },
     {
       title: "Records",
       items: [
-        { to: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
-        { to: "/admin/professionals", label: "Professionals", icon: HardHat },
-        { to: "/admin/customers", label: "Customers", icon: Users },
-        { to: "/admin/transactions", label: "Escrow & payments", icon: ReceiptText },
+        { to: "/admin/bookings", label: "Bookings", icon: CalendarCheckIcon },
+        { to: "/admin/professionals", label: "Professionals", icon: HardHatIcon },
+        { to: "/admin/customers", label: "Customers", icon: UsersIcon },
+        { to: "/admin/transactions", label: "Escrow & payments", icon: ReceiptIcon },
       ],
     },
-    { title: "Settings", items: [{ to: "/admin/settings", label: "Commission and rules", icon: Settings }] },
+    { title: "Settings", items: [{ to: "/admin/settings", label: "Commission and rules", icon: GearIcon }] },
   ];
 
   const nav = (
@@ -94,8 +94,8 @@ export function AdminLayout() {
             <div className="px-2 pb-5"><Brand to="/admin" suffix="Admin" /></div>
             {nav}
             <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3">
-              <Link to="/" className="admin-nav-link"><ExternalLink className="size-[18px]" aria-hidden />Public site</Link>
-              <button onClick={signOut} className="admin-nav-link"><LogOut className="size-[18px]" aria-hidden />Log out</button>
+              <Link to="/" className="admin-nav-link"><ArrowSquareOutIcon className="size-[18px]" aria-hidden />Public site</Link>
+              <button onClick={signOut} className="admin-nav-link"><SignOutIcon className="size-[18px]" aria-hidden />Log out</button>
             </div>
           </div>
         </aside>
@@ -108,14 +108,14 @@ export function AdminLayout() {
                 <ThemeToggle tone="plain" />
                 {userId && <NoticeBell userId={userId} linkFor={adminLink} />}
                 <button className="header-icon lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="admin-menu" aria-label={open ? "Close menu" : "Open menu"}>
-                  {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+                  {open ? <XIcon className="size-5" aria-hidden /> : <ListIcon className="size-5" aria-hidden />}
                 </button>
               </div>
             </div>
             {open && (
               <div id="admin-menu" className="animate-drawer border-t border-line bg-tile p-3 lg:hidden">
                 {nav}
-                <button onClick={signOut} className="admin-nav-link mt-2 w-full border-t border-line pt-2"><LogOut className="size-[18px]" aria-hidden />Log out</button>
+                <button onClick={signOut} className="admin-nav-link mt-2 w-full border-t border-line pt-2"><SignOutIcon className="size-[18px]" aria-hidden />Log out</button>
               </div>
             )}
           </header>

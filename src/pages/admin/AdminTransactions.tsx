@@ -6,7 +6,7 @@ import { Receipt, Timeline } from "../../components/JobParts";
 import { dateTime, money } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
-import { ChevronDown } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { Metrics } from "./shared";
 
 export function AdminTransactions() {
@@ -52,7 +52,7 @@ export function AdminTransactions() {
               </div>
               <p className="reference mt-2 text-xs break-all text-ink-faint">{j.id} · {j.payment!.reference} · {dateTime(j.payment!.paidAt)}</p>
             </div>
-            <ChevronDown className="mt-0.5 size-5 shrink-0 text-ink-faint transition-transform duration-[var(--dur-move)] group-open:rotate-180" aria-hidden />
+            <CaretDownIcon className="mt-0.5 size-5 shrink-0 text-ink-faint transition-transform duration-[var(--dur-move)] group-open:rotate-180" aria-hidden />
           </summary>
           <div className="grid gap-4 border-t border-grout bg-tile-dim p-4 lg:grid-cols-2"><Receipt job={j} perspective="admin" /><Timeline job={j} />{j.dispute && <Link to={`/admin/disputes/${j.id}`} className="press inline-flex min-h-11 items-center self-start rounded-full bg-brand-wash px-4 text-sm font-bold text-brand hover:bg-brand-fill hover:text-white">View dispute record</Link>}</div>
         </details>

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowUp, Calendar, ExternalLink, Lock, MapPin, Shield, UserCheck } from "lucide-react";
+import { ArrowLeftIcon, ArrowSquareOutIcon, ArrowUpIcon, CalendarBlankIcon, LockIcon, MapPinIcon, ShieldIcon, UserCheckIcon } from "@phosphor-icons/react";
 import { useTitle } from "../lib/hooks";
 import { Tile } from "../components/ui";
 
@@ -37,7 +37,7 @@ export function PrivacyPolicy() {
           to="/"
           className="press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-ink-soft hover:bg-grout hover:text-ink"
         >
-          <ArrowLeft className="size-3.5" aria-hidden />
+          <ArrowLeftIcon className="size-3.5" aria-hidden />
           Back to home
         </Link>
       </nav>
@@ -45,13 +45,13 @@ export function PrivacyPolicy() {
       {/* Hero Header */}
       <header className="mb-10">
         <div className="inline-flex items-center gap-2 rounded-full bg-celadon-wash px-3 py-1 text-xs font-extrabold text-celadon-deep">
-          <Shield className="size-3.5" aria-hidden />
+          <ShieldIcon className="size-3.5" aria-hidden />
           <span>Your Privacy</span>
         </div>
         <h1 className="display-narrow mt-3 text-3xl text-ink sm:text-4xl lg:text-5xl">Privacy Policy</h1>
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-ink-soft sm:text-sm">
           <span className="inline-flex items-center gap-1.5">
-            <Calendar className="size-4 text-ink-faint" aria-hidden />
+            <CalendarBlankIcon className="size-4 text-ink-faint" aria-hidden />
             Last updated: October 16, 2026
           </span>
           <span aria-hidden className="text-grout-deep">·</span>
@@ -90,7 +90,7 @@ export function PrivacyPolicy() {
       {/* Summary of Key Points */}
       <Tile className="mb-8 p-6 sm:p-8">
         <div className="flex items-center gap-2">
-          <UserCheck className="size-5 text-brand" aria-hidden />
+          <UserCheckIcon className="size-5 text-brand" aria-hidden />
           <h2 className="text-lg font-bold text-ink sm:text-xl">Summary of Key Points</h2>
         </div>
         <p className="mt-2 text-xs italic text-ink-soft sm:text-sm">
@@ -220,7 +220,7 @@ export function PrivacyPolicy() {
               <p>
                 We may collect data necessary to process your payment if you choose to make purchases, such as your payment instrument number, and the security code associated with your payment instrument. All payment data is handled and stored by <strong>Paystack</strong>. You may find their privacy notice here:{" "}
                 <a href="https://paystack.com/privacy/merchant#Privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">
-                  https://paystack.com/privacy/merchant#Privacy <ExternalLink className="size-3" aria-hidden />
+                  https://paystack.com/privacy/merchant#Privacy <ArrowSquareOutIcon className="size-3" aria-hidden />
                 </a>.
               </p>
 
@@ -419,7 +419,7 @@ export function PrivacyPolicy() {
               <p>
                 If you believe we are unlawfully processing your personal information, you have the right to submit a complaint about a breach of the Australian Privacy Principles to the{" "}
                 <a href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">
-                  Office of the Australian Information Commissioner <ExternalLink className="size-3" aria-hidden />
+                  Office of the Australian Information Commissioner <ArrowSquareOutIcon className="size-3" aria-hidden />
                 </a>.
               </p>
 
@@ -471,7 +471,7 @@ export function PrivacyPolicy() {
               </p>
 
               <div className="mt-4 flex items-start gap-3 rounded-2xl border border-line bg-grout/60 p-4">
-                <MapPin className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
+                <MapPinIcon className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
                 <div className="text-xs sm:text-sm text-ink-soft">
                   <p className="font-bold text-ink">Dekiru Company Limited</p>
                   <p>Nii Amateifio Street, Tantra hills</p>
@@ -501,9 +501,9 @@ export function PrivacyPolicy() {
                   rel="noopener noreferrer"
                   className="press inline-flex items-center gap-2 rounded-2xl bg-brand-fill px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-brand)] hover:bg-brand-hover"
                 >
-                  <Lock className="size-4" aria-hidden />
+                  <LockIcon className="size-4" aria-hidden />
                   Submit Data Subject Access Request
-                  <ExternalLink className="size-3.5" aria-hidden />
+                  <ArrowSquareOutIcon className="size-3.5" aria-hidden />
                 </a>
               </div>
 
@@ -525,7 +525,7 @@ export function PrivacyPolicy() {
           onClick={scrollToTop}
           className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
         >
-          <ArrowUp className="size-3.5" aria-hidden />
+          <ArrowUpIcon className="size-3.5" aria-hidden />
           Back to top
         </button>
       </div>

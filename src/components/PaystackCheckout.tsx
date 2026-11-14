@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CreditCard, Smartphone } from "lucide-react";
+import { CreditCardIcon, DeviceMobileIcon } from "@phosphor-icons/react";
 import type { MomoNetwork } from "../data/types";
 import { BRAND, MOMO_NETWORKS } from "../config";
 import { detectNetwork, isValidGhanaMobile, simulateCharge, startLiveCheckout, TEST_MODE, type ChargeResult } from "../payments/paystack";
@@ -152,7 +152,7 @@ export function PaystackCheckout({
                   )}
                 >
                   <input type="radio" name="method" className="sr-only" checked={method === m.id} onChange={() => setMethod(m.id)} />
-                  {m.id === "card" ? <CreditCard className="size-5" aria-hidden /> : <Smartphone className="size-5" aria-hidden />}
+                  {m.id === "card" ? <CreditCardIcon className="size-5" aria-hidden /> : <DeviceMobileIcon className="size-5" aria-hidden />}
                   {m.label}
                 </label>
               ))}

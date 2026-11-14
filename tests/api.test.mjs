@@ -137,6 +137,21 @@ test('durable sessions and scoped messaging contract', async (t) => {
       assert.equal(hostileHostStatus, 403);
       assert.equal((await customer.request('/session')).data.session.userId, 'c_ama');
     });
+    await t.test('customers update their own name, phone and area; phones stay unique and other roles are refused', async () => {
+      assert.equal((await guest.request('/session/profile', { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' })).status, 401);
+      assert.equal((await customer.request('/session/profile', { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' }, { Origin: 'https://evil.example' })).status, 403);
+      const saved = await customer.request('/session/profile', { name: '  Ama   Owusu-Mensah ', phone: '+233 24 412 3456', area: 'Osu' });
+      assert.equal(saved.status, 200);
+      assert.deepEqual([saved.data.user.name, saved.data.user.phone, saved.data.user.area], ['Ama Owusu-Mensah', '0244123456', 'Osu']);
+      assert.equal((await customer.request('/session')).data.user.name, 'Ama Owusu-Mensah');
+      assert.equal((await customer.request('/session/profile', { name: 'Ama', phone: '0209876543', area: 'Osu' })).status, 409, "Kojo's number");
+      assert.equal((await customer.request('/session/profile', { name: 'Ama', phone: '12345', area: 'Osu' })).status, 400);
+      assert.equal((await customer.request('/session/profile', { name: 'A', phone: '0244123456', area: 'Osu' })).status, 400);
+      assert.equal((await customer.request('/session/profile', { name: 'Ama', phone: '0244123456', area: 'Osu', role: 'admin' })).status, 400);
+      assert.equal((await pro.request('/session/profile', { name: 'Kwame', phone: '0241112222', area: 'Osu' })).status, 403);
+      assert.equal((await pro.request('/contacts')).data.contacts.find((c) => c.id === 'c_ama').name, 'Ama Owusu-Mensah', 'Pros see the new name');
+      await customer.request('/session/profile', { name: 'Ama Owusu', phone: '0244123456', area: 'East Legon' });
+    });
     await t.test('session rotation and logout revoke the previous token without affecting other sessions', async () => {
       const old = customer.cookie;
       await customer.login('customer', 'c_ama');

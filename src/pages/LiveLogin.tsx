@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, LocateFixed, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
 import { getDb, refreshSession } from "../data/store";
@@ -15,7 +15,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-14">
       <Link to="/" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-soft hover:bg-grout hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden />
+        <ArrowLeftIcon className="size-4" aria-hidden />
         Back to {BRAND.name}
       </Link>
 
@@ -35,9 +35,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               className="card-press group flex flex-col justify-between rounded-[var(--radius-card)] border border-grout-deep bg-tile p-5 text-left transition-colors hover:border-brand hover:bg-brand-wash/35 sm:p-6"
             >
               <div>
-                <span className="grid size-12 place-items-center rounded-2xl bg-brand-wash text-brand transition-colors group-hover:bg-brand-fill group-hover:text-white">
-                  <UserRound className="size-6" aria-hidden />
-                </span>
+                <UserIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
                 <p className="eyebrow mt-4 text-ink-faint">For homeowners &amp; renters</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Customer</h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">
@@ -46,7 +44,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
                 Continue as customer
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+                <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
               </span>
             </button>
 
@@ -56,9 +54,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               className="card-press group flex flex-col justify-between rounded-[var(--radius-card)] border border-grout-deep bg-tile p-5 text-left transition-colors hover:border-brand hover:bg-brand-wash/35 sm:p-6"
             >
               <div>
-                <span className="grid size-12 place-items-center rounded-2xl bg-brand-wash text-brand transition-colors group-hover:bg-brand-fill group-hover:text-white">
-                  <BriefcaseBusiness className="size-6" aria-hidden />
-                </span>
+                <BriefcaseIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
                 <p className="eyebrow mt-4 text-ink-faint">For service providers</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Professional</h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">
@@ -67,14 +63,14 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
                 Continue as professional
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+                <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
               </span>
             </button>
           </div>
 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-5 text-xs text-ink-soft">
             <span className="inline-flex items-center gap-2">
-              <ShieldCheck className="size-4 shrink-0 text-celadon" aria-hidden />
+              <ShieldCheckIcon className="size-4 shrink-0 text-celadon" aria-hidden />
               Verified professionals and protected bookings across Ghana.
             </span>
             <Link to="/join" className="font-bold text-brand underline underline-offset-4">
@@ -188,7 +184,7 @@ export function LiveLogin() {
               role === "customer" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
             )}
           >
-            <UserRound className="size-3.5" aria-hidden />
+            <UserIcon className="size-3.5" aria-hidden />
             Customer
           </button>
           <button
@@ -200,7 +196,7 @@ export function LiveLogin() {
               role === "worker" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
             )}
           >
-            <BriefcaseBusiness className="size-3.5" aria-hidden />
+            <BriefcaseIcon className="size-3.5" aria-hidden />
             Professional
           </button>
         </div>
@@ -234,7 +230,7 @@ export function LiveLogin() {
                   }}
                   className="inline-flex items-center gap-1 font-bold text-brand hover:underline"
                 >
-                  <LocateFixed className="size-3" aria-hidden />
+                  <CrosshairIcon className="size-3" aria-hidden />
                   {geoStatus === "locating" ? "Locating…" : "Use current location"}
                 </button>
               }

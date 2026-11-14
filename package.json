@@ -37,7 +37,6 @@
     "@phosphor-icons/react": "2.1.10",
     "@supabase/supabase-js": "^2.116.0",
     "agora-rtc-sdk-ng": "^4.24.9",
-    "lucide-react": "0.577.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-router": "7.18.3"

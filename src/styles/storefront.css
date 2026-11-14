@@ -134,7 +134,8 @@
 .sf-standard ul { display: grid; grid-template-columns: 1fr; gap: 0; border-block: 1px solid var(--color-line); }
 .sf-standard li { display: flex; align-items: flex-start; gap: 14px; padding: 18px 2px; }
 .sf-standard li + li { border-top: 1px solid var(--color-line); }
-.sf-standard-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--color-brand-wash); color: var(--color-brand); flex-shrink: 0; }
+/* Duotone mark straight on the page: no tinted box. Nudged down so its top meets the title's cap height. */
+.sf-standard-icon { flex-shrink: 0; margin-top: 1px; color: var(--color-icon); }
 .sf-standard strong { display: block; font-family: var(--font-display); font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
 .sf-standard small { display: block; margin-top: 3px; font-size: 15px; line-height: 1.5; color: var(--color-ink-soft); }
 @media (min-width: 640px) {
@@ -154,16 +155,17 @@
 /* -- 03 Service categories --------------------------------------------- */
 .category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .category-tile { position: relative; display: flex; flex-direction: column; gap: 14px; min-height: 132px; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-tile); transition: border-color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift), transform var(--dur-move) var(--ease-set), box-shadow var(--dur-move) var(--ease-set); }
-.category-copy strong { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; }
-.category-copy small { display: block; margin-top: 4px; font-size: 14px; color: var(--color-ink-soft); }
+.category-title { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; }
+/* The 3D icon fills its box: no padding, no tint. The box grows with the tile. */
+.category-icon { display: block; width: 72px; height: 72px; margin: -2px 0 0 -2px; }
+.category-icon .service-icon { display: block; width: 100%; height: 100%; }
 /* The 3D icon sits straight on the card; no tinted square behind it. */
-.category-tile .service-icon { display: block; margin: -4px 0 0 -4px; }
 .category-arrow { position: absolute; top: 16px; right: 16px; color: var(--color-nav-idle); transition: transform var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
 .category-tile:hover { border-color: var(--color-brand-edge); box-shadow: var(--shadow-tile); }
 .category-tile:hover .category-arrow { color: var(--color-brand); transform: translate(2px, -2px); }
 @media (hover: hover) { .category-tile:hover { transform: translateY(-2px); } }
-@media (min-width: 720px) { .category-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } .category-tile { padding: 20px; min-height: 150px; } }
-@media (min-width: 1100px) { .category-grid { grid-template-columns: repeat(6, 1fr); } .category-tile { min-height: 172px; } }
+@media (min-width: 720px) { .category-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } .category-tile { padding: 20px; min-height: 150px; } .category-icon { width: 80px; height: 80px; } }
+@media (min-width: 1100px) { .category-grid { grid-template-columns: repeat(6, 1fr); } .category-tile { min-height: 172px; } .category-icon { width: 84px; height: 84px; } }
 
 /* -- 04 Featured services ---------------------------------------------- */
 .featured-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
@@ -279,7 +281,7 @@
 .worker-invite-copy > p:not(.sf-eyebrow) { margin-top: 14px; max-width: 460px; font-size: 17px; line-height: 1.6; color: var(--color-ink-soft); }
 .worker-invite-copy ul { display: grid; gap: 10px; margin-top: 18px; font-size: 16px; }
 .worker-invite-copy li { display: flex; align-items: center; gap: 10px; }
-.worker-invite-copy li svg { color: var(--color-brand); flex-shrink: 0; }
+.worker-invite-copy li svg { color: var(--color-icon); flex-shrink: 0; }
 .worker-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 26px; }
 .worker-signin { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--color-brand); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 @media (min-width: 820px) { .worker-invite { grid-template-columns: 1fr 1fr; } .worker-invite-photo { min-height: 460px; } .worker-invite-copy { padding: 48px; } }
@@ -383,7 +385,7 @@
 .discovery-results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 18px; }
 .discovery-results-bar h2 { font-family: var(--font-sans); font-size: 16px; font-weight: 700; }
 .discovery-results-bar label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--color-ink-soft); }
-.discovery-results-bar select { min-height: 44px; padding: 0 30px 0 14px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235c635d' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 14px no-repeat; appearance: none; font-weight: 700; color: var(--color-ink); font-size: 15px; }
+.discovery-results-bar select { min-height: 44px; padding: 0 30px 0 14px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%235c635d' viewBox='0 0 256 256'%3E%3Cpath d='M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z'/%3E%3C/svg%3E") right 12px center / 14px no-repeat; appearance: none; font-weight: 700; color: var(--color-ink); font-size: 15px; }
 .discovery-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 @media (max-width: 560px) {
   .discovery-filter-button > span:not(.discovery-filter-count) { display: none; }

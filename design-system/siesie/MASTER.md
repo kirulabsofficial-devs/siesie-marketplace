@@ -44,8 +44,13 @@ On a coloured fill (`bg-kiln`, `bg-celadon-fill`, `bg-brand-fill`) the text is `
 - **Status pills** (`StatusPill`): colour plus icon plus words, never colour alone.
 - **Empty states** (`EmptyState`): say what is missing and offer the next step.
 - **Missing photos** (`PhotoPlaceholder`): the service icon on a tiled ground with a line of text. Never a broken image.
-- **Service icons** (`ServiceIcon`): Siesie's 3D icons, one per service, sitting straight on the surface (no tinted square behind them). 52px on service cards, 44px in the discovery rail, at least 20px anywhere else. Masters (512px) live in `design-system/siesie/service-icons`; the app ships 160px exports in `public/icons/services`. A new service needs both, and `npm run test:consistency` fails until it has them.
-- **Interface icons**: Lucide for in-page actions; Phosphor for the bottom bars (filled `--color-nav-active` when active, regular `--color-nav-idle` otherwise) and the arrow on service cards. Never 3D icons in navigation.
+- **Service icons** (`ServiceIcon`): Siesie's 3D icons, one per service, sitting straight on the surface (no tinted square behind them). On the home service cards the icon fills its box (`fill`: 72px on phones, 80px tablet, 84px desktop) at 105%, 110% on hover; every PNG keeps at least a 4.4% transparent margin, so neither clips. 48px in the discovery rail, at least 20px anywhere else. Service cards show the title only. Masters (512px) live in `design-system/siesie/service-icons`; the app ships 160px exports in `public/icons/services`. A new service needs both, and `npm run test:consistency` fails until it has them.
+- **Interface icons**: Phosphor only (`@phosphor-icons/react`, the `…Icon` exports). No Lucide, no hand-drawn SVGs, no sparkle icons. `main.tsx` sets the defaults: 24px, regular weight, hidden from screen readers (the words beside an icon, or its button's label, carry the meaning).
+  - Bottom bars: filled `--color-nav-active` (#1B4332) when active, regular `--color-nav-idle` otherwise. Never 3D icons in navigation.
+  - Value props and empty states: duotone, straight on the surface, never in a tinted box. Value props 26px in `--color-icon` (#1B4332) with the `icon-duotone` class, which turns the soft layer `--color-icon-soft` (#52796F). Empty states 32px in `--color-icon-soft` (`EmptyState` colours it).
+  - Ticks: `Check` bold or `CheckCircle` fill in `--color-icon`. Dates: `CalendarBlank` regular in `--color-icon-soft`.
+  - Ratings and favourites switch weight (`fill`), never a CSS `fill` class.
+  - Status chips on the admin and pro dashboards (`StatCard`, overview tasks) keep their tinted chip: the tint is the status colour, not decoration.
 - **Dialogs**: native `<dialog>` (focus stays inside, Escape closes).
 - **Errors**: plain language, keep what the person typed, offer a retry. Never show raw database or API errors.
 

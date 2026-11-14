@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { MicrophoneIcon, MicrophoneSlashIcon, PhoneDisconnectIcon, PhoneIcon, VideoCameraIcon, VideoCameraSlashIcon } from "@phosphor-icons/react";
 import { acceptCall, dismissCallMessage, endCall, muteCall, startCallSync, toggleCamera, useCallState } from "../data/calls";
 import { LIVE_BACKEND } from "../data/runtime";
 import { useDb } from "../data/store";
@@ -44,12 +44,12 @@ export function CallOverlay() {
       {state.error && <p className="chat-error" role="alert">{state.error}</p>}
       <div className="call-controls">
         {incoming ? <>
-          <Button variant="danger" onClick={endCall}><PhoneOff size={18} />Decline</Button>
-          <Button disabled={busy} onClick={() => void acceptCall()}><Phone size={18} />{busy ? "Connecting…" : "Accept"}</Button>
+          <Button variant="danger" onClick={endCall}><PhoneDisconnectIcon size={18} />Decline</Button>
+          <Button disabled={busy} onClick={() => void acceptCall()}><PhoneIcon size={18} />{busy ? "Connecting…" : "Accept"}</Button>
         </> : <>
-          {state.local && <button onClick={muteCall} className="call-control" aria-label={state.muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={state.muted}>{state.muted ? <MicOff /> : <Mic />}<span>{state.muted ? "Unmute" : "Mute"}</span></button>}
-          {state.local && video && <button onClick={toggleCamera} className="call-control" aria-label={state.cameraOff ? "Turn camera on" : "Turn camera off"} aria-pressed={state.cameraOff}>{state.cameraOff ? <VideoOff /> : <Video />}<span>Camera</span></button>}
-          <button className="call-control call-hangup" onClick={endCall} aria-label="End call"><PhoneOff /><span>End call</span></button>
+          {state.local && <button onClick={muteCall} className="call-control" aria-label={state.muted ? "Unmute microphone" : "Mute microphone"} aria-pressed={state.muted}>{state.muted ? <MicrophoneSlashIcon /> : <MicrophoneIcon />}<span>{state.muted ? "Unmute" : "Mute"}</span></button>}
+          {state.local && video && <button onClick={toggleCamera} className="call-control" aria-label={state.cameraOff ? "Turn camera on" : "Turn camera off"} aria-pressed={state.cameraOff}>{state.cameraOff ? <VideoCameraSlashIcon /> : <VideoCameraIcon />}<span>Camera</span></button>}
+          <button className="call-control call-hangup" onClick={endCall} aria-label="End call"><PhoneDisconnectIcon /><span>End call</span></button>
         </>}
       </div>
       <p className="call-footnote">{incoming ? `Accept to share your microphone${video ? " and camera" : ""}.` : "Calls aren’t recorded. Keep this page open during your call."}</p>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { cn } from "../lib/cn";
 
 type Tone = "success" | "error";
@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               t.tone === "success" ? "bg-ink text-tile" : "bg-kiln text-white",
             )}
           >
-            {t.tone === "success" ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-celadon-wash" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}
+            {t.tone === "success" ? <CheckCircleIcon className="mt-0.5 size-5 shrink-0 text-celadon-wash" aria-hidden /> : <WarningCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden />}
             <span>{t.text}</span>
           </div>
         ))}

@@ -28,7 +28,8 @@
 .session-loading[role="status"]::before { content: ""; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--color-line-strong); border-top-color: var(--color-brand); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.public-header .lucide, .worker-header .lucide, .prototype-bar .lucide, .glass-dock .lucide { stroke-width: 1.75; }
+/* Phosphor duotone icons: the soft layer takes the sage tone instead of a tint of the main colour. */
+.icon-duotone [opacity] { fill: var(--color-icon-soft); opacity: 0.32; }
 
 /* Horizontal service rail on the discovery page. */
 .service-rail { position: relative; display: flex; align-items: stretch; gap: 8px; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border-bottom: 1px solid var(--color-line); scrollbar-width: thin; scrollbar-color: var(--color-grout-deep) transparent; scroll-snap-type: x proximity; }

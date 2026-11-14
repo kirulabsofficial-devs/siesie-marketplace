@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { CalendarDays, Clock3, LocateFixed, MapPin, Radio, ShieldAlert, ShieldCheck, Star, Wallet } from "lucide-react";
+import { BroadcastIcon, CalendarBlankIcon, ClockIcon, CrosshairIcon, MapPinIcon, ShieldCheckIcon, ShieldWarningIcon, StarIcon, WalletIcon } from "@phosphor-icons/react";
 import type { Job, Worker } from "../../data/types";
 import { BRAND, SERVICES } from "../../config";
 import { findCustomer, findWorker, jobCommissionPct, resubmitVerification, updateWorkerLiveStatus, useDb, workerStats } from "../../data/store";
@@ -47,16 +47,16 @@ export function WorkerRequests() {
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div data-reveal="pop" style={{ ["--i" as string]: 0 }} className="h-full">
-          <StatCard label="Held for jobs in progress" value={money(held)} tone="held" icon={<Clock3 className="size-4.5" aria-hidden />} />
+          <StatCard label="Held for jobs in progress" value={money(held)} tone="held" icon={<ClockIcon className="size-4.5" aria-hidden />} />
         </div>
         <div data-reveal="pop" style={{ ["--i" as string]: 1 }} className="h-full">
-          <StatCard label="Confirmed, being sent" value={money(queued)} tone="held" icon={<Wallet className="size-4.5" aria-hidden />} />
+          <StatCard label="Confirmed, being sent" value={money(queued)} tone="held" icon={<WalletIcon className="size-4.5" aria-hidden />} />
         </div>
         <div data-reveal="pop" style={{ ["--i" as string]: 2 }} className="h-full">
-          <StatCard label="Paid to you, last 30 days" value={money(paidOut)} tone="released" icon={<ShieldCheck className="size-4.5" aria-hidden />} />
+          <StatCard label="Paid to you, last 30 days" value={money(paidOut)} tone="released" icon={<ShieldCheckIcon className="size-4.5" aria-hidden />} />
         </div>
         <div data-reveal="pop" style={{ ["--i" as string]: 3 }} className="h-full">
-          <StatCard label="Your rating" value={<Stars value={stats.rating} count={stats.reviews} size="md" />} tone="brand" icon={<Star className="size-4.5" aria-hidden />} />
+          <StatCard label="Your rating" value={<Stars value={stats.rating} count={stats.reviews} size="md" />} tone="brand" icon={<StarIcon className="size-4.5" aria-hidden />} />
         </div>
       </div>
 
@@ -122,7 +122,7 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
 
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem] text-ink-mid">
         <span className="inline-flex items-center gap-1.5">
-          <MapPin className="size-4 text-ink-faint" aria-hidden />
+          <MapPinIcon className="size-4 text-ink-faint" aria-hidden />
           {job.area}
           {(() => {
             const dist = formatDistance(workerDistanceKm(worker, job.area));
@@ -130,7 +130,7 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
           })()}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays className="size-4 text-ink-faint" aria-hidden />
+          <CalendarBlankIcon className="size-4 text-ink-faint" aria-hidden />
           Wants {weekday(job.preferredDate)}
         </span>
       </div>
@@ -196,7 +196,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
             online && sharing ? "bg-celadon-wash text-celadon-deep" : "bg-grout text-ink-soft"
           }`}
         >
-          <Radio className="size-5" aria-hidden />
+          <BroadcastIcon className="size-5" aria-hidden />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +240,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
               : "border-grout-deep bg-tile text-ink-mid hover:bg-tile-dim"
           }`}
         >
-          <MapPin className="size-3.5" aria-hidden />
+          <MapPinIcon className="size-3.5" aria-hidden />
           {sharing ? "Location sharing on" : "Location sharing off"}
         </button>
 
@@ -250,7 +250,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
           disabled={geoStatus === "locating"}
           className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-brand-fill px-3.5 text-xs font-bold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
         >
-          <LocateFixed className="size-3.5" aria-hidden />
+          <CrosshairIcon className="size-3.5" aria-hidden />
           {geoStatus === "locating" ? "Updating GPS…" : "Update GPS"}
         </button>
       </div>
@@ -266,7 +266,7 @@ function VerificationBanner({ worker }: { worker: Worker }) {
   if (worker.verification === "pending") {
     return (
       <div className="animate-rise mb-8 flex items-start gap-3 rounded-[var(--radius-card)] border border-ochre/40 bg-ochre-wash p-5">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ochre-deep" aria-hidden />
+        <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-ochre-deep" aria-hidden />
         <div>
           <p className="font-bold text-ink">We're checking your Ghana Card</p>
           <p className="mt-1 text-sm text-ink-mid">You'll see an update here when you're verified. Until then, customers can't find your profile or send you requests.</p>
@@ -279,7 +279,7 @@ function VerificationBanner({ worker }: { worker: Worker }) {
   return (
     <div className="animate-rise mb-8 rounded-[var(--radius-card)] border border-kiln/35 bg-kiln-wash p-5">
       <div className="flex items-start gap-3">
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-kiln-deep" aria-hidden />
+        <ShieldWarningIcon className="mt-0.5 size-5 shrink-0 text-kiln-deep" aria-hidden />
         <div>
           <p className="font-bold text-ink">Your verification wasn't approved</p>
           {worker.verificationNote && <p className="mt-1 text-sm text-ink-mid">{worker.verificationNote}</p>}

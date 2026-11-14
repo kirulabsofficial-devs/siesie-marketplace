@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Job, Photo, Worker } from "../../data/types";
 import { acceptRequest, declineRequest, markComplete, respondToDispute, useDb } from "../../data/store";
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { Button, ChoiceChip, Dialog, Field, Segmented } from "../../components/ui";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { useAction } from "../../components/Toast";
@@ -81,11 +81,11 @@ export function AcceptDialog({ job, worker, customerName, open, onClose }: { job
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-ink-soft">GH₵</span>
                     <input className="field figure !min-h-11 !py-2 !pl-12" aria-label={`Amount for item ${i + 1}`} inputMode="decimal" value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value.replace(/[^\d.,]/g, "") })} />
                   </div>
-                  <button type="button" className="press grid size-11 place-items-center rounded-full text-ink-soft hover:bg-grout hover:text-ink disabled:opacity-40" onClick={() => setLines((all) => all.filter((_, j) => j !== i))} disabled={lines.length === 1} aria-label={`Remove item ${i + 1}`}><X className="size-4" aria-hidden /></button>
+                  <button type="button" className="press grid size-11 place-items-center rounded-full text-ink-soft hover:bg-grout hover:text-ink disabled:opacity-40" onClick={() => setLines((all) => all.filter((_, j) => j !== i))} disabled={lines.length === 1} aria-label={`Remove item ${i + 1}`}><XIcon className="size-4" aria-hidden /></button>
                 </li>
               ))}
             </ul>
-            {lines.length < 6 && <button type="button" className="press mt-2 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash" onClick={() => setLines((all) => [...all, { label: "", amount: "" }])}><Plus className="size-4" aria-hidden />Add a line</button>}
+            {lines.length < 6 && <button type="button" className="press mt-2 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash" onClick={() => setLines((all) => [...all, { label: "", amount: "" }])}><PlusIcon className="size-4" aria-hidden />Add a line</button>}
             <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3 text-[0.9375rem]"><span className="font-bold">Total</span><span className="figure text-2xl font-bold">{money(valid ? value : 0)}</span></p>
             {tried && !valid && <p className="mt-1 text-sm font-bold text-kiln-deep">Add at least one item with an amount.</p>}
           </fieldset>

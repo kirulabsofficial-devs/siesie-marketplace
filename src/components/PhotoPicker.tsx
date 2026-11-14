@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { CameraPlusIcon, XIcon } from "@phosphor-icons/react";
 import type { Photo } from "../data/types";
 import { uid } from "../lib/format";
 import { LIVE_BACKEND } from "../data/runtime";
@@ -55,7 +55,7 @@ export function PhotoPicker({ value, onChange, max = 4, label = "Add photos", hi
               className="absolute right-1 top-1 grid size-7 place-items-center rounded bg-ink/80 text-tile hover:bg-ink"
               aria-label={`Remove ${p.caption}`}
             >
-              <X className="size-4" />
+              <XIcon className="size-4" />
             </button>
           </div>
         ))}
@@ -65,7 +65,7 @@ export function PhotoPicker({ value, onChange, max = 4, label = "Add photos", hi
             className="grid size-24 cursor-pointer place-items-center rounded-[var(--radius-tile)] border-2 border-dashed border-grout-deep bg-tile text-center text-xs font-bold text-ink-soft hover:border-ink-soft hover:text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand"
           >
             <span className="flex flex-col items-center gap-1">
-              <ImagePlus className="size-6" aria-hidden />
+              <CameraPlusIcon className="size-6" aria-hidden />
               {label}
             </span>
             <input id={id} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => add(e.target.files)} />

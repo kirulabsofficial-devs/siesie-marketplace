@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, Compass, LocateFixed, Radio, Search as SearchIcon, X } from "lucide-react";
+import { ArrowRightIcon, BroadcastIcon, CompassIcon, CrosshairIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { ServiceIcon } from "../components/ServiceRail";
 import { AREAS, BRAND, SERVICE_IDS } from "../config";
 import type { ServiceId } from "../data/types";
@@ -195,7 +195,7 @@ export function NearbyMap() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="sf-eyebrow inline-flex items-center gap-1.5">
-            <Radio className="size-3.5 text-celadon-deep" aria-hidden />
+            <BroadcastIcon className="size-3.5 text-celadon-deep" aria-hidden />
             LIVE GEOLOCATION DISCOVERY · {radiusKm} KM RADIUS
           </p>
           <h1 className="display mt-1 text-2xl text-ink sm:text-4xl">Nearby professionals map</h1>
@@ -212,7 +212,7 @@ export function NearbyMap() {
             disabled={geoStatus === "locating"}
             className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-brand-edge bg-brand-wash px-4 text-xs font-bold text-brand hover:bg-brand-edge/60"
           >
-            <LocateFixed className="size-4" aria-hidden />
+            <CrosshairIcon className="size-4" aria-hidden />
             {geoStatus === "locating"
               ? "Detecting GPS…"
               : location?.source === "gps"
@@ -234,7 +234,7 @@ export function NearbyMap() {
             }}
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-[#d5e0e6] bg-tile px-3.5 py-1.5 shadow-[var(--shadow-flush)] focus-within:border-brand"
           >
-            <SearchIcon className="size-4.5 shrink-0 text-ink-soft" aria-hidden />
+            <MagnifyingGlassIcon className="size-4.5 shrink-0 text-ink-soft" aria-hidden />
             <label htmlFor="map-search-input" className="sr-only">
               Search profession on map
             </label>
@@ -257,7 +257,7 @@ export function NearbyMap() {
                 onClick={handleClearFilters}
                 className="press grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft hover:bg-grout hover:text-ink"
               >
-                <X className="size-4" aria-hidden />
+                <XIcon className="size-4" aria-hidden />
               </button>
             )}
             <button
@@ -294,7 +294,7 @@ export function NearbyMap() {
                   });
                 }}
               >
-                {icon ? <ServiceIcon service={icon} size={22} className="-my-1 -ml-1" /> : <Compass className="size-4" aria-hidden />}
+                {icon ? <ServiceIcon service={icon} size={22} className="-my-1 -ml-1" /> : <CompassIcon className="size-4" aria-hidden />}
                 {label}
               </FilterChip>
             );
@@ -412,7 +412,7 @@ export function NearbyMap() {
                         className="press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full bg-brand-fill px-3.5 text-xs font-extrabold text-white hover:bg-brand-hover"
                       >
                         Request service
-                        <ArrowRight className="size-3.5" aria-hidden />
+                        <ArrowRightIcon className="size-3.5" aria-hidden />
                       </button>
                     </div>
                   </div>
