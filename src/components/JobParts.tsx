@@ -200,7 +200,7 @@ export function DisputeDialog({ open, onClose, onSubmit, amount, workerName }: {
           <PhotoPicker value={evidence} onChange={setEvidence} max={6} />
         </div>
         <div className="flex flex-wrap gap-2 border-t border-grout pt-4">
-          <Button type="submit" variant="danger" className="!bg-kiln !text-tile hover:!bg-kiln/90">
+          <Button type="submit" variant="danger" className="!bg-kiln !text-white hover:!bg-kiln/90">
             Report problem and freeze payment
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>

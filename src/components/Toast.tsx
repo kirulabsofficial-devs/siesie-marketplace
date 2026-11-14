@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             className={cn(
               "animate-rise pointer-events-auto flex max-w-md items-start gap-2.5 rounded-[var(--radius-tile)] px-4 py-3 font-bold shadow-xl",
-              t.tone === "success" ? "bg-ink text-tile" : "bg-kiln text-tile",
+              t.tone === "success" ? "bg-ink text-tile" : "bg-kiln text-white",
             )}
           >
             {t.tone === "success" ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-celadon-wash" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}

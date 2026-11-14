@@ -36,10 +36,10 @@ export function NoticeBell({ userId, jobBase = "", linkFor, onBrand }: { userId:
         }}
         aria-expanded={open}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className={cn("relative grid size-11 place-items-center rounded-[var(--radius-tile)]", onBrand ? "text-tile hover:bg-tile/10" : "text-ink hover:bg-ink/5")}
+        className={cn("relative grid size-11 place-items-center rounded-[var(--radius-tile)]", onBrand ? "text-white hover:bg-white/10" : "text-ink hover:bg-ink/5")}
       >
         <Bell className="size-5" aria-hidden />
-        {unread > 0 && <span className="figure absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-kiln px-1 text-[0.6875rem] font-bold leading-5 text-tile">{unread}</span>}
+        {unread > 0 && <span className="figure absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-kiln px-1 text-[0.6875rem] font-bold leading-5 text-white">{unread}</span>}
       </button>
       {open && (
         <div className="animate-rise absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-tile)] bg-tile text-ink shadow-2xl ring-1 ring-grout-deep">

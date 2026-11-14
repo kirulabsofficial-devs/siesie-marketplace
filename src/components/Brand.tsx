@@ -16,7 +16,7 @@ export function Brand({ to = "/", onBrand, suffix }: { to?: string; onBrand?: bo
         <BrandMark onBrand={onBrand} />
         <span className="brand-wordmark">{BRAND.name}</span>
       </span>
-      {suffix && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-bold", onBrand ? "border-tile/40 text-tile/85" : "border-grout-deep text-ink-soft")}>{suffix}</span>}
+      {suffix && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-bold", onBrand ? "border-white/40 text-white/85" : "border-grout-deep text-ink-soft")}>{suffix}</span>}
     </Link>
   );
 }

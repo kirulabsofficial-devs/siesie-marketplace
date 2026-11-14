@@ -64,7 +64,7 @@ export function AdminOverview() {
               <span className={task.urgent && task.count ? "grid size-10 place-items-center rounded-xl bg-kiln-wash text-kiln-deep" : "grid size-10 place-items-center rounded-xl bg-brand-wash text-brand"}>
                 <task.icon className="size-5" aria-hidden />
               </span>
-              <span className={task.urgent && task.count ? "figure rounded-full bg-kiln-deep px-2.5 py-0.5 font-bold text-white" : "figure rounded-full bg-brand-wash px-2.5 py-0.5 font-bold text-brand"}>{task.count}</span>
+              <span className={task.urgent && task.count ? "figure rounded-full bg-kiln px-2.5 py-0.5 font-bold text-white" : "figure rounded-full bg-brand-wash px-2.5 py-0.5 font-bold text-brand"}>{task.count}</span>
             </div>
             <h3 className="display-narrow mt-3 text-lg">{task.title}</h3>
             <p className="mt-1.5 flex-1 text-sm text-ink-soft">{task.body}</p>

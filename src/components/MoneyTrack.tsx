@@ -16,10 +16,10 @@ type Station = 0 | 1 | 2;
 const STATE_STYLE: Record<EscrowState, { fill: string; rail: string; icon: typeof Lock; label: string }> = {
   unpaid: { fill: "bg-tile border-2 border-ink text-ink", rail: "bg-transparent", icon: Wallet, label: "Not paid" },
   held: { fill: "bg-ochre text-ink border-2 border-ochre", rail: "bg-ochre", icon: Lock, label: "Held" },
-  disputed: { fill: "bg-kiln text-tile border-2 border-kiln", rail: "bg-kiln", icon: Pause, label: "Frozen" },
-  released: { fill: "bg-celadon text-tile border-2 border-celadon", rail: "bg-celadon", icon: Check, label: "Released" },
-  refunded: { fill: "bg-brand-fill text-tile border-2 border-brand", rail: "bg-transparent", icon: Undo2, label: "Refunded" },
-  split: { fill: "bg-celadon text-tile border-2 border-celadon", rail: "bg-celadon", icon: Check, label: "Split" },
+  disputed: { fill: "bg-kiln text-white border-2 border-kiln", rail: "bg-kiln", icon: Pause, label: "Frozen" },
+  released: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: Check, label: "Released" },
+  refunded: { fill: "bg-brand-fill text-white border-2 border-brand", rail: "bg-transparent", icon: Undo2, label: "Refunded" },
+  split: { fill: "bg-celadon-fill text-white border-2 border-celadon-fill", rail: "bg-celadon", icon: Check, label: "Split" },
 };
 
 const LEFT = ["0%", "50%", "100%"];
@@ -42,8 +42,8 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
   const station: Station = state === "unpaid" || state === "refunded" ? 0 : state === "released" || state === "split" ? 2 : 1;
   const slot = size === "lg" ? "size-14 sm:size-16" : "size-12";
   const Icon = style.icon;
-  const muted = onBrand ? "text-tile/70" : "text-ink-soft";
-  const strong = onBrand ? "text-tile" : "text-ink";
+  const muted = onBrand ? "text-white/75" : "text-ink-soft";
+  const strong = onBrand ? "text-white" : "text-ink";
 
   const stationAmount = (i: Station) => {
     if (state === "split" && split) {
@@ -109,7 +109,7 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
           );
         })}
       </div>
-      {caption && <p className={cn("mt-3 text-[0.9375rem]", onBrand ? "text-tile/85" : "text-ink-soft")}>{caption}</p>}
+      {caption && <p className={cn("mt-3 text-[0.9375rem]", onBrand ? "text-white/85" : "text-ink-soft")}>{caption}</p>}
     </div>
   );
 }
