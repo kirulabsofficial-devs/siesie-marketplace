@@ -15,20 +15,20 @@ export function JobRow({ job, href, counterpart, hint, urgent }: { job: Job; hre
     <Link
       to={href}
       className={cn(
-        "card-press group relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-[var(--radius-card)] border bg-white p-4 shadow-[var(--shadow-tile)] sm:grid-cols-[1fr_auto_auto] sm:p-5",
-        urgent ? "border-cobalt-edge" : "border-slate-100 hover:border-cobalt-edge",
+        "card-press group relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-[var(--radius-card)] border bg-tile p-4 shadow-[var(--shadow-tile)] sm:grid-cols-[1fr_auto_auto] sm:p-5",
+        urgent ? "border-brand-edge" : "border-line hover:border-brand-edge",
       )}
     >
       {/* Urgent rows get an edge mark rather than a full ring, so a list of
           them still reads as a list instead of a wall of outlines. */}
-      {urgent && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-cobalt-bright" />}
+      {urgent && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-brand-fill" />}
 
       <div className={cn("min-w-0", urgent && "pl-2")}>
-        <p className="truncate text-[1.0625rem] font-bold text-ink transition-colors group-hover:text-cobalt-bright">{job.title}</p>
+        <p className="truncate text-[1.0625rem] font-bold text-ink transition-colors group-hover:text-brand">{job.title}</p>
         <p className="mt-0.5 text-sm text-ink-soft">
           <span className="inline-flex items-center gap-1.5"><ServiceIcon service={job.service} size={15} />{SERVICES[job.service].label}</span> · {counterpart} · <span className="figure">{job.id}</span>
         </p>
-        {hint && <p className={cn("mt-1.5 text-[0.9375rem] font-bold", urgent ? "text-cobalt" : "text-ink-mid")}>{hint}</p>}
+        {hint && <p className={cn("mt-1.5 text-[0.9375rem] font-bold", urgent ? "text-brand" : "text-ink-mid")}>{hint}</p>}
       </div>
 
       <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-3 sm:col-span-1 sm:row-start-auto sm:flex-col sm:items-end sm:gap-1.5">

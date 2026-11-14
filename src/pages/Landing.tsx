@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Grid2X2, Hammer, LocateFixed, LockKeyhole, MapPin, PlugZap, Search, ShieldCheck, ShowerHead, SprayCan, Wallet, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Grid2X2, Hammer, LocateFixed, LockKeyhole, MapPin, MessagesSquare, PlugZap, ReceiptText, Search, ShieldCheck, ShowerHead, SprayCan, Wrench } from "lucide-react";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import type { EscrowState, ServiceId } from "../data/types";
 import { useDb, workerStats } from "../data/store";
@@ -9,40 +9,60 @@ import { Button, FilterChip, LinkButton } from "../components/ui";
 import { ProCard } from "../components/ProCard";
 import { MoneyTrack } from "../components/MoneyTrack";
 import { KenteBand } from "../components/Kente";
-import { BrandMark } from "../components/Brand";
 import { detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
-import { ServiceIcon } from "../components/ServiceRail";
+import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 
-const CATEGORIES = [
+/** The six everyday services the storefront leads with. All twenty live in search. */
+const CATEGORIES: { label: string; detail: string; service: ServiceId; icon: typeof SprayCan }[] = [
   { label: "Home cleaning", detail: "A fresh start", service: "cleaning", icon: SprayCan },
-  { label: "Tiling", detail: "Beautiful finishes", service: "tiling", icon: Grid2X2 },
-  { label: "Plumbing", detail: "Every drop sorted", service: "maintenance", query: "plumbing", icon: ShowerHead },
-  { label: "Electrical", detail: "Keep things running", service: "maintenance", query: "electri", icon: PlugZap },
-  { label: "Carpentry", detail: "Made to work", service: "maintenance", query: "carpentry", icon: Hammer },
-  { label: "Home repairs", detail: "The little fixes", service: "maintenance", icon: Wrench },
+  { label: "Tiling & finishes", detail: "Beautiful finishes", service: "tiling", icon: Grid2X2 },
+  { label: "Plumbing", detail: "Every drop sorted", service: "plumbing", icon: ShowerHead },
+  { label: "Electrical", detail: "Keep things running", service: "electrical", icon: PlugZap },
+  { label: "Carpentry", detail: "Made to work", service: "carpentry", icon: Hammer },
+  { label: "Repairs & maintenance", detail: "The little fixes", service: "maintenance", icon: Wrench },
 ];
+const CORE_SERVICES = CATEGORIES.map((c) => c.service);
 
 export function Landing() {
   useTitle(`${BRAND.name} · Your home. Sorted.`);
+  const ref = useReveal();
   return (
-    <div className="marketplace-home">
+    <div className="storefront" ref={ref}>
       <HomeHero />
-      <TrustBenefits />
-      <section className="market-section service-categories" id="services">
-        <div className="market-heading"><div><p className="market-eyebrow">A LITTLE HELP GOES A LONG WAY</p><h2>One home. Every service.</h2></div><Link className="market-text-link" to="/search">View all <ArrowUpRight size={18} aria-hidden /></Link></div>
-        <div className="category-grid">{CATEGORIES.map(({ label, detail, service, query, icon: Icon }) => <Link key={label} className="category-tile" to={`/search?service=${service}${query ? `&q=${query}` : ""}`}><span className="category-icon"><Icon size={27} strokeWidth={1.5} aria-hidden /></span><h3>{label}</h3><p>{detail}</p><ArrowUpRight className="category-arrow" size={16} aria-hidden /></Link>)}</div>
+      <SiesieStandard />
+      <section className="sf-section" id="services" aria-labelledby="services-title">
+        <SectionHeading eyebrow="A little help goes a long way" title="One home. Every service." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
+        <div className="category-grid">
+          {CATEGORIES.map(({ label, detail, service, icon: Icon }, i) => (
+            <Link key={service} className="category-tile" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
+              <span className="category-icon"><Icon size={24} strokeWidth={1.6} aria-hidden /></span>
+              <span className="category-copy"><strong>{label}</strong><small>{detail}</small></span>
+              <ArrowUpRight className="category-arrow" size={18} aria-hidden />
+            </Link>
+          ))}
+        </div>
       </section>
-      <PopularServices />
+      <FeaturedServices />
       <FeaturedPros />
       <HowItWorks />
       {!LIVE_BACKEND && <PaymentProtection />}
-      <section className="market-section worker-invite">
-        <div className="worker-invite-photo"><img src={SERVICE_PHOTOS["svc-maintenance"]} alt="A tradesperson working on a home electrical installation" loading="lazy" /><KenteBand className="worker-kente" /></div>
-        <div className="worker-invite-copy"><p className="market-eyebrow">GOOD WORK DESERVES TO BE FOUND</p><h2>Your craft.<br />Your next opportunity.</h2><p>{LIVE_BACKEND ? "Bring your skills to homes across Ghana. Build your profile, connect with customers, and send quotes for your next job." : "Bring your skills to homes across Ghana. Build your profile, connect with customers, and see that payment is secured before work begins."}</p><LinkButton to="/join">Become a Siesie pro <ArrowUpRight size={17} aria-hidden /></LinkButton><Link to="/login?as=worker" className="worker-signin">Already a pro? Sign in <ArrowRight size={14} aria-hidden /></Link></div>
-      </section>
+      <ForPros />
       <Faq />
+    </div>
+  );
+}
+
+function SectionHeading({ eyebrow, title, id, lead, link }: { eyebrow: string; title: string; id?: string; lead?: string; link?: { to: string; label: string } }) {
+  return (
+    <div className="sf-heading">
+      <div>
+        <p className="sf-eyebrow">{eyebrow}</p>
+        <h2 id={id}>{title}</h2>
+        {lead && <p className="sf-lead">{lead}</p>}
+      </div>
+      {link && <Link className="sf-text-link" to={link.to}>{link.label}<ArrowRight size={16} aria-hidden /></Link>}
     </div>
   );
 }
@@ -50,87 +70,145 @@ export function Landing() {
 function HomeHero() {
   const navigate = useNavigate();
   const { location, status, error: geoError } = useGeoState();
-  const [query, setQuery] = useState("");
+  const [service, setService] = useState<ServiceId | "">("");
   const [area, setArea] = useState(() => location?.area ?? "");
   useEffect(() => {
     if (location?.area && !area) setArea(location.area);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location?.area]);
   const search = (event: React.FormEvent) => {
     event.preventDefault();
     const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
+    if (service) params.set("service", service);
     if (area) params.set("area", area);
     navigate(`/search${params.size ? `?${params}` : ""}`);
   };
-  const handleLocate = async () => {
+  const locate = async () => {
     const loc = await detectLocation();
     if (loc) setArea(loc.area);
   };
+  const otherServices = SERVICE_IDS.filter((s) => !CORE_SERVICES.includes(s));
   return (
-    <section className="home-hero market-section" aria-label="Find help for your home">
-      <div className="hero-search-row">
-        <p className="home-greeting">A little help.<br /><strong>A lot more living.</strong></p>
-        <div className="flex min-w-0 flex-1 max-w-[795px] flex-col gap-2 max-[1100px]:max-w-none">
-          <form className="home-search" onSubmit={search} role="search">
-            <label className="home-search-service" htmlFor="home-service"><Search size={21} aria-hidden /><span><span className="search-label">What does your home need?</span><input id="home-service" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search cleaning, tiling, repairs…" /></span></label>
-            <div className="home-search-bottom"><label className="home-search-area" htmlFor="home-area"><MapPin size={18} aria-hidden /><select id="home-area" aria-label="Service location" value={area} onChange={e => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}><option value="">Choose your area</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select><ChevronDown size={14} aria-hidden /></label><button type="submit">Find a pro <ArrowRight size={17} aria-hidden /></button></div>
-          </form>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleLocate} disabled={status === "locating"} className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-wash px-3 py-1 text-xs font-bold text-cobalt hover:bg-cobalt-edge">
-              <LocateFixed size={12} aria-hidden />
-              {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
-            </button>
-            {geoError && <p role="status" className="text-xs font-semibold text-ink-soft">{geoError}</p>}
-          </div>
-        </div>
-      </div>
-      <div className="hero-stage on-cobalt">
+    <section className="home-hero" aria-label="Find help for your home">
+      <div className="hero-stage hero-brand on-brand">
         <div className="hero-copy">
-          <p className="market-eyebrow hero-eyebrow"><span /> LOCAL HANDS. GOOD WORK.</p>
+          <p className="hero-eyebrow"><span aria-hidden /> Local hands. Good work.</p>
           <h1>Your home.<br /><span>Sorted.</span></h1>
-          <p className="hero-intro">Trusted local pros for the little fixes and the big plans.</p>
-          <Link to="/search" className="hero-cta">Find your pro <ArrowUpRight size={19} aria-hidden /></Link>
-          <p className="hero-local"><span className="ghana-flag" aria-hidden /><span>Made for homes in Ghana.</span></p>
+          <p className="hero-intro">Ghana Card–verified cleaners, tilers, plumbers and electricians across Accra, Tema and Kumasi.</p>
         </div>
         <div className="hero-visual">
-          <BrandMark onCobalt className="hero-brand-watermark" />
-          <div className="hero-photo-frame"><img className="hero-home-photo" src={SERVICE_PHOTOS.p3.replace("w=800", "w=1200")} alt="A beautifully finished home with a garden and spacious terrace" width={640} height={720} fetchPriority="high" /></div>
-          <div className="hero-detail-photo"><img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A professional adding the finishing touches to a clean home" width={240} height={260} /><span><Check size={12} aria-hidden /> The details matter.</span></div>
-          <Link to={LIVE_BACKEND ? "/#how-it-works" : "/#how-payment-works"} className="hero-assurance"><span className="hero-assurance-icon"><ShieldCheck size={22} strokeWidth={1.6} aria-hidden /></span><span><strong>Good hands. Great care.</strong><small>{LIVE_BACKEND ? "Verified pros. Clear quotes." : "Verified pros. Protected payments."}</small></span><ArrowUpRight size={18} aria-hidden /></Link>
-          <span className="hero-photo-label"><BadgeCheck size={15} aria-hidden /> THE SIESIE STANDARD</span>
+          <div className="hero-photo-frame">
+            <img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A home professional adding the finishing touches to a freshly cleaned room" width={560} height={640} fetchPriority="high" />
+          </div>
+          <p className="hero-proof"><BadgeCheck size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every pro on Siesie</small></span></p>
         </div>
-        <div className="hero-bottom-line"><span>ACCRA · TEMA · KUMASI</span><span>SMALL FIXES. BIG DIFFERENCE. <ArrowUpRight size={13} aria-hidden /></span></div>
-      </div>
-      <div className="hero-popular">
-        <span>Popular right now</span>
-        <Link to="/search?service=cleaning">Deep cleaning <ArrowUpRight size={12} aria-hidden /></Link>
-        <Link to="/search?service=tiling">Bathroom tiling <ArrowUpRight size={12} aria-hidden /></Link>
-        <Link to="/search?service=maintenance&q=plumbing">Plumbing <ArrowUpRight size={12} aria-hidden /></Link>
+
+        <form className="hero-search" onSubmit={search} role="search" aria-label="Find a pro">
+          <label className="hero-field" htmlFor="home-service">
+            <span className="hero-field-label">Service</span>
+            <span className="hero-field-control">
+              <Search size={18} aria-hidden />
+              <select id="home-service" value={service} onChange={(e) => setService(e.target.value as ServiceId | "")}>
+                <option value="">Any service</option>
+                <optgroup label="Popular">{CATEGORIES.map((c) => <option key={c.service} value={c.service}>{SERVICES[c.service].label}</option>)}</optgroup>
+                <optgroup label="More services">{otherServices.map((s) => <option key={s} value={s}>{SERVICES[s].label}</option>)}</optgroup>
+              </select>
+              <ChevronDown size={16} aria-hidden />
+            </span>
+          </label>
+          <div className="hero-field">
+            <span className="hero-field-row">
+              <label className="hero-field-label" htmlFor="home-area">Neighbourhood</label>
+              <button type="button" className="hero-locate tap-target" onClick={locate} disabled={status === "locating"}>
+                <LocateFixed size={15} aria-hidden />
+                {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
+              </button>
+            </span>
+            <span className="hero-field-control">
+              <MapPin size={18} aria-hidden />
+              <select id="home-area" value={area} onChange={(e) => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}>
+                <option value="">Choose your area</option>
+                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden />
+            </span>
+          </div>
+          <button type="submit" className="hero-submit">Find a pro <ArrowRight size={18} aria-hidden /></button>
+        </form>
+        {geoError && <p role="status" className="hero-geo-error">{geoError}</p>}
+
+        <div className="hero-popular">
+          <span>Popular:</span>
+          <Link to="/search?service=cleaning">Deep cleaning</Link>
+          <Link to="/search?service=tiling">Bathroom tiling</Link>
+          <Link to="/search?service=plumbing">Plumbing</Link>
+        </div>
       </div>
     </section>
   );
 }
 
-function TrustBenefits() {
-  return <section className="trust-benefits" aria-label="The Siesie promise"><div className="market-section">{[
-    { icon: BadgeCheck, title: "Verified people", text: "Ghana Card checked" },
-    { icon: Wallet, title: "Upfront prices", text: "Agree before you pay" },
-    LIVE_BACKEND ? { icon: ShieldCheck, title: "Stay connected", text: "Keep your messages together" } : { icon: ShieldCheck, title: "Protected payments", text: "Check the work first" },
-  ].map(({ icon: Icon, title, text }) => <div key={title}><Icon size={26} strokeWidth={1.5} aria-hidden /><span><strong>{title}</strong><small>{text}</small></span></div>)}</div></section>;
+function SiesieStandard() {
+  const pillars = [
+    { icon: BadgeCheck, title: "Verified people", text: "Every pro's Ghana Card is checked by our team." },
+    { icon: ReceiptText, title: "Upfront prices", text: "See starting prices and agree a quote before you pay." },
+    LIVE_BACKEND
+      ? { icon: MapPin, title: "Local to you", text: "Pros who already work in your neighbourhood." }
+      : { icon: ShieldCheck, title: "Escrow protection", text: "Money only moves when the work is done." },
+    { icon: MessagesSquare, title: "Stay connected", text: "Your messages, dates and quote stay together." },
+  ];
+  return (
+    <section className="sf-standard" aria-labelledby="standard-title">
+      <div className="sf-section">
+        <h2 id="standard-title" className="sr-only">The Siesie standard</h2>
+        <ul>
+          {pillars.map(({ icon: Icon, title, text }, i) => (
+            <li key={title} data-reveal style={{ "--i": i } as React.CSSProperties}>
+              <span className="sf-standard-icon"><Icon size={22} strokeWidth={1.7} aria-hidden /></span>
+              <span><strong>{title}</strong><small>{text}</small></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
 }
 
-function PopularServices() {
-  return <section className="market-section popular-services"><div className="market-heading"><div><p className="market-eyebrow">MAKE ROOM FOR BETTER</p><h2>Little upgrades. Big smiles.</h2></div><Link className="market-text-link" to="/search">Explore services <ArrowUpRight size={18} aria-hidden /></Link></div><div className="popular-service-grid">{[
-    { service: "cleaning", label: "A fresh start.", detail: "HOME CLEANING", photo: "svc-cleaning", alt: "A professional cleaning a bright living room" },
-    { service: "tiling", label: "A finer finish.", detail: "TILING & FINISHES", photo: "svc-tiling", alt: "A bathroom finished with carefully laid tiles" },
-    { service: "maintenance", label: "Back to brilliant.", detail: "REPAIRS & MAINTENANCE", photo: "svc-maintenance", alt: "A tradesperson repairing a home electrical installation" },
-  ].map(s => <Link className="popular-service-card" key={s.service} to={`/search?service=${s.service}`}><div className="popular-service-photo"><img src={SERVICE_PHOTOS[s.photo]} alt={s.alt} loading="lazy" /><span><ArrowUpRight size={20} aria-hidden /></span></div><div className="popular-service-copy"><p>{s.detail}</p><h3>{s.label}</h3></div></Link>)}</div></section>;
+function FeaturedServices() {
+  const items = [
+    { service: "cleaning", label: "A fresh start", detail: "Home cleaning", photo: "svc-cleaning", alt: "A professional cleaning a bright living room" },
+    { service: "tiling", label: "A finer finish", detail: "Tiling & finishes", photo: "svc-tiling", alt: "A bathroom finished with carefully laid tiles" },
+    { service: "maintenance", label: "Back to brilliant", detail: "Repairs & maintenance", photo: "svc-maintenance", alt: "A tradesperson repairing a home electrical installation" },
+  ];
+  return (
+    <section className="sf-section featured-services" aria-labelledby="featured-title">
+      <SectionHeading eyebrow="Make room for better" title="Little upgrades. Big smiles." id="featured-title" link={{ to: "/search", label: "Explore services" }} />
+      <div className="featured-grid">
+        {items.map((s, i) => (
+          <Link className="featured-card" key={s.service} to={`/search?service=${s.service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
+            <span className="featured-photo"><img src={SERVICE_PHOTOS[s.photo]} alt={s.alt} loading="lazy" decoding="async" /></span>
+            <span className="featured-copy"><small>{s.detail}</small><strong>{s.label}</strong></span>
+            <span className="featured-go" aria-hidden><ArrowUpRight size={18} /></span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
+
+const PRO_FILTERS: { id: ServiceId | "all"; label: string }[] = [
+  { id: "all", label: "All services" },
+  { id: "tiling", label: "Tiling" },
+  { id: "cleaning", label: "Cleaning" },
+  { id: "maintenance", label: "Home maintenance" },
+  { id: "plumbing", label: "Plumbing" },
+  { id: "electrical", label: "Electrical" },
+];
 
 function FeaturedPros() {
   const [filter, setFilter] = useState<ServiceId | "all">("all");
   const { location } = useGeoState();
-  const workers = useDb(d => d.workers.filter(w => w.verification === "verified").map(w => ({
+  const workers = useDb((d) => d.workers.filter((w) => w.verification === "verified").map((w) => ({
     w,
     stats: workerStats(d, w.id),
     distanceKm: location ? workerDistanceKm(w, location) : null,
@@ -143,44 +221,152 @@ function FeaturedPros() {
     return (b.stats.rating ?? 0) - (a.stats.rating ?? 0) || b.stats.reviews - a.stats.reviews;
   }));
   const filtered = workers.filter(({ w }) => filter === "all" || w.services.includes(filter)).slice(0, 4);
-  return <section className="featured-section"><div className="market-section"><div className="market-heading"><div><p className="market-eyebrow">MEET YOUR NEXT HELPING HAND</p><h2>Good people. Great work.</h2><p>{location ? `Verified professionals near ${location.area} and across Ghana.` : "Get to know the professionals behind a job well done."}</p></div><Link className="market-text-link" to="/search">Meet all professionals <ArrowUpRight size={18} aria-hidden /></Link></div><div className="pro-filters" aria-label="Filter professionals by service"><FilterChip active={filter === "all"} onClick={() => setFilter("all")}>All services</FilterChip>{SERVICE_IDS.map(s => <FilterChip key={s} active={filter === s} onClick={() => setFilter(s)}><ServiceIcon service={s} size={15} />{SERVICES[s].label}</FilterChip>)}</div><div className="pro-grid" aria-live="polite">{filtered.map(({ w, stats, distanceKm }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} />)}{!filtered.length && <p>No verified professionals in this service yet. Try another category.</p>}</div>{!LIVE_BACKEND && <p className="sample-note">Explore sample professional profiles in this prototype.</p>}</div></section>;
+  return (
+    <section className="sf-band" aria-labelledby="pros-title">
+      <div className="sf-section">
+        <SectionHeading
+          eyebrow="Meet your next helping hand"
+          title="Good people. Great work."
+          id="pros-title"
+          lead={location ? `Verified professionals near ${location.area}, and across Ghana.` : "Get to know the professionals behind a job well done."}
+          link={{ to: "/search", label: "Meet all professionals" }}
+        />
+        <div className="pro-filters" role="group" aria-label="Filter professionals by service">
+          {PRO_FILTERS.map((f) => <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</FilterChip>)}
+        </div>
+        <div className="pro-grid pro-rail" aria-live="polite">
+          {filtered.map(({ w, stats, distanceKm }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} />)}
+        </div>
+        {!filtered.length && (
+          <div className="sf-empty">
+            <p><strong>No verified {filter === "all" ? "professionals" : `${SERVICES[filter].label.toLowerCase()} pros`} yet.</strong> New pros are verified every week.</p>
+            <button type="button" onClick={() => setFilter("all")}>Show all services</button>
+          </div>
+        )}
+        {!LIVE_BACKEND && <p className="sf-note">These are sample profiles in this preview.</p>}
+      </div>
+    </section>
+  );
 }
 
 function HowItWorks() {
-  return <section className="market-section how-section" id="how-it-works"><div className="market-heading"><div><p className="market-eyebrow">LESS ORGANISING. MORE LIVING.</p><h2>A better home, in three steps.</h2></div><p className="section-side-note">From “someone should fix that”<br />to one less thing on your list.</p></div><div className="how-grid">{[
-    { title: "Find your person", text: "Explore services, compare profiles and read customer reviews. Choose a pro who fits your home." },
-    { title: "Make a plan", text: LIVE_BACKEND ? "Tell them what you need, choose a date and request a quote. Keep the details together in your booking." : "Tell them what you need, choose a date and agree on a quote. Secure your booking with MoMo or card." },
-    LIVE_BACKEND ? { title: "Stay in touch", text: "Message your professional, ask questions and review their quote before taking the next step." } : { title: "Enjoy the result", text: "Your pro gets to work. Check the finished job, then confirm so their payout can be processed." },
-  ].map((step, i) => <div key={step.title}><span className="step-number">0{i + 1}</span><h3>{step.title}</h3><p>{step.text}</p></div>)}</div></section>;
+  const steps = [
+    { title: "Find your person", text: "Explore services, compare profiles and read reviews from real customers. Choose a pro who fits your home." },
+    LIVE_BACKEND
+      ? { title: "Make a plan", text: "Tell them what you need and when. Your pro reviews the request and sends a clear quote." }
+      : { title: "Make a plan", text: "Tell them what you need and when, agree a quote, then secure the booking with Mobile Money or card." },
+    LIVE_BACKEND
+      ? { title: "Stay in touch", text: "Message your pro, ask questions and keep the scope, date and quote together in one place." }
+      : { title: "Enjoy the result", text: "Your pro gets to work. Check the finished job, then confirm so their payment is released." },
+  ];
+  return (
+    <section className="sf-section how-section" id="how-it-works" aria-labelledby="how-title">
+      <SectionHeading eyebrow="Less organising. More living." title="A better home, in three steps." id="how-title" />
+      <ol className="how-grid">
+        {steps.map((step, i) => (
+          <li key={step.title} data-reveal style={{ "--i": i } as React.CSSProperties}>
+            <span className="step-number" aria-hidden>0{i + 1}</span>
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 type PaymentStep = "unpaid" | "working" | "check" | "released" | "disputed" | "settled";
 const DEMO: Record<PaymentStep, { state: EscrowState; title: string; copy: string }> = {
   unpaid: { state: "unpaid", title: "A price you both agree on", copy: "Kwame quoted GH₵ 1,850 for bathroom tiling. Nothing has been paid yet." },
-  working: { state: "held", title: "Secured while work happens", copy: "Your payment is held safely. Kwame can see that the funds are secured before starting." },
+  working: { state: "held", title: "Held safely while work happens", copy: "Your payment is held by Siesie. Kwame can see the funds are secured before he starts." },
   check: { state: "held", title: "Your turn to check the work", copy: "The job is complete. Inspect the result and confirm, or report an issue within the inspection window." },
-  released: { state: "released", title: "Great work. Payment released.", copy: "After confirmation and payout processing, the money goes to your professional." },
-  disputed: { state: "disputed", title: "An issue? Payment stays put.", copy: "The funds remain frozen while the issue is reviewed and a resolution is agreed." },
-  settled: { state: "split", title: "A fair resolution", copy: "In this example, GH₵ 370 returns to you and the remaining amount covers the work and platform fee." },
+  released: { state: "released", title: "Great work. Payment released.", copy: "After you confirm, the money goes to your professional." },
+  disputed: { state: "disputed", title: "An issue? The payment stays put.", copy: "The funds stay frozen while the issue is reviewed and a resolution is agreed." },
+  settled: { state: "split", title: "A fair resolution", copy: "In this example, GH₵ 370 returns to you and the rest covers the work and platform fee." },
 };
 
 function PaymentProtection() {
   const [step, setStep] = useState<PaymentStep>("unpaid");
-  const hours = useDb(d => d.settings.confirmWindowHours);
+  const hours = useDb((d) => d.settings.confirmWindowHours);
   const demo = DEMO[step];
   const actions: Record<PaymentStep, { label: string; to: PaymentStep; variant?: "primary" | "secondary" | "danger" }[]> = {
-    unpaid: [{ label: "Try a demo payment", to: "working" }], working: [{ label: "Kwame finishes work", to: "check" }], check: [{ label: "Job looks good", to: "released" }, { label: "Report issue", to: "disputed", variant: "danger" }], released: [{ label: "Start over", to: "unpaid", variant: "secondary" }], disputed: [{ label: "Review resolution", to: "settled", variant: "secondary" }], settled: [{ label: "Start over", to: "unpaid", variant: "secondary" }],
+    unpaid: [{ label: "Try a demo payment", to: "working" }], working: [{ label: "Kwame finishes the work", to: "check" }], check: [{ label: "Job looks good", to: "released" }, { label: "Report an issue", to: "disputed", variant: "danger" }], released: [{ label: "Start over", to: "unpaid", variant: "secondary" }], disputed: [{ label: "See the resolution", to: "settled", variant: "secondary" }], settled: [{ label: "Start over", to: "unpaid", variant: "secondary" }],
   };
-  return <section className="market-section protection-section" id="how-payment-works"><div className="protection-panel"><div className="protection-copy"><p className="market-eyebrow"><LockKeyhole size={15} aria-hidden /> SIESIE PAYMENT PROTECTION</p><h2>A job well done.<br />Then, a payment <br />well earned.</h2><p>Book with confidence. Your payment is held while the work happens, giving you time to check the result before your pro is paid.</p><ul><li><Check size={17} aria-hidden /> Pay with Mobile Money or card</li><li><Check size={17} aria-hidden /> {hours} hours to inspect completed work</li><li><Check size={17} aria-hidden /> Dispute support if something isn't right</li></ul><small>Uncontested payments are queued for payout after the inspection window.</small></div><div className="protection-demo"><div className="demo-heading"><span><ShieldCheck size={17} aria-hidden /> Your payment journey</span><small>INTERACTIVE DEMO</small></div><div className="demo-job"><span>BATHROOM RETILING</span><strong>Kwame Asante</strong><p>East Legon · Agreed quote: GH₵ 1,850</p></div><MoneyTrack state={demo.state} amount={1850} workerName="Kwame" size="md" split={step === "settled" ? { toWorker: 1480, toCustomer: 370 } : undefined} /><div className="demo-explanation" aria-live="polite"><h3>{demo.title}</h3><p>{demo.copy}</p></div><div className="demo-actions">{actions[step].map(a => <Button key={a.label} size="sm" variant={a.variant ?? "primary"} onClick={() => setStep(a.to)}>{a.label}</Button>)}</div><p className="demo-footnote"><LockKeyhole size={12} aria-hidden /> Just a walkthrough. No money moves.</p></div></div></section>;
+  return (
+    <section className="sf-section protection-section" id="how-payment-works" aria-labelledby="protection-title">
+      <div className="protection-panel hero-brand on-brand">
+        <div className="protection-copy">
+          <p className="hero-eyebrow"><LockKeyhole size={14} aria-hidden /> Siesie escrow protection</p>
+          <h2 id="protection-title">Money that only moves when the work is done.</h2>
+          <p>Your payment is held securely while the work happens, so you can check the result before your pro is paid.</p>
+          <ul>
+            <li><Check size={18} aria-hidden /> Pay with Mobile Money or card</li>
+            <li><Check size={18} aria-hidden /> {hours} hours to inspect the finished work</li>
+            <li><Check size={18} aria-hidden /> Dispute support if something isn't right</li>
+          </ul>
+        </div>
+        <div className="protection-demo">
+          <div className="demo-heading"><span><ShieldCheck size={18} aria-hidden /> Your payment journey</span><small>Interactive demo</small></div>
+          <div className="demo-job"><small>Bathroom retiling</small><strong>Kwame Asante</strong><p>East Legon · Agreed quote <span className="figure">GH₵ 1,850</span></p></div>
+          <MoneyTrack state={demo.state} amount={1850} workerName="Kwame" size="md" split={step === "settled" ? { toWorker: 1480, toCustomer: 370 } : undefined} />
+          <div className="demo-explanation" aria-live="polite"><h3>{demo.title}</h3><p>{demo.copy}</p></div>
+          <div className="demo-actions">{actions[step].map((a) => <Button key={a.label} size="sm" variant={a.variant ?? "primary"} onClick={() => setStep(a.to)}>{a.label}</Button>)}</div>
+          <p className="demo-footnote"><LockKeyhole size={13} aria-hidden /> A walkthrough only. No money moves.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ForPros() {
+  return (
+    <section className="sf-section" aria-labelledby="pros-invite-title">
+      <div className="worker-invite">
+        <div className="worker-invite-photo">
+          <img src={SERVICE_PHOTOS["svc-maintenance"]} alt="A tradesperson working on a home electrical installation" loading="lazy" decoding="async" />
+          <KenteBand className="worker-kente" />
+        </div>
+        <div className="worker-invite-copy">
+          <p className="sf-eyebrow">For service pros</p>
+          <h2 id="pros-invite-title">Good work deserves to be found.</h2>
+          <p>{LIVE_BACKEND ? "Join with your Ghana Card, build a profile that shows your craft, and send quotes to customers in your area." : "Join with your Ghana Card, build a profile that shows your craft, and see that payment is secured before work begins."}</p>
+          <ul>
+            <li><Check size={17} aria-hidden /> Free to join</li>
+            <li><Check size={17} aria-hidden /> Customers near your base area</li>
+            <li><Check size={17} aria-hidden /> Manage jobs from your phone</li>
+          </ul>
+          <div className="worker-invite-actions">
+            <LinkButton to="/join" size="lg">Join with Ghana Card <ArrowRight size={18} aria-hidden /></LinkButton>
+            <Link to="/login?as=worker" className="worker-signin">Already a pro? Sign in</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function Faq() {
-  const hours = useDb(d => d.settings.confirmWindowHours);
+  const hours = useDb((d) => d.settings.confirmWindowHours);
   const questions = [
-    { question: "Where can I book a service?", answer: "Siesie connects you with professionals across Accra, Tema and Kumasi. Choose your neighbourhood in search to see professionals who serve your area or allow location access to use the geolocation feature for easy access to professionals in your area," },
-    { question: "How do I choose the right professional?", answer: "Compare each professional's work, service packages, experience and customer reviews. Verified profiles have completed the Ghana Card identity check. Send a booking request to agree on the scope and final quote." },
-    LIVE_BACKEND ? { question: "Can I pay through Siesie?", answer: "Payments are now available. You can create an account, request a booking, receive a quote, message your professional and securely pay for your services directly through the app." } : { question: "When is my professional paid?", answer: `Your payment is held while work is in progress. After completion, you have ${hours} hours to inspect it. Confirmation, or the end of the window without a dispute, queues the payout for processing.` },
-    LIVE_BACKEND ? { question: "How do I discuss my booking?", answer: "Open Messages to talk with your professional. Your booking keeps the scope, proposed date and quote together." } : { question: "What if something isn't right?", answer: "Report the issue from your booking during the inspection window and include photos if you can. The payment is frozen while the dispute is reviewed." },
+    { question: "Where can I book a service?", answer: "Siesie connects you with professionals across Accra, Tema and Kumasi. Choose your neighbourhood when you search, or allow location access to see the pros closest to you." },
+    { question: "How do I choose the right professional?", answer: "Compare each professional's work, service packages, experience and customer reviews. Verified profiles have passed the Ghana Card identity check. Send a booking request to agree on the scope and final quote." },
+    LIVE_BACKEND
+      ? { question: "Can I pay through Siesie?", answer: "Yes. Create an account, request a booking, receive a quote, message your professional and pay for the service securely in the app." }
+      : { question: "When is my professional paid?", answer: `Your payment is held while the work is in progress. After it's finished, you have ${hours} hours to inspect it. Your confirmation, or the end of that window without a dispute, releases the payment.` },
+    LIVE_BACKEND
+      ? { question: "How do I discuss my booking?", answer: "Open Messages to talk with your professional. Your booking keeps the scope, proposed date and quote together." }
+      : { question: "What if something isn't right?", answer: "Report the issue from your booking during the inspection window, with photos if you can. The payment stays frozen while the dispute is reviewed." },
   ];
-  return <section className="market-section faq-section"><div><p className="market-eyebrow">A FEW THINGS TO KNOW</p><h2>Make yourself <br />at home.</h2><p>Helpful answers before<br />your first booking.</p></div><div className="faq-list">{questions.map(q => <details key={q.question}><summary>{q.question}<ChevronDown size={18} aria-hidden /></summary><p>{q.answer}</p></details>)}</div></section>;
+  return (
+    <section className="sf-section faq-section" aria-labelledby="faq-title">
+      <div>
+        <p className="sf-eyebrow">A few things to know</p>
+        <h2 id="faq-title">Make yourself at home.</h2>
+        <p className="sf-lead">Still wondering? Message us on WhatsApp at <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">{BRAND.supportWhatsApp}</a> or email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p>
+      </div>
+      <div className="faq-list">
+        {questions.map((q) => <details key={q.question}><summary>{q.question}<ChevronDown size={20} aria-hidden /></summary><p>{q.answer}</p></details>)}
+      </div>
+    </section>
+  );
 }

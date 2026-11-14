@@ -1,17 +1,25 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Link2, Palette } from "lucide-react";
-import { applyTheme, THEMES, themeLink, useTheme } from "../lib/theme";
-import { useToast } from "./Toast";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { setThemeMode, useThemeMode, type ThemeMode } from "../lib/theme";
+import { cn } from "../lib/cn";
 
-/** Prototype-only palette picker. Stays open while choosing so themes can be flicked between and compared. */
-export function ThemeSwitcher() {
-  const theme = useTheme();
+const OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+  { id: "system", label: "Match my device", icon: Monitor },
+];
+
+/**
+ * Light / dark / system switch. The button shows the mode in use; the menu offers all
+ * three, so "follow my phone" is always one tap away.
+ */
+export function ThemeToggle({ className, tone = "surface" }: { className?: string; tone?: "surface" | "plain" }) {
+  const { mode, resolved } = useThemeMode();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-  const toast = useToast();
-  const active = THEMES.find((t) => t.id === theme)!;
+  const menuId = useId();
+  const Icon = resolved === "dark" ? Moon : Sun;
 
   useEffect(() => {
     if (!open) return;
@@ -22,29 +30,38 @@ export function ThemeSwitcher() {
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open]);
 
-  const copyLink = async () => {
-    try { await navigator.clipboard.writeText(themeLink(theme)); toast(`Link to ${active.name} copied.`); }
-    catch { toast("Couldn't copy the link in this browser.", "error"); }
-  };
-
   return (
-    <div className="theme-switcher" ref={wrap}>
-      <button ref={trigger} className="prototype-theme" aria-expanded={open} aria-controls={panelId} aria-label={`Colour theme: ${active.name}`} title="Try a colour theme" onClick={() => setOpen((o) => !o)}>
-        <Palette size={15} aria-hidden /><span className="prototype-theme-label">Theme</span>
+    <div className={cn("relative", className)} ref={wrap}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Appearance: ${OPTIONS.find((o) => o.id === mode)!.label}`}
+        title="Appearance"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "press grid size-11 place-items-center rounded-full text-ink-mid hover:bg-grout hover:text-ink",
+          tone === "surface" && "border border-line-strong bg-tile",
+        )}
+      >
+        <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden />
       </button>
       {open && (
-        <div id={panelId} className="theme-popover" role="group" aria-label="Colour themes">
-          <p className="theme-popover-title">Colour theme <small>Prototype only</small></p>
-          <div className="theme-options">
-            {THEMES.map((t) => (
-              <button key={t.id} className="theme-option" aria-pressed={t.id === theme} onClick={() => applyTheme(t.id)}>
-                <span className="theme-swatches" aria-hidden>{t.swatches.map((c) => <span key={c} style={{ background: c }} />)}</span>
-                <span className="theme-option-copy"><strong>{t.name}</strong><small>{t.note}</small></span>
-                {t.id === theme && <Check size={16} aria-hidden />}
-              </button>
-            ))}
-          </div>
-          <button className="theme-copy" onClick={() => void copyLink()}><Link2 size={14} aria-hidden />Copy link to this theme</button>
+        <div id={menuId} role="group" aria-label="Appearance" className="animate-drawer absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-2xl border border-line bg-tile p-1.5 text-ink shadow-[var(--shadow-lift)]">
+          {OPTIONS.map(({ id, label, icon: OptionIcon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => { setThemeMode(id); setOpen(false); trigger.current?.focus(); }}
+              className={cn("press flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold", mode === id ? "bg-brand-wash text-brand" : "hover:bg-grout")}
+            >
+              <OptionIcon className="size-4 shrink-0" aria-hidden />
+              <span className="flex-1">{label}</span>
+              {mode === id && <Check className="size-4" aria-hidden />}
+            </button>
+          ))}
         </div>
       )}
     </div>

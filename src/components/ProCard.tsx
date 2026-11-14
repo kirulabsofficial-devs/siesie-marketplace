@@ -1,30 +1,68 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight, BadgeCheck, MapPin, Star } from "lucide-react";
-import type { Worker } from "../data/types";
+import { ArrowRight, BadgeCheck, MapPin, Star } from "lucide-react";
+import type { ServiceId, Worker } from "../data/types";
 import { SERVICES } from "../config";
 import { SERVICE_PHOTOS } from "../data/serviceData";
 import { formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
 import { priceFrom } from "../lib/pricing";
+import { cn } from "../lib/cn";
 import { Avatar, FavoriteButton } from "./ui";
+import { ServiceIcon } from "./ServiceRail";
+
+/**
+ * Intentional stand-in for a missing photo: the service's icon on a quiet tiled
+ * ground, with a line saying why. Never a broken-image icon or an empty box.
+ */
+export function PhotoPlaceholder({ service, label = "Portfolio photos coming soon", className }: { service: ServiceId; label?: string; className?: string }) {
+  return (
+    <div className={cn("photo-placeholder", className)} role="img" aria-label={`${SERVICES[service].label}: ${label}`}>
+      <span className="photo-placeholder-icon"><ServiceIcon service={service} size={26} /></span>
+      <span className="photo-placeholder-label">{label}</span>
+    </div>
+  );
+}
+
+/** The photo that best represents a pro: their own portfolio first, then their service's photo. */
+export function workerCoverPhoto(worker: Worker): string | undefined {
+  const first = worker.portfolio[0];
+  return first?.src || (first ? SERVICE_PHOTOS[first.id] : undefined) || SERVICE_PHOTOS[`svc-${worker.services[0]}`];
+}
 
 export function ProCard({ worker, rating, reviews, distanceKm }: { worker: Worker; rating: number | null; reviews: number; distanceKm?: number | null }) {
   const { location } = useGeoState();
   const service = worker.services[0];
-  const photo = worker.portfolio[0]?.src || SERVICE_PHOTOS[worker.portfolio[0]?.id] || SERVICE_PHOTOS[`svc-${service}`];
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = photoFailed ? undefined : workerCoverPhoto(worker);
   const resolvedDistance = distanceKm !== undefined ? distanceKm : location ? workerDistanceKm(worker, location) : null;
   const distText = formatDistance(resolvedDistance);
+  const profile = `/workers/${worker.id}`;
   return (
     <article className="pro-card">
       <div className="pro-card-photo">
-        <img src={photo} alt={`${SERVICES[service].label} portfolio from ${worker.name}`} loading="lazy" decoding="async" />
-        <span className="pro-card-verified"><BadgeCheck size={14} aria-hidden /> Verified pro</span>
+        {photo ? <img src={photo} alt={`${SERVICES[service].label} work by ${worker.name}`} loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} /> : <PhotoPlaceholder service={service} />}
+        {worker.verification === "verified" && <span className="pro-card-verified"><BadgeCheck size={14} aria-hidden /> Ghana Card verified</span>}
         <div className="pro-card-favorite"><FavoriteButton id={worker.id} size="md" /></div>
       </div>
       <div className="pro-card-body">
-        <div className="pro-card-meta"><span>{SERVICES[service].label}</span><span className="pro-card-rating"><Star size={13} aria-hidden />{rating === null ? "New pro" : <>{rating.toFixed(1)} <span>({reviews})</span></>}</span></div>
-        <div className="pro-card-person"><Avatar name={worker.name} id={worker.id} size="sm" /><div><h3><Link to={`/workers/${worker.id}`}>{worker.name}</Link></h3><p><MapPin size={12} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</p></div></div>
-        <p className="pro-card-bio">{worker.bio}</p>
-        <div className="pro-card-bottom"><p><span>Starting from</span><strong>{priceFrom(worker)}</strong><small className="pro-price-unit"> {worker.pricing.unit}</small></p><Link to={`/workers/${worker.id}`} aria-label={`View ${worker.name}'s profile`} className="pro-card-link"><ArrowUpRight size={20} aria-hidden /></Link></div>
+        <div className="pro-card-person">
+          <Avatar name={worker.name} id={worker.id} size="md" />
+          <div>
+            <h3><Link to={profile} className="pro-card-name">{worker.name}</Link></h3>
+            <p className="pro-card-service">{SERVICES[service].worker}{worker.yearsExperience ? ` · ${worker.yearsExperience} yrs` : ""}</p>
+          </div>
+        </div>
+        <p className="pro-card-meta">
+          <span><MapPin size={14} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</span>
+          <span className="pro-card-rating">
+            {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><Star size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
+          </span>
+        </p>
+        <p className="pro-card-bio">{worker.bio || "This pro hasn't written an introduction yet."}</p>
+        <div className="pro-card-bottom">
+          <p><span>Starting from</span><strong className="figure">{priceFrom(worker)}</strong> <small>{worker.pricing.unit}</small></p>
+          <span className="pro-card-link" aria-hidden>View<ArrowRight size={16} /></span>
+        </div>
       </div>
     </article>
   );

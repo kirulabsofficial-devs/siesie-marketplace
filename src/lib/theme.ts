@@ -1,65 +1,74 @@
 import { useSyncExternalStore } from "react";
-import { LIVE_BACKEND } from "../data/runtime";
 
 /*
- * Prototype colour themes, for comparing palettes with testers.
+ * Light and dark mode.
  *
- * The default theme is Sage, set on <html data-theme="sage"> in index.html so
- * every build, the live one included, opens in it. The original Siesie navy is
- * the bare stylesheet and needs no attribute; every other theme sets
- * <html data-theme="…"> and is defined in styles/themes.css.
- * The live build never reads or changes the theme.
+ * The visitor picks light, dark or "system" (follow the device). index.html applies the
+ * saved choice before the first paint so the page never flashes the wrong mode; this
+ * module keeps <html data-mode> and the browser's theme colour in step afterwards,
+ * including when the device switches while the page is open.
  */
 
-export type ThemeId = "siesie" | "olive" | "cyprus" | "sage" | "forest";
+export type ThemeMode = "light" | "dark" | "system";
+export type ResolvedMode = "light" | "dark";
 
-export const THEMES: { id: ThemeId; name: string; note: string; swatches: string[]; chrome: string }[] = [
-  { id: "sage", name: "Sage & Beige", note: "Current theme", swatches: ["#3a523b", "#4d694e", "#fff3d5"], chrome: "#3a523b" },
-  { id: "siesie", name: "Siesie Navy", note: "Original navy", swatches: ["#142e43", "#244d68", "#f1f5f9"], chrome: "#142e43" },
-  { id: "olive", name: "Olive & Cream", note: "Dark olive green with cream", swatches: ["#3e4f21", "#556b2f", "#fffdd0"], chrome: "#3e4f21" },
-  { id: "cyprus", name: "Cyprus & Sand", note: "Deep teal with sand dune", swatches: ["#00332f", "#004643", "#f0ede5"], chrome: "#00332f" },
-  { id: "forest", name: "Forest & Tan", note: "Forest and sage with warm tan", swatches: ["#0c3b2e", "#6d9773", "#bb8a52"], chrome: "#0c3b2e" },
-];
+const KEY = "siesie.mode";
+/** Browser chrome colour per mode: the page canvas, so the address bar blends in. */
+const CHROME: Record<ResolvedMode, string> = { light: "#faf7f0", dark: "#121512" };
 
-const DEFAULT_THEME: ThemeId = "sage";
-const BARE_THEME: ThemeId = "siesie";
-const KEY = "siesie.theme";
-const isTheme = (value: unknown): value is ThemeId => THEMES.some((t) => t.id === value);
+const isMode = (value: unknown): value is ThemeMode => value === "light" || value === "dark" || value === "system";
+const media = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-let current: ThemeId = DEFAULT_THEME;
+function saved(): ThemeMode {
+  try {
+    const value = localStorage.getItem(KEY);
+    return isMode(value) ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+
+let mode: ThemeMode = typeof window === "undefined" ? "system" : saved();
+let snapshot = { mode, resolved: resolve(mode) };
 const listeners = new Set<() => void>();
 
-export function applyTheme(id: ThemeId) {
-  if (LIVE_BACKEND) return;
-  current = id;
+function resolve(m: ThemeMode): ResolvedMode {
+  if (m !== "system") return m;
+  return media?.matches ? "dark" : "light";
+}
+
+function apply() {
+  const resolved = resolve(mode);
   const root = document.documentElement;
-  if (id === BARE_THEME) delete root.dataset.theme;
-  else root.dataset.theme = id;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEMES.find((t) => t.id === id)!.chrome);
-  try { localStorage.setItem(KEY, id); } catch { /* storage may be disabled */ }
-  listeners.forEach((l) => l());
-}
-
-/** Runs before the first render so the page never flashes the default theme. A `?theme=` link wins over the saved choice. */
-export function initTheme() {
-  if (LIVE_BACKEND) return;
-  let id: string | null = new URLSearchParams(location.search).get("theme");
-  if (!isTheme(id)) {
-    try { id = localStorage.getItem(KEY); } catch { id = null; }
+  root.dataset.mode = resolved;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", CHROME[resolved]);
+  if (snapshot.mode !== mode || snapshot.resolved !== resolved) {
+    snapshot = { mode, resolved };
+    listeners.forEach((l) => l());
   }
-  if (isTheme(id)) applyTheme(id);
 }
 
-/** A link that opens the prototype on the current page in the given theme. */
-export function themeLink(id: ThemeId) {
-  const url = new URL(location.href);
-  url.searchParams.set("theme", id);
-  return url.toString();
+export function setThemeMode(next: ThemeMode) {
+  mode = next;
+  try {
+    if (next === "system") localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, next);
+  } catch {
+    /* storage may be disabled: the choice still holds for this visit */
+  }
+  apply();
 }
 
-export function useTheme(): ThemeId {
+/** Runs before React renders. Also follows the device while "system" is chosen. */
+export function initTheme() {
+  apply();
+  media?.addEventListener?.("change", () => { if (mode === "system") apply(); });
+}
+
+export function useThemeMode(): { mode: ThemeMode; resolved: ResolvedMode } {
   return useSyncExternalStore(
     (l) => { listeners.add(l); return () => listeners.delete(l); },
-    () => current,
+    () => snapshot,
+    () => snapshot,
   );
 }

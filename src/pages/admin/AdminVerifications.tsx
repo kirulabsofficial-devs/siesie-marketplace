@@ -33,7 +33,7 @@ export function AdminVerifications() {
         {worker.verification === "pending" && <div className="mt-5 flex flex-col gap-4">
           <p className="text-sm text-ink-soft">Sample applicants may have no document images. Request a resubmission when evidence is missing.</p>
           <Field label="Review note" hint="Required for rejection. Tell the worker exactly what to correct.">{(p) => <textarea {...p} className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} />}</Field>
-          <label className="press flex items-start gap-3 rounded-xl bg-grout p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4.5 accent-[var(--color-cobalt-bright)]" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I reviewed the submitted documents and the identity matches.</span></label>
+          <label className="press flex items-start gap-3 rounded-xl bg-grout p-3 text-sm"><input type="checkbox" className="mt-0.5 size-4.5 accent-[var(--color-brand)]" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I reviewed the submitted documents and the identity matches.</span></label>
           <div className="flex flex-wrap gap-2"><Button disabled={!checked || !worker.ghanaCard?.frontPhoto || !worker.ghanaCard?.selfie} onClick={() => decide(true)}>Approve worker</Button><Button variant="danger" disabled={note.trim().length < 10} onClick={() => decide(false)}>Request corrections</Button></div>
         </div>}
         {worker.verification !== "pending" && <p className="mt-5">Status: <strong>{worker.verification}</strong>. {worker.verificationNote}</p>}

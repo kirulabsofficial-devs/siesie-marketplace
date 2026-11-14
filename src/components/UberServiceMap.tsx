@@ -75,7 +75,7 @@ interface UberServiceMapProps {
 }
 
 const GOOGLE_ZOOM_LIMITS = { min: 6, max: 19 };
-const controlButton = "press grid size-10 cursor-pointer place-items-center rounded-full border border-slate-200/90 bg-white/95 text-ink shadow-md backdrop-blur-md hover:bg-white disabled:opacity-45";
+const controlButton = "press grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong/90 bg-tile/95 text-ink shadow-md backdrop-blur-md hover:bg-tile disabled:opacity-45";
 
 export function resolveWorkerProfession(
   worker: Worker,
@@ -279,11 +279,11 @@ export function UberServiceMap({
       )}
     >
       {/* Top Status & Discovery Control Bar */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dde6ec] bg-white/95 px-3.5 py-2.5 backdrop-blur-md sm:px-5 sm:py-3">
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dde6ec] bg-tile/95 px-3.5 py-2.5 backdrop-blur-md sm:px-5 sm:py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="relative flex size-2.5 shrink-0">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-emerald-600" />
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-celadon opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-celadon-fill" />
           </span>
           <div className="min-w-0">
             <p className="truncate text-xs font-extrabold text-ink sm:text-sm" aria-live="polite">
@@ -302,7 +302,7 @@ export function UberServiceMap({
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {/* Discovery radius selector (Default 2 km) */}
           <label className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-grout-deep bg-tile-dim px-3 text-xs font-bold text-ink-mid">
-            <Compass className="size-3.5 text-cobalt" aria-hidden />
+            <Compass className="size-3.5 text-brand" aria-hidden />
             <span className="sr-only">Search radius</span>
             <select
               aria-label="Search radius"
@@ -323,7 +323,7 @@ export function UberServiceMap({
             aria-label="Map location area"
             value={selectedArea || userLocation?.area || "East Legon"}
             onChange={(e) => onSelectManualArea(e.target.value)}
-            className="min-h-9 cursor-pointer rounded-full border border-grout-deep bg-white px-3 text-xs font-bold text-ink hover:bg-tile-dim"
+            className="min-h-9 cursor-pointer rounded-full border border-grout-deep bg-tile px-3 text-xs font-bold text-ink hover:bg-tile-dim"
           >
             {AREAS.filter((a) => a !== "Other").map((a) => (
               <option key={a} value={a}>
@@ -336,7 +336,7 @@ export function UberServiceMap({
             type="button"
             onClick={onRequestLocation}
             disabled={geoStatus === "locating"}
-            className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cobalt-wash px-3 text-xs font-bold text-cobalt hover:bg-cobalt-edge/70 disabled:opacity-50"
+            className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-brand-wash px-3 text-xs font-bold text-brand hover:bg-brand-edge/70 disabled:opacity-50"
           >
             <LocateFixed className="size-3.5" aria-hidden />
             {geoStatus === "locating" ? "Locating…" : userLocation?.source === "gps" ? "GPS active" : "Use my GPS"}
@@ -348,13 +348,13 @@ export function UberServiceMap({
       {(geoStatus === "denied" || geoStatus === "unavailable" || geoStatus === "error") && geoError && (
         <div
           role="status"
-          className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-cobalt-edge bg-cobalt-wash/90 px-3.5 py-2 text-xs font-semibold text-ink-mid sm:px-5"
+          className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand-edge bg-brand-wash/90 px-3.5 py-2 text-xs font-semibold text-ink-mid sm:px-5"
         >
           <span>{geoError}</span>
           <button
             type="button"
             onClick={onRequestLocation}
-            className="font-bold text-cobalt underline underline-offset-2 hover:text-ink"
+            className="font-bold text-brand underline underline-offset-2 hover:text-ink"
           >
             Try GPS again
           </button>
@@ -412,7 +412,7 @@ export function UberServiceMap({
                 onSearchHere(movedTo);
                 setMovedTo(null);
               }}
-              className="press animate-rise pointer-events-auto inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-ink px-4 text-xs font-extrabold text-white shadow-[0_10px_26px_-8px_rgba(20,46,67,0.6)] hover:bg-cobalt"
+              className="press animate-rise pointer-events-auto inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-ink px-4 text-xs font-extrabold text-canvas shadow-[0_10px_26px_-8px_rgba(20,46,67,0.6)] hover:bg-brand-hover"
             >
               <ScanSearch className="size-4" aria-hidden />
               Search this area
@@ -442,7 +442,7 @@ export function UberServiceMap({
             onClick={handleRecenter}
             aria-label="Center map on my location"
             title="Center map on my location"
-            className={cn(controlButton, "text-cobalt")}
+            className={cn(controlButton, "text-brand")}
           >
             <LocateFixed className="size-4.5" aria-hidden />
           </button>
@@ -474,7 +474,7 @@ export function UberServiceMap({
               aria-pressed={satellite}
               title={satellite ? "Street map" : "Satellite"}
               className={satellite
-                ? "press grid size-10 cursor-pointer place-items-center rounded-full border border-cobalt-bright bg-cobalt-bright text-white shadow-md hover:bg-cobalt"
+                ? "press grid size-10 cursor-pointer place-items-center rounded-full border border-brand bg-brand-fill text-white shadow-md hover:bg-brand-hover"
                 : controlButton}
             >
               <Layers className="size-4.5" aria-hidden />
@@ -493,12 +493,12 @@ export function UberServiceMap({
                 key={item.w.id}
                 type="button"
                 onClick={() => handleSelect(item)}
-                className="press inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 py-1 pr-3.5 pl-1.5 text-left text-xs shadow-md backdrop-blur-md hover:border-cobalt-bright"
+                className="press inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-full border border-line-strong/90 bg-tile/95 py-1 pr-3.5 pl-1.5 text-left text-xs shadow-md backdrop-blur-md hover:border-brand"
               >
                 <img
                   src={item.avatarUrl}
                   alt=""
-                  className="size-8 rounded-full object-cover ring-1 ring-slate-200"
+                  className="size-8 rounded-full object-cover ring-1 ring-line-strong"
                 />
                 <span>
                   <strong className="block text-ink">{item.w.name}</strong>
@@ -517,7 +517,7 @@ export function UberServiceMap({
             data-map-interactive="true"
             role="dialog"
             aria-label={`Selected professional: ${selectedWorker.w.name}`}
-            className={cn("animate-rise absolute inset-x-3 z-30 mx-auto max-w-xl rounded-[18px] border border-slate-200/95 bg-white/98 p-4 shadow-[0_20px_50px_-15px_rgba(20,46,67,0.45)] backdrop-blur-xl sm:inset-x-4 sm:p-5", onGoogle ? "bottom-8 sm:bottom-9" : "bottom-3 sm:bottom-4")}
+            className={cn("animate-rise absolute inset-x-3 z-30 mx-auto max-w-xl rounded-[18px] border border-line-strong/95 bg-tile/98 p-4 shadow-[0_20px_50px_-15px_rgba(20,46,67,0.45)] backdrop-blur-xl sm:inset-x-4 sm:p-5", onGoogle ? "bottom-8 sm:bottom-9" : "bottom-3 sm:bottom-4")}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3.5">
@@ -525,9 +525,9 @@ export function UberServiceMap({
                   <img
                     src={selectedWorker.avatarUrl}
                     alt={selectedWorker.w.name}
-                    className="size-14 rounded-full border-2 border-cobalt-bright/20 object-cover shadow-sm sm:size-16"
+                    className="size-14 rounded-full border-2 border-brand/20 object-cover shadow-sm sm:size-16"
                   />
-                  <span className="absolute -right-0.5 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-full border-2 border-white bg-emerald-600" />
+                  <span className="absolute -right-0.5 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-full border-2 border-white bg-celadon-fill" />
                 </div>
 
                 <div className="min-w-0">
@@ -536,24 +536,24 @@ export function UberServiceMap({
                       {selectedWorker.w.name}
                     </h3>
                     <VerifiedBadge status={selectedWorker.w.verification} compact />
-                    <span className="inline-flex items-center gap-1 rounded-full bg-celadon-wash px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-celadon-wash px-2 py-0.5 text-[11px] font-bold text-celadon-deep">
                       <Radio className="size-3" aria-hidden />
                       Available now
                     </span>
                   </div>
 
-                  <p className="mt-0.5 text-xs font-bold text-cobalt sm:text-sm">
+                  <p className="mt-0.5 text-xs font-bold text-brand sm:text-sm">
                     {selectedWorker.profession.roleLabel} · {selectedWorker.profession.serviceLabel}
                   </p>
 
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                     <Stars value={selectedWorker.stats.rating} count={selectedWorker.stats.reviews} />
                     <span className="inline-flex items-center gap-1 font-semibold text-ink-mid">
-                      <MapPin className="size-3.5 text-cobalt" aria-hidden />
+                      <MapPin className="size-3.5 text-brand" aria-hidden />
                       {formatDistance(selectedWorker.distanceKm)} ({selectedWorker.w.baseArea})
                     </span>
                     <span className="inline-flex items-center gap-1 font-semibold text-ink-soft">
-                      <Clock className="size-3.5 text-emerald-600" aria-hidden />
+                      <Clock className="size-3.5 text-celadon-deep" aria-hidden />
                       ~{estimatedMinutes} min away
                     </span>
                   </div>
@@ -581,7 +581,7 @@ export function UberServiceMap({
                   Availability: <strong className="font-semibold text-ink-mid">{selectedWorker.w.availability.note || "Available today"}</strong>
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 font-bold text-cobalt">
+              <span className="inline-flex items-center gap-1 font-bold text-brand">
                 <ShieldCheck className="size-3.5" aria-hidden />
                 Escrow protected
               </span>
@@ -591,14 +591,14 @@ export function UberServiceMap({
               <button
                 type="button"
                 onClick={() => handleRequestService(selectedWorker.w, selectedWorker.profession.serviceId)}
-                className="press sheen inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cobalt-bright px-5 text-xs font-extrabold text-white shadow-[var(--shadow-cobalt)] hover:bg-cobalt sm:text-sm"
+                className="press sheen inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand-fill px-5 text-xs font-extrabold text-white shadow-[var(--shadow-brand)] hover:bg-brand-hover sm:text-sm"
               >
                 Request service
                 <ArrowRight className="size-4" aria-hidden />
               </button>
               <Link
                 to={`/workers/${selectedWorker.w.id}`}
-                className="press inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-grout-deep bg-white px-4 text-xs font-bold text-ink hover:bg-tile-dim sm:text-sm"
+                className="press inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 text-xs font-bold text-ink hover:bg-tile-dim sm:text-sm"
               >
                 View profile
               </Link>
@@ -611,7 +611,7 @@ export function UberServiceMap({
           <div
             data-map-interactive="true"
             role="status"
-            className={cn("absolute inset-x-4 z-20 mx-auto max-w-md rounded-2xl border border-slate-200 bg-white/96 p-5 text-center shadow-lg backdrop-blur-md", onGoogle ? "bottom-9" : "bottom-4")}
+            className={cn("absolute inset-x-4 z-20 mx-auto max-w-md rounded-2xl border border-line-strong bg-tile/96 p-5 text-center shadow-lg backdrop-blur-md", onGoogle ? "bottom-9" : "bottom-4")}
           >
             <p className="text-sm font-extrabold text-ink">
               No available professionals within {radiusKm} km
@@ -626,7 +626,7 @@ export function UberServiceMap({
                 <button
                   type="button"
                   onClick={() => onChangeRadiusKm(15)}
-                  className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-cobalt-bright px-4 text-xs font-bold text-white shadow-xs hover:bg-cobalt"
+                  className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-brand-fill px-4 text-xs font-bold text-white shadow-xs hover:bg-brand-hover"
                 >
                   Expand radius to 15 km
                 </button>
@@ -635,7 +635,7 @@ export function UberServiceMap({
                 <button
                   type="button"
                   onClick={onClearFilters}
-                  className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-grout-deep bg-white px-4 text-xs font-bold text-ink hover:bg-tile-dim"
+                  className="press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 text-xs font-bold text-ink hover:bg-tile-dim"
                 >
                   Show all professions
                 </button>

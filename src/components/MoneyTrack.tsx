@@ -18,7 +18,7 @@ const STATE_STYLE: Record<EscrowState, { fill: string; rail: string; icon: typeo
   held: { fill: "bg-ochre text-ink border-2 border-ochre", rail: "bg-ochre", icon: Lock, label: "Held" },
   disputed: { fill: "bg-kiln text-tile border-2 border-kiln", rail: "bg-kiln", icon: Pause, label: "Frozen" },
   released: { fill: "bg-celadon text-tile border-2 border-celadon", rail: "bg-celadon", icon: Check, label: "Released" },
-  refunded: { fill: "bg-cobalt text-tile border-2 border-cobalt", rail: "bg-transparent", icon: Undo2, label: "Refunded" },
+  refunded: { fill: "bg-brand-fill text-tile border-2 border-brand", rail: "bg-transparent", icon: Undo2, label: "Refunded" },
   split: { fill: "bg-celadon text-tile border-2 border-celadon", rail: "bg-celadon", icon: Check, label: "Split" },
 };
 
@@ -33,17 +33,17 @@ export interface MoneyTrackProps {
   split?: { toWorker: number; toCustomer: number };
   caption?: React.ReactNode;
   size?: "md" | "lg";
-  onCobalt?: boolean;
+  onBrand?: boolean;
   className?: string;
 }
 
-export function MoneyTrack({ state, amount, workerName, customerLabel = "You", split, caption, size = "md", onCobalt, className }: MoneyTrackProps) {
+export function MoneyTrack({ state, amount, workerName, customerLabel = "You", split, caption, size = "md", onBrand, className }: MoneyTrackProps) {
   const style = STATE_STYLE[state];
   const station: Station = state === "unpaid" || state === "refunded" ? 0 : state === "released" || state === "split" ? 2 : 1;
   const slot = size === "lg" ? "size-14 sm:size-16" : "size-12";
   const Icon = style.icon;
-  const muted = onCobalt ? "text-tile/70" : "text-ink-soft";
-  const strong = onCobalt ? "text-tile" : "text-ink";
+  const muted = onBrand ? "text-tile/70" : "text-ink-soft";
+  const strong = onBrand ? "text-tile" : "text-ink";
 
   const stationAmount = (i: Station) => {
     if (state === "split" && split) {
@@ -67,7 +67,7 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
       >
         <div className={cn("relative", size === "lg" ? "h-14 sm:h-16" : "h-12")}>
           {/* grout line */}
-          <div className={cn("absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full", onCobalt ? "bg-tile/25" : "bg-grout-deep")} />
+          <div className={cn("absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full", onBrand ? "bg-tile/25" : "bg-grout-deep")} />
           {/* path the money has travelled */}
           <div
             className={cn("absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full transition-[width,background-color] duration-700 ease-[var(--ease-set)]", style.rail)}
@@ -80,7 +80,7 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
               className={cn(
                 "absolute top-0 -translate-x-1/2 rounded-[var(--radius-tile)] border-2 border-dashed",
                 slot,
-                onCobalt ? "border-tile/35 bg-cobalt" : "border-grout-deep bg-tile-dim",
+                onBrand ? "border-tile/35 bg-brand-fill" : "border-grout-deep bg-tile-dim",
               )}
               style={{ left }}
             />
@@ -109,7 +109,7 @@ export function MoneyTrack({ state, amount, workerName, customerLabel = "You", s
           );
         })}
       </div>
-      {caption && <p className={cn("mt-3 text-[0.9375rem]", onCobalt ? "text-tile/85" : "text-ink-soft")}>{caption}</p>}
+      {caption && <p className={cn("mt-3 text-[0.9375rem]", onBrand ? "text-tile/85" : "text-ink-soft")}>{caption}</p>}
     </div>
   );
 }
@@ -136,7 +136,7 @@ export function MoneyGlyph({ state, className }: { state: EscrowState; className
   const filled: Station[] = state === "unpaid" ? [] : state === "refunded" ? [0] : state === "released" ? [2] : state === "split" ? [0, 2] : [1];
   const color = (i: Station) => {
     if (!filled.includes(i)) return "bg-tile border border-grout-deep";
-    if (state === "split" && i === 0) return "bg-cobalt";
+    if (state === "split" && i === 0) return "bg-brand-fill";
     return style.fill.split(" ")[0];
   };
   return (

@@ -7,7 +7,6 @@ import { refreshSession, resetDemo, signIn, signOut, useDb, useSessionState } fr
 import { useToast } from "./Toast";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
 import { Dialog } from "./ui";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 
 const HOME: Record<Role, string> = { customer: "/jobs", worker: "/work", admin: "/admin" };
 const roles = [
@@ -47,8 +46,7 @@ export function DemoBar() {
             <button className="prototype-switch" onClick={() => setOpen(true)} disabled={pending}>Switch view <ArrowUpRight size={14} /></button>
             <button className="prototype-icon" aria-label="Reset local demo journeys" title="Reset local demo journeys" onClick={() => { if (confirm("Reset bookings and profiles in this browser? Messages and your session will be kept.")) { resetDemo(); navigate(HOME[session.role]); toast("Local demo journeys reset. Messages kept."); } }}><RotateCcw size={15} /></button>
             <button className="prototype-icon" aria-label="Log out of prototype" title="Log out" disabled={pending} onClick={() => void signOut()}><LogOut size={15} /></button>
-            <ThemeSwitcher />
-          </> : <><span className="prototype-view-label">View prototype as</span>{roles.map((r) => <button key={r.role} aria-label={`View prototype as ${r.label.toLowerCase()}`} disabled={!ready || pending} onClick={() => void enter(r.role)}>{r.label}<ArrowUpRight size={12} aria-hidden /></button>)}<ThemeSwitcher /></>}
+          </> : <><span className="prototype-view-label">View prototype as</span>{roles.map((r) => <button key={r.role} aria-label={`View prototype as ${r.label.toLowerCase()}`} disabled={!ready || pending} onClick={() => void enter(r.role)}>{r.label}<ArrowUpRight size={12} aria-hidden /></button>)}</>}
         </div>
       </div>
       {error && <div className="prototype-connection" role="alert">{error}<button onClick={() => void refreshSession()}>Retry</button></div>}

@@ -44,7 +44,7 @@ export function PrivacyPolicy() {
 
       {/* Hero Header */}
       <header className="mb-10">
-        <div className="inline-flex items-center gap-2 rounded-full bg-celadon-wash px-3 py-1 text-xs font-extrabold text-emerald-800">
+        <div className="inline-flex items-center gap-2 rounded-full bg-celadon-wash px-3 py-1 text-xs font-extrabold text-celadon-deep">
           <Shield className="size-3.5" aria-hidden />
           <span>Your Privacy</span>
         </div>
@@ -57,7 +57,7 @@ export function PrivacyPolicy() {
           <span aria-hidden className="text-grout-deep">·</span>
           <span>Dekiru Company Limited (d/b/a Kirulabs)</span>
           <span aria-hidden className="text-grout-deep">·</span>
-          <Link to="/terms" className="font-bold text-cobalt hover:underline">
+          <Link to="/terms" className="font-bold text-brand hover:underline">
             View Terms of Service
           </Link>
         </div>
@@ -71,7 +71,7 @@ export function PrivacyPolicy() {
 
         <ul className="mt-4 list-disc pl-6 space-y-2 text-sm text-ink-soft">
           <li>
-            Visit our website at <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie.app</a> or any website of ours that links to this Privacy Notice
+            Visit our website at <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline">https://siesie.app</a> or any website of ours that links to this Privacy Notice
           </li>
           <li>
             Download and use our mobile application (<strong>Siesie</strong>), or any other application of ours that links to this Privacy Notice
@@ -82,15 +82,15 @@ export function PrivacyPolicy() {
           <li>Engage with us in other related ways, including any marketing or events</li>
         </ul>
 
-        <div className="mt-6 rounded-2xl border border-slate-100 bg-grout/60 p-4 text-sm text-ink-soft">
-          <strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. We are responsible for making decisions about how your personal information is processed. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <a href="mailto:selasidzeamesi82@gmail.com" className="font-bold text-cobalt hover:underline">selasidzeamesi82@gmail.com</a>.
+        <div className="mt-6 rounded-2xl border border-line bg-grout/60 p-4 text-sm text-ink-soft">
+          <strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. We are responsible for making decisions about how your personal information is processed. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <a href="mailto:selasidzeamesi82@gmail.com" className="font-bold text-brand hover:underline">selasidzeamesi82@gmail.com</a>.
         </div>
       </Tile>
 
       {/* Summary of Key Points */}
       <Tile className="mb-8 p-6 sm:p-8">
         <div className="flex items-center gap-2">
-          <UserCheck className="size-5 text-cobalt-bright" aria-hidden />
+          <UserCheck className="size-5 text-brand" aria-hidden />
           <h2 className="text-lg font-bold text-ink sm:text-xl">Summary of Key Points</h2>
         </div>
         <p className="mt-2 text-xs italic text-ink-soft sm:text-sm">
@@ -98,65 +98,65 @@ export function PrivacyPolicy() {
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2 text-xs sm:text-sm">
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">What personal information do we process?</p>
             <p className="mt-1 text-ink-soft">
               When you visit, use, or navigate our Services, we may process personal information depending on how you interact with us and the Services, the choices you make, and the products and features you use.{" "}
-              <a href="#infocollect" className="font-bold text-cobalt hover:underline">Learn more</a>.
+              <a href="#infocollect" className="font-bold text-brand hover:underline">Learn more</a>.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">Do we process sensitive personal information?</p>
             <p className="mt-1 text-ink-soft">
               We do not process sensitive personal information (such as racial or ethnic origins, sexual orientation, or religious beliefs).
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">Do we collect information from third parties?</p>
             <p className="mt-1 text-ink-soft">
               We do not collect any information from third parties.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">How do we process your information?</p>
             <p className="mt-1 text-ink-soft">
               To provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law.{" "}
-              <a href="#infouse" className="font-bold text-cobalt hover:underline">Learn more</a>.
+              <a href="#infouse" className="font-bold text-brand hover:underline">Learn more</a>.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">When and with whom do we share personal information?</p>
             <p className="mt-1 text-ink-soft">
               We may share information in specific situations and with specific third parties (e.g. business transfers, partner offer walls).{" "}
-              <a href="#whoshare" className="font-bold text-cobalt hover:underline">Learn more</a>.
+              <a href="#whoshare" className="font-bold text-brand hover:underline">Learn more</a>.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">How do we keep your information safe?</p>
             <p className="mt-1 text-ink-soft">
               We have organizational and technical security measures in place designed to protect your personal information.{" "}
-              <a href="#infosafe" className="font-bold text-cobalt hover:underline">Learn more</a>.
+              <a href="#infosafe" className="font-bold text-brand hover:underline">Learn more</a>.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">What are your privacy rights?</p>
             <p className="mt-1 text-ink-soft">
               Depending on where you reside, you have rights regarding your personal information, including review, updates, or deletion.{" "}
-              <a href="#privacyrights" className="font-bold text-cobalt hover:underline">Learn more</a>.
+              <a href="#privacyrights" className="font-bold text-brand hover:underline">Learn more</a>.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-tile-dim p-4">
+          <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">How do you exercise your rights?</p>
             <p className="mt-1 text-ink-soft">
               The easiest way to exercise your rights is by submitting a{" "}
-              <a href="https://app.termly.io/dsar/d5a246f0-d920-4701-ad92-36634ecea277" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">
+              <a href="https://app.termly.io/dsar/d5a246f0-d920-4701-ad92-36634ecea277" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline">
                 data subject access request
               </a>, or by contacting us.
             </p>
@@ -173,7 +173,7 @@ export function PrivacyPolicy() {
               <li key={sec.id}>
                 <a
                   href={`#${sec.id}`}
-                  className="press inline-flex items-center rounded-lg px-2 py-1.5 text-ink-mid hover:bg-grout hover:text-cobalt"
+                  className="press inline-flex items-center rounded-lg px-2 py-1.5 text-ink-mid hover:bg-grout hover:text-brand"
                 >
                   {sec.title}
                 </a>
@@ -219,7 +219,7 @@ export function PrivacyPolicy() {
               <h4 className="pt-2 font-bold text-ink">Payment Data</h4>
               <p>
                 We may collect data necessary to process your payment if you choose to make purchases, such as your payment instrument number, and the security code associated with your payment instrument. All payment data is handled and stored by <strong>Paystack</strong>. You may find their privacy notice here:{" "}
-                <a href="https://paystack.com/privacy/merchant#Privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline inline-flex items-center gap-1">
+                <a href="https://paystack.com/privacy/merchant#Privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">
                   https://paystack.com/privacy/merchant#Privacy <ExternalLink className="size-3" aria-hidden />
                 </a>.
               </p>
@@ -379,7 +379,7 @@ export function PrivacyPolicy() {
                 Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.
               </p>
               <p>
-                If you have questions or comments about your privacy rights, you may email us at <a href="mailto:selasidzeamesi82@gmail.com" className="font-bold text-cobalt hover:underline">selasidzeamesi82@gmail.com</a>.
+                If you have questions or comments about your privacy rights, you may email us at <a href="mailto:selasidzeamesi82@gmail.com" className="font-bold text-brand hover:underline">selasidzeamesi82@gmail.com</a>.
               </p>
             </div>
           </Tile>
@@ -418,7 +418,7 @@ export function PrivacyPolicy() {
               </ul>
               <p>
                 If you believe we are unlawfully processing your personal information, you have the right to submit a complaint about a breach of the Australian Privacy Principles to the{" "}
-                <a href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline inline-flex items-center gap-1">
+                <a href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline inline-flex items-center gap-1">
                   Office of the Australian Information Commissioner <ExternalLink className="size-3" aria-hidden />
                 </a>.
               </p>
@@ -427,15 +427,15 @@ export function PrivacyPolicy() {
               <p>
                 At any time, you have the right to request access to or correction of your personal information. You can make such a request by contacting us. If you are unsatisfied with the manner in which we address any complaint with regard to our processing of personal information, you can contact the office of the regulator:
               </p>
-              <div className="rounded-xl border border-slate-100 bg-grout/60 p-4 text-xs sm:text-sm text-ink-soft space-y-1">
+              <div className="rounded-xl border border-line bg-grout/60 p-4 text-xs sm:text-sm text-ink-soft space-y-1">
                 <p className="font-bold text-ink">
-                  <a href="https://inforegulator.org.za/" target="_blank" rel="noopener noreferrer" className="text-cobalt hover:underline">
+                  <a href="https://inforegulator.org.za/" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
                     The Information Regulator (South Africa)
                   </a>
                 </p>
-                <p>General enquiries: <a href="mailto:enquiries@inforegulator.org.za" className="text-cobalt hover:underline">enquiries@inforegulator.org.za</a></p>
+                <p>General enquiries: <a href="mailto:enquiries@inforegulator.org.za" className="text-brand hover:underline">enquiries@inforegulator.org.za</a></p>
                 <p>
-                  Complaints (complete POPIA/PAIA form 5): <a href="mailto:PAIAComplaints@inforegulator.org.za" className="text-cobalt hover:underline">PAIAComplaints@inforegulator.org.za</a> &amp; <a href="mailto:POPIAComplaints@inforegulator.org.za" className="text-cobalt hover:underline">POPIAComplaints@inforegulator.org.za</a>
+                  Complaints (complete POPIA/PAIA form 5): <a href="mailto:PAIAComplaints@inforegulator.org.za" className="text-brand hover:underline">PAIAComplaints@inforegulator.org.za</a> &amp; <a href="mailto:POPIAComplaints@inforegulator.org.za" className="text-brand hover:underline">POPIAComplaints@inforegulator.org.za</a>
                 </p>
               </div>
             </div>
@@ -464,14 +464,14 @@ export function PrivacyPolicy() {
             <div className="mt-4 space-y-3">
               <p>
                 If you have questions or comments about this notice, you may email us at{" "}
-                <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">
+                <a href="mailto:support@siesie.app" className="font-bold text-brand hover:underline">
                 support@siesie.app
                 </a>{" "}
                 or contact us by post at:
               </p>
 
-              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-slate-100 bg-grout/60 p-4">
-                <MapPin className="size-5 shrink-0 text-cobalt-bright mt-0.5" aria-hidden />
+              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-line bg-grout/60 p-4">
+                <MapPin className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
                 <div className="text-xs sm:text-sm text-ink-soft">
                   <p className="font-bold text-ink">Dekiru Company Limited</p>
                   <p>Nii Amateifio Street, Tantra hills</p>
@@ -499,7 +499,7 @@ export function PrivacyPolicy() {
                   href="https://app.termly.io/dsar/d5a246f0-d920-4701-ad92-36634ecea277"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="press inline-flex items-center gap-2 rounded-2xl bg-cobalt-bright px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-cobalt)] hover:bg-cobalt"
+                  className="press inline-flex items-center gap-2 rounded-2xl bg-brand-fill px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-brand)] hover:bg-brand-hover"
                 >
                   <Lock className="size-4" aria-hidden />
                   Submit Data Subject Access Request
@@ -517,13 +517,13 @@ export function PrivacyPolicy() {
 
       {/* Floating Back to Top Button */}
       <div className="mt-12 flex items-center justify-between border-t border-grout pt-6">
-        <Link to="/terms" className="text-xs font-bold text-cobalt hover:underline sm:text-sm">
+        <Link to="/terms" className="text-xs font-bold text-brand hover:underline sm:text-sm">
           ← Review Terms of Service
         </Link>
         <button
           type="button"
           onClick={scrollToTop}
-          className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-white px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
+          className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
         >
           <ArrowUp className="size-3.5" aria-hidden />
           Back to top

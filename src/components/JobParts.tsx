@@ -26,7 +26,7 @@ export function JobDetails({ job, showAddress }: { job: Job; showAddress: boolea
                 href={mapsUrl(mapPoint, job.address)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full bg-cobalt-wash px-2.5 py-0.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge"
+                className="inline-flex items-center gap-1 rounded-full bg-brand-wash px-2.5 py-0.5 text-xs font-bold text-brand hover:bg-brand-edge"
               >
                 <MapPin className="size-3" aria-hidden />
                 Open in Maps
@@ -83,7 +83,7 @@ export function Receipt({ job, perspective }: { job: Job; perspective: "customer
         )}
         <DefinitionRow term="On">{dateTime(p.paidAt)}</DefinitionRow>
         <DefinitionRow term="Reference">
-          <span className="figure text-sm">{p.reference}</span>
+          <span className="reference text-sm">{p.reference}</span>
         </DefinitionRow>
         {job.payout && perspective !== "customer" && (
           <>
@@ -96,7 +96,7 @@ export function Receipt({ job, perspective }: { job: Job; perspective: "customer
             <DefinitionRow term="To">{job.payout.destination}</DefinitionRow>
             {job.payout.sentAt && (
               <DefinitionRow term="Transfer">
-                <span className="figure text-sm">{job.payout.reference}</span>
+                <span className="reference text-sm">{job.payout.reference}</span>
               </DefinitionRow>
             )}
           </>
@@ -116,7 +116,7 @@ export function Receipt({ job, perspective }: { job: Job; perspective: "customer
             <DefinitionRow term="Refund status">{job.refund.status === "failed" || job.refund.status === "check" ? "Being checked by Siesie" : "On its way"}</DefinitionRow>
           )}
           {perspective !== "worker" && <DefinitionRow term="Refund destination">{job.refund.destination}</DefinitionRow>}
-          <DefinitionRow term="Refund reference"><span className="figure text-sm">{job.refund.reference}</span></DefinitionRow>
+          <DefinitionRow term="Refund reference"><span className="reference text-sm">{job.refund.reference}</span></DefinitionRow>
           </>
         )}
       </dl>
@@ -179,7 +179,7 @@ export function DisputeDialog({ open, onClose, onSubmit, amount, workerName }: {
               <label
                 key={r}
                 className={cn(
-                  "flex min-h-12 cursor-pointer items-center rounded-[var(--radius-tile)] border-2 px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt-bright",
+                  "flex min-h-12 cursor-pointer items-center rounded-[var(--radius-tile)] border-2 px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
                   reason === r ? "border-kiln bg-kiln-wash text-kiln-deep" : "border-grout-deep hover:border-ink-soft",
                 )}
               >

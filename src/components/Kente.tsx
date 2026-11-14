@@ -14,7 +14,7 @@ import { cn } from "../lib/cn";
  *
  * Colours follow the traditional associations — gold for status, green for
  * growth and harvest, black for the ancestors, red for the strength of strong
- * feeling — with the brand cobalt woven into one block to tie it to Siesie.
+ * feeling — with the brand brand woven into one block to tie it to Siesie.
  *
  * Purely decorative: it is aria-hidden, and it is never placed next to an
  * amount, because gold, green and red are how this product says held,

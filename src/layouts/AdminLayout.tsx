@@ -54,7 +54,7 @@ export function AdminLayout() {
           className={({ isActive }) =>
             cn(
               "press group relative flex min-h-12 items-center gap-3 rounded-[var(--radius-tile)] px-3 text-sm font-bold",
-              isActive ? "bg-white text-ink shadow-[var(--shadow-tile)]" : "text-ink-soft hover:bg-white/70 hover:text-ink",
+              isActive ? "bg-tile text-ink shadow-[var(--shadow-tile)]" : "text-ink-soft hover:bg-tile/70 hover:text-ink",
             )
           }
         >
@@ -63,9 +63,9 @@ export function AdminLayout() {
               {/* Active rail: one 3px mark, not a whole extra colour scheme. */}
               <span
                 aria-hidden
-                className={cn("absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-cobalt-bright transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]", isActive ? "scale-y-100" : "scale-y-0")}
+                className={cn("absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand-fill transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]", isActive ? "scale-y-100" : "scale-y-0")}
               />
-              <it.icon className={cn("size-5 shrink-0 transition-colors", isActive ? "text-cobalt-bright" : "text-ink-faint group-hover:text-ink-soft")} aria-hidden />
+              <it.icon className={cn("size-5 shrink-0 transition-colors", isActive ? "text-brand" : "text-ink-faint group-hover:text-ink-soft")} aria-hidden />
               <span className="flex-1">{it.label}</span>
               {!!it.count && (
                 <span className={cn("grid h-5.5 min-w-5.5 place-items-center rounded-full px-1.5 text-xs font-extrabold text-white", it.urgent ? "bg-kiln-deep" : "bg-ink")}>{it.count}</span>
@@ -81,21 +81,21 @@ export function AdminLayout() {
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:shadow-[var(--shadow-lift)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-tile focus:px-4 focus:py-2 focus:font-bold focus:shadow-[var(--shadow-lift)]"
       >
         Skip to content
       </a>
       <DemoBar />
 
       <div className="flex flex-1">
-        <aside className="sticky top-0 hidden h-dvh w-68 shrink-0 flex-col border-r border-slate-200 bg-grout px-3 py-5 lg:flex">
+        <aside className="sticky top-0 hidden h-dvh w-68 shrink-0 flex-col border-r border-line-strong bg-grout px-3 py-5 lg:flex">
           <div className="px-2 pb-6">
             <Brand to="/admin" suffix="Admin" />
           </div>
           {nav}
           <button
             onClick={signOut}
-            className="press mt-auto inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-tile)] px-3 text-left text-sm font-bold text-ink-soft hover:bg-white/70 hover:text-ink"
+            className="press mt-auto inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-tile)] px-3 text-left text-sm font-bold text-ink-soft hover:bg-tile/70 hover:text-ink"
           >
             <LogOut className="size-4" aria-hidden />
             Log out
@@ -103,12 +103,12 @@ export function AdminLayout() {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-grout/90 px-4 py-2 backdrop-blur-xl lg:hidden">
+          <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-line-strong bg-grout/90 px-4 py-2 backdrop-blur-xl lg:hidden">
             <Brand to="/admin" suffix="Admin" />
             <div className="ml-auto flex items-center gap-1">
             {userId && <NoticeBell userId={userId} linkFor={adminLink} />}
             <button
-              className="press grid size-11 place-items-center rounded-full text-ink-mid hover:bg-white/70"
+              className="press grid size-11 place-items-center rounded-full text-ink-mid hover:bg-tile/70"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               aria-label={open ? "Close menu" : "Open menu"}
@@ -118,9 +118,9 @@ export function AdminLayout() {
             </div>
           </header>
 
-          {open && <div className="animate-drawer border-b border-slate-200 bg-grout p-3 lg:hidden">{nav}</div>}
+          {open && <div className="animate-drawer border-b border-line-strong bg-grout p-3 lg:hidden">{nav}</div>}
 
-          <div className="sticky top-0 z-30 hidden h-14 items-center justify-end border-b border-slate-200 bg-canvas/90 px-8 backdrop-blur-xl lg:flex">
+          <div className="sticky top-0 z-30 hidden h-14 items-center justify-end border-b border-line-strong bg-canvas/90 px-8 backdrop-blur-xl lg:flex">
             {userId && <NoticeBell userId={userId} linkFor={adminLink} />}
           </div>
 

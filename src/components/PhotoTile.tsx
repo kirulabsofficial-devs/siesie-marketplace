@@ -12,7 +12,7 @@ export function PhotoTile({ photo, className, showCaption = true }: { photo: Pho
   const resolvedSrc = photo.src || SERVICE_PHOTOS[photo.id];
 
   return (
-    <figure className={cn("relative aspect-[4/3] overflow-hidden bg-slate-100", className)}>
+    <figure className={cn("relative aspect-[4/3] overflow-hidden bg-grout", className)}>
       {resolvedSrc && !loadError ? (
         <img
           src={resolvedSrc}

@@ -54,7 +54,7 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
       }}
       style={style}
       className={cn(
-        "group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer duration-500 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-bright",
+        "group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer duration-500 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         glide ? "transition-all" : "transition-transform",
         selected ? "z-30 scale-110" : highlighted ? "z-30 scale-105" : "z-20 hover:z-30 hover:scale-105",
       )}
@@ -63,12 +63,12 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
         {/* Circular Worker Profile Picture */}
         <span
           className={cn(
-            "relative flex size-13 items-center justify-center rounded-full bg-white p-0.5 shadow-[0_8px_20px_-4px_rgba(20,46,67,0.45)] transition-transform sm:size-14",
+            "relative flex size-13 items-center justify-center rounded-full bg-tile p-0.5 shadow-[0_8px_20px_-4px_rgba(20,46,67,0.45)] transition-transform sm:size-14",
             selected
-              ? "ring-3 ring-cobalt-bright"
+              ? "ring-3 ring-brand"
               : highlighted
-                ? "ring-3 ring-cobalt-bright/70"
-                : "ring-2 ring-white group-hover:ring-cobalt-bright/80",
+                ? "ring-3 ring-brand/70"
+                : "ring-2 ring-white group-hover:ring-brand/80",
           )}
         >
           <img
@@ -82,9 +82,9 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
           {/* Online & Location Sharing Live Indicator Dot */}
           <span
             title="Available now · Live location shared"
-            className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-xs"
+            className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full border-2 border-white bg-celadon-fill text-white shadow-xs"
           >
-            <span className="size-1.5 rounded-full bg-white" />
+            <span className="size-1.5 rounded-full bg-tile" />
           </span>
         </span>
 
@@ -93,7 +93,7 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
           aria-hidden
           className={cn(
             "-mt-1 size-2.5 rotate-45 rounded-[2px] shadow-xs",
-            selected ? "bg-cobalt-bright" : "bg-white",
+            selected ? "bg-brand-fill" : "bg-tile",
           )}
         />
 
@@ -102,14 +102,14 @@ export function WorkerMarker({ item, selected, highlighted = false, compact = fa
           className={cn(
             "mt-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow-sm transition-[color,background-color,opacity]",
             selected
-              ? "bg-ink text-white"
-              : "border border-slate-200/90 bg-white/95 text-ink group-hover:bg-ink group-hover:text-white",
+              ? "bg-ink text-canvas"
+              : "border border-line-strong/90 bg-tile/95 text-ink group-hover:bg-ink group-hover:text-canvas",
             !showLabel && "pointer-events-none absolute top-full opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
           )}
         >
           <span>{firstName(item.w.name)}</span>
           <span className="text-[10px] font-semibold opacity-80">· {item.profession.roleLabel}</span>
-          <span className={cn("text-[10px] font-bold", selected ? "text-emerald-300" : "text-emerald-700 group-hover:text-emerald-300")}>
+          <span className={cn("text-[10px] font-bold", selected ? "text-canvas/80" : "text-celadon-deep group-hover:text-canvas/80")}>
             · {item.distanceKm.toFixed(1)} km
           </span>
           {item.stats.rating !== null && (
@@ -134,12 +134,12 @@ export function SearchPin({ label, glide = false, style }: { label: string; glid
       aria-label={`Search point: ${label}`}
     >
       <span className="relative mx-auto flex size-10 items-center justify-center">
-        <span className="absolute size-10 animate-ping rounded-full bg-cobalt-bright/25" />
-        <span className="relative flex size-5 items-center justify-center rounded-full border-2 border-white bg-cobalt-bright shadow-md">
-          <span className="size-2 rounded-full bg-white" />
+        <span className="absolute size-10 animate-ping rounded-full bg-brand-fill/25" />
+        <span className="relative flex size-5 items-center justify-center rounded-full border-2 border-white bg-brand-fill shadow-md">
+          <span className="size-2 rounded-full bg-tile" />
         </span>
       </span>
-      <span className="mt-0.5 block whitespace-nowrap rounded-full bg-ink/90 px-2.5 py-0.5 text-center text-[10px] font-bold text-white shadow-xs">
+      <span className="mt-0.5 block whitespace-nowrap rounded-full bg-ink/90 px-2.5 py-0.5 text-center text-[10px] font-bold text-canvas shadow-xs">
         {label}
       </span>
     </div>
@@ -159,9 +159,9 @@ export function ClusterMarker({ members, onOpen }: { members: MapWorker[]; onOpe
         e.stopPropagation();
         onOpen();
       }}
-      className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform duration-300 ease-out hover:z-30 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-bright"
+      className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform duration-300 ease-out hover:z-30 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
-      <span className="flex items-center rounded-full border border-slate-200/90 bg-white/95 py-1 pr-3 pl-1 shadow-[0_8px_20px_-4px_rgba(20,46,67,0.45)] backdrop-blur-md group-hover:border-cobalt-bright">
+      <span className="flex items-center rounded-full border border-line-strong/90 bg-tile/95 py-1 pr-3 pl-1 shadow-[0_8px_20px_-4px_rgba(20,46,67,0.45)] backdrop-blur-md group-hover:border-brand">
         <span className="flex -space-x-3">
           {faces.map((member) => (
             <img

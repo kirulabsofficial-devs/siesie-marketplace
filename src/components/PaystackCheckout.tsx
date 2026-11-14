@@ -146,8 +146,8 @@ export function PaystackCheckout({
                 <label
                   key={m.id}
                   className={cn(
-                    "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[var(--radius-tile)] border-2 px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt-bright",
-                    method === m.id ? "border-cobalt bg-cobalt-wash text-cobalt" : "border-grout-deep hover:border-ink-soft",
+                    "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[var(--radius-tile)] border-2 px-3 font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+                    method === m.id ? "border-brand bg-brand-wash text-brand" : "border-grout-deep hover:border-ink-soft",
                   )}
                 >
                   <input type="radio" name="method" className="sr-only" checked={method === m.id} onChange={() => setMethod(m.id)} />
@@ -203,7 +203,7 @@ export function PaystackCheckout({
               )}
             </div>
           </div>
-          <button type="button" className="self-start text-sm font-bold text-cobalt underline underline-offset-4" onClick={() => setStep("choose")} disabled={!!busy}>
+          <button type="button" className="self-start text-sm font-bold text-brand underline underline-offset-4" onClick={() => setStep("choose")} disabled={!!busy}>
             Change payment method
           </button>
         </div>

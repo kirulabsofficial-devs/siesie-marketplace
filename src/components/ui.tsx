@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
-import { BadgeCheck, ChevronRight, Heart, Loader2, Star, X } from "lucide-react";
+import { Archive, BadgeCheck, ChevronRight, CircleCheck, CircleSlash, FileText, Heart, Hourglass, Loader2, LockKeyhole, Send, Star, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { JobStatus, Photo, VerificationStatus } from "../data/types";
 import { cn } from "../lib/cn";
 import { workerAvatarUrl } from "../lib/avatars";
@@ -9,28 +9,32 @@ import { PhotoTile } from "./PhotoTile";
 
 // ── Buttons ────────────────────────────────────────────────────────────────
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "light" | "gradient" | "dark";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "light" | "dark";
 type Size = "sm" | "md" | "lg";
 
+/*
+ * Primary: the one action on a screen. Secondary: the alternative beside it.
+ * Ghost: low-emphasis actions in toolbars. Danger: destructive or reversing actions.
+ * Light: an action placed on a photo or a deep brand panel. Dark: an inverse action.
+ */
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-cobalt-bright text-white hover:bg-cobalt active:bg-cobalt shadow-[var(--shadow-cobalt)] border border-transparent",
-  gradient: "bg-gradient-to-br from-cobalt-bright to-indigo-600 text-white hover:from-cobalt hover:to-indigo-700 shadow-[var(--shadow-cobalt)] border border-transparent",
-  dark: "bg-ink text-white hover:bg-ink-mid shadow-[var(--shadow-card)] border border-transparent",
-  secondary: "bg-white text-ink border border-grout-deep hover:border-ink-faint hover:bg-tile-dim shadow-[var(--shadow-flush)]",
-  ghost: "bg-transparent text-ink-mid border border-transparent hover:bg-grout",
-  danger: "bg-white text-kiln-deep border border-kiln/25 hover:bg-kiln-wash hover:border-kiln/40",
-  light: "bg-white text-cobalt border border-transparent hover:bg-cobalt-wash shadow-[var(--shadow-card)]",
+  primary: "lift bg-brand-fill text-on-brand hover:bg-brand-hover active:bg-brand-hover shadow-[var(--shadow-brand)] border border-transparent",
+  dark: "lift bg-ink text-canvas hover:bg-ink-mid shadow-[var(--shadow-card)] border border-transparent",
+  secondary: "lift bg-tile text-ink border border-line-strong hover:border-ink-faint hover:bg-tile-dim shadow-[var(--shadow-flush)]",
+  ghost: "bg-transparent text-ink-mid border border-transparent hover:bg-grout hover:text-ink",
+  danger: "bg-tile text-kiln-deep border border-kiln/30 hover:bg-kiln-wash hover:border-kiln/50",
+  light: "lift bg-white text-[#16402c] border border-transparent hover:bg-[#eef3ec] shadow-[var(--shadow-card)]",
 };
 
 // Every size clears the 44px minimum touch target.
 const SIZE: Record<Size, string> = {
-  sm: "min-h-11 px-4 text-xs rounded-full gap-1.5 font-bold",
-  md: "min-h-12 px-5 text-sm rounded-2xl gap-2 font-bold",
-  lg: "min-h-14 px-7 text-base rounded-2xl gap-2.5 font-extrabold tracking-tight",
+  sm: "min-h-11 px-4 text-sm rounded-full gap-1.5 font-bold",
+  md: "min-h-12 px-5 text-[0.9375rem] rounded-full gap-2 font-bold",
+  lg: "min-h-14 px-7 text-base rounded-full gap-2.5 font-bold",
 };
 
 const base =
-  "press sheen inline-flex items-center justify-center select-none whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none disabled:shadow-none";
+  "press inline-flex items-center justify-center select-none whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none disabled:shadow-none aria-busy:cursor-progress";
 
 export const Button = forwardRef<
   HTMLButtonElement,
@@ -63,9 +67,9 @@ export function IconButton({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; tone?: "surface" | "glass" | "solid" }) {
   const tones = {
-    surface: "bg-white text-ink-mid border border-grout-deep hover:bg-tile-dim hover:text-ink shadow-[var(--shadow-flush)]",
-    glass: "bg-white/20 text-white border border-white/30 backdrop-blur-md hover:bg-white/30",
-    solid: "bg-ink text-white border border-transparent hover:bg-ink-mid",
+    surface: "bg-tile text-ink-mid border border-grout-deep hover:bg-tile-dim hover:text-ink shadow-[var(--shadow-flush)]",
+    glass: "bg-black/25 text-white border border-white/30 backdrop-blur-md hover:bg-black/40",
+    solid: "bg-ink text-canvas border border-transparent hover:bg-ink-mid",
   };
   return (
     <button type="button" aria-label={label} title={label} className={cn("press grid size-11 shrink-0 place-items-center rounded-full", tones[tone], className)} {...rest}>
@@ -109,7 +113,7 @@ export function FavoriteButton({ id, className, size = "md" }: { id: string; cla
       // touchable area still reaches 44px.
       className={cn(
         "press tap-target grid place-items-center rounded-full backdrop-blur-md active:scale-90",
-        fav ? "bg-white text-kiln shadow-[var(--shadow-card)]" : "bg-white/85 text-ink-faint hover:text-kiln hover:bg-white shadow-[var(--shadow-flush)]",
+        fav ? "bg-tile text-kiln shadow-[var(--shadow-card)]" : "bg-tile/85 text-ink-faint hover:text-kiln hover:bg-tile shadow-[var(--shadow-flush)]",
         dims,
         className,
       )}
@@ -128,7 +132,7 @@ export function Tile({
   ...rest
 }: { className?: string; children: ReactNode; as?: "section" | "div" | "article" | "li" } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <As className={cn("rounded-[var(--radius-card)] bg-white border border-slate-100 shadow-[var(--shadow-tile)]", className)} {...rest}>
+    <As className={cn("rounded-[var(--radius-card)] bg-tile border border-line shadow-[var(--shadow-tile)]", className)} {...rest}>
       {children}
     </As>
   );
@@ -178,7 +182,7 @@ export function SectionHeader({
         (to && (
           <Link
             to={to}
-            className="press group -mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-3 text-xs font-bold text-cobalt-bright hover:bg-cobalt-wash sm:text-sm"
+            className="press group -mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-3 text-xs font-bold text-brand hover:bg-brand-wash sm:text-sm"
           >
             {linkLabel}
             <ChevronRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
@@ -188,12 +192,13 @@ export function SectionHeader({
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ title, body, action, icon }: { title: string; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-[var(--radius-card)] border-2 border-dashed border-grout-deep bg-tile-dim px-6 py-10 text-center">
-      <p className="font-bold text-ink">{title}</p>
-      {body && <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">{body}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-tile-dim px-6 py-10 text-center">
+      {icon && <span className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-brand-wash text-brand" aria-hidden>{icon}</span>}
+      <p className="font-display text-lg font-semibold text-ink">{title}</p>
+      {body && <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-ink-soft">{body}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -217,19 +222,19 @@ export function StatCard({
   value: ReactNode;
   note?: ReactNode;
   icon?: ReactNode;
-  tone?: "neutral" | "cobalt" | "held" | "released" | "alert";
+  tone?: "neutral" | "brand" | "held" | "released" | "alert";
   className?: string;
 }) {
   const tones = {
     neutral: "bg-grout text-ink-mid",
-    cobalt: "bg-cobalt-wash text-cobalt",
+    brand: "bg-brand-wash text-brand",
     held: "bg-ochre-wash text-ochre-deep",
-    released: "bg-celadon-wash text-emerald-700",
+    released: "bg-celadon-wash text-celadon-deep",
     alert: "bg-kiln-wash text-kiln-deep",
   };
   return (
     // h-full so a card with no note still matches its neighbours in a row.
-    <div className={cn("flex h-full flex-col rounded-[var(--radius-card)] border border-slate-100 bg-white p-4 shadow-[var(--shadow-tile)] sm:p-5", className)}>
+    <div className={cn("flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-tile p-4 shadow-[var(--shadow-tile)] sm:p-5", className)}>
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-xs font-bold break-words text-ink-soft sm:text-sm">{label}</p>
         {icon && <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tones[tone])}>{icon}</span>}
@@ -252,7 +257,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function CardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-slate-100 bg-white shadow-[var(--shadow-tile)]">
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-tile shadow-[var(--shadow-tile)]">
       <Skeleton className="aspect-[16/10] rounded-none" />
       <div className="flex flex-col gap-2.5 p-4">
         <Skeleton className="h-3 w-24" />
@@ -326,10 +331,10 @@ export function ChoiceChip({
   return (
     <label
       className={cn(
-        "press relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-bold select-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt-bright",
+        "press relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-bold select-none has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         checked
-          ? "border-cobalt-bright bg-cobalt-bright text-white shadow-[var(--shadow-cobalt)]"
-          : "border-grout-deep bg-white text-ink-mid hover:border-ink-faint hover:bg-tile-dim",
+          ? "border-brand bg-brand-fill text-white shadow-[var(--shadow-brand)]"
+          : "border-grout-deep bg-tile text-ink-mid hover:border-ink-faint hover:bg-tile-dim",
       )}
     >
       <input type={type} name={name} className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -350,8 +355,8 @@ export function FilterChip({ active, children, className, ...rest }: ButtonHTMLA
       className={cn(
         "press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold whitespace-nowrap",
         active
-          ? "bg-cobalt-bright text-white shadow-[var(--shadow-cobalt)]"
-          : "border border-grout-deep bg-white text-ink-mid hover:border-ink-faint hover:bg-tile-dim",
+          ? "bg-brand-fill text-white shadow-[var(--shadow-brand)]"
+          : "border border-grout-deep bg-tile text-ink-mid hover:border-ink-faint hover:bg-tile-dim",
         className,
       )}
       {...rest}
@@ -384,7 +389,7 @@ export function Segmented<T extends string>({
     <div role="tablist" aria-label={label} className={cn("relative grid gap-1 rounded-[var(--radius-tile)] bg-grout p-1.5", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       <span
         aria-hidden
-        className="absolute inset-y-1.5 left-1.5 rounded-xl bg-white shadow-[var(--shadow-tile)] transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
+        className="absolute inset-y-1.5 left-1.5 rounded-xl bg-tile shadow-[var(--shadow-tile)] transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
         style={{
           width: `calc((100% - 0.75rem - ${(options.length - 1) * 0.25}rem) / ${options.length})`,
           transform: `translateX(calc(${index} * (100% + 0.25rem)))`,
@@ -401,11 +406,11 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.id)}
             className={cn(
               "press-sm relative z-10 flex min-h-11 flex-col items-center justify-center rounded-xl px-2 text-xs font-bold transition-colors duration-[var(--dur-quick)]",
-              active ? "text-cobalt" : "text-ink-soft hover:text-ink",
+              active ? "text-brand" : "text-ink-soft hover:text-ink",
             )}
           >
             <span>{o.label}</span>
-            {o.sub && <span className={cn("text-[10px] font-semibold", active ? "text-cobalt-lift" : "text-ink-faint")}>{o.sub}</span>}
+            {o.sub && <span className={cn("text-[10px] font-semibold", active ? "text-brand-lift" : "text-ink-faint")}>{o.sub}</span>}
           </button>
         );
       })}
@@ -415,21 +420,26 @@ export function Segmented<T extends string>({
 
 // ── Status ─────────────────────────────────────────────────────────────────
 
-const STATUS: Record<JobStatus, { label: string; cls: string }> = {
-  requested: { label: "Requested", cls: "bg-grout text-ink-mid border-grout-deep" },
-  quoted: { label: "Accepted · awaiting payment", cls: "bg-cobalt-wash text-cobalt border-cobalt-edge" },
-  declined: { label: "Declined", cls: "bg-grout text-ink-soft border-grout-deep" },
-  cancelled: { label: "Withdrawn", cls: "bg-grout text-ink-soft border-grout-deep" },
-  in_progress: { label: "Paid · in progress", cls: "bg-ochre-wash text-ochre-deep border-ochre/35" },
-  completed: { label: "Done · awaiting check", cls: "bg-ochre-wash text-ochre-deep border-ochre/35" },
-  confirmed: { label: "Confirmed · payout queued", cls: "bg-celadon-wash text-emerald-700 border-celadon/35" },
-  disputed: { label: "Disputed", cls: "bg-kiln-wash text-kiln-deep border-kiln/30" },
-  closed: { label: "Closed", cls: "bg-grout text-ink-soft border-grout-deep" },
+/*
+ * Every status carries colour, an icon and words, so it never depends on colour alone.
+ * Ochre is reserved for money being held; celadon for money released; kiln for disputes.
+ */
+const STATUS: Record<JobStatus, { label: string; cls: string; icon: LucideIcon }> = {
+  requested: { label: "Requested", cls: "bg-grout text-ink-mid border-line-strong", icon: Send },
+  quoted: { label: "Accepted · awaiting payment", cls: "bg-brand-wash text-brand border-brand-edge", icon: FileText },
+  declined: { label: "Declined", cls: "bg-grout text-ink-soft border-line-strong", icon: CircleSlash },
+  cancelled: { label: "Withdrawn", cls: "bg-grout text-ink-soft border-line-strong", icon: CircleSlash },
+  in_progress: { label: "Paid · in progress", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: LockKeyhole },
+  completed: { label: "Done · awaiting check", cls: "bg-ochre-wash text-ochre-deep border-ochre/40", icon: Hourglass },
+  confirmed: { label: "Confirmed · payout queued", cls: "bg-celadon-wash text-celadon-deep border-celadon/40", icon: CircleCheck },
+  disputed: { label: "Disputed", cls: "bg-kiln-wash text-kiln-deep border-kiln/35", icon: TriangleAlert },
+  closed: { label: "Closed", cls: "bg-grout text-ink-soft border-line-strong", icon: Archive },
 };
 
 export function StatusPill({ status, className }: { status: JobStatus; className?: string }) {
   const s = STATUS[status];
-  return <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold", s.cls, className)}>{s.label}</span>;
+  const Icon = s.icon;
+  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold", s.cls, className)}><Icon className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden />{s.label}</span>;
 }
 
 export function statusLabel(status: JobStatus) {
@@ -441,8 +451,8 @@ export function VerifiedBadge({ status, compact, variant = "id" }: { status: Ver
 
   if (variant === "top_rated") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-cobalt-edge bg-white/95 px-2.5 py-1 text-xs font-extrabold text-cobalt shadow-[var(--shadow-flush)] backdrop-blur-sm">
-        <Star className="size-3 fill-cobalt-bright text-cobalt-bright" aria-hidden />
+      <span className="inline-flex items-center gap-1 rounded-full border border-brand-edge bg-tile/95 px-2.5 py-1 text-xs font-extrabold text-brand shadow-[var(--shadow-flush)] backdrop-blur-sm">
+        <Star className="size-3 fill-star text-star" aria-hidden />
         Top rated
       </span>
     );
@@ -450,7 +460,7 @@ export function VerifiedBadge({ status, compact, variant = "id" }: { status: Ver
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-celadon/30 bg-celadon-wash px-2.5 py-1 text-xs font-bold text-emerald-700"
+      className="inline-flex items-center gap-1 rounded-full border border-celadon/30 bg-celadon-wash px-2.5 py-1 text-xs font-bold text-celadon-deep"
       title="Ghana Card checked by our team"
     >
       <BadgeCheck className="size-3.5" aria-hidden />
@@ -467,7 +477,7 @@ export function Stars({ value, count, size = "sm" }: { value: number | null; cou
     <span className={cn("inline-flex flex-wrap items-center gap-1.5", size === "md" ? "text-sm" : "text-xs")}>
       <span className="inline-flex items-center" aria-hidden>
         {[1, 2, 3, 4, 5].map((i) => (
-          <Star key={i} className={cn(size === "md" ? "size-4" : "size-3", i <= Math.round(value) ? "fill-ochre text-ochre" : "fill-grout-deep text-grout-deep")} />
+          <Star key={i} className={cn(size === "md" ? "size-4" : "size-3", i <= Math.round(value) ? "fill-star text-star" : "fill-grout-deep text-grout-deep")} />
         ))}
       </span>
       <span className="font-extrabold text-ink">{value.toFixed(1)}</span>
@@ -486,9 +496,9 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
       <legend className="mb-2 font-bold text-ink">{label}</legend>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((i) => (
-          <label key={i} className="cursor-pointer rounded-lg p-1 transition-transform active:scale-90 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt-bright">
+          <label key={i} className="cursor-pointer rounded-lg p-1 transition-transform active:scale-90 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
             <input type="radio" name={name} value={i} checked={value === i} onChange={() => onChange(i)} className="sr-only" />
-            <Star className={cn("size-8 transition-colors duration-[var(--dur-quick)]", i <= value ? "fill-ochre text-ochre" : "fill-transparent text-grout-deep hover:text-ink-faint")} aria-hidden />
+            <Star className={cn("size-8 transition-colors duration-[var(--dur-quick)]", i <= value ? "fill-star text-star" : "fill-transparent text-grout-deep hover:text-ink-faint")} aria-hidden />
             <span className="sr-only">
               {i} star{i > 1 ? "s" : ""}
             </span>
@@ -526,22 +536,17 @@ export function Avatar({
         loading="lazy"
         decoding="async"
         onError={() => setImgError(true)}
-        className={cn("shrink-0 rounded-full border-2 border-white object-cover shadow-[var(--shadow-flush)]", dims, className)}
+        className={cn("shrink-0 rounded-full border-2 border-tile object-cover shadow-[var(--shadow-flush)]", dims, className)}
       />
     );
   }
 
   const hash = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const bgClasses = [
-    "bg-gradient-to-br from-cobalt-bright to-indigo-600",
-    "bg-gradient-to-br from-teal-accent to-emerald-600",
-    "bg-gradient-to-br from-cobalt to-cobalt-deep",
-    "bg-gradient-to-br from-violet-600 to-fuchsia-600",
-    "bg-gradient-to-br from-cyan-600 to-cobalt-bright",
-  ];
+  // Earthy solid tones (forest, clay, slate, plum, olive). Each clears 5.9:1 with white initials in both modes.
+  const bgClasses = ["bg-[#2f6b4f]", "bg-[#8a5a2b]", "bg-[#3e5f73]", "bg-[#7a4e6b]", "bg-[#4f6b2f]"];
 
   return (
-    <span className={cn("grid shrink-0 place-items-center rounded-full font-extrabold text-white shadow-[var(--shadow-flush)] select-none", dims, bgClasses[hash % bgClasses.length], className)} aria-hidden>
+    <span className={cn("grid shrink-0 place-items-center rounded-full font-bold text-white shadow-[var(--shadow-flush)] select-none", dims, bgClasses[hash % bgClasses.length], className)} aria-hidden>
       {initials(name)}
     </span>
   );
@@ -568,7 +573,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
         onClose();
       }}
       className={cn(
-        "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-auto rounded-[var(--radius-sheet)] bg-white p-0 text-ink shadow-[var(--shadow-lift)] backdrop:bg-ink/55 backdrop:backdrop-blur-sm",
+        "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-auto rounded-[var(--radius-sheet)] bg-tile p-0 text-ink shadow-[var(--shadow-lift)] backdrop:bg-ink/55 backdrop:backdrop-blur-sm",
         "open:animate-sheet",
         wide ? "max-w-2xl" : "max-w-lg",
       )}

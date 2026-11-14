@@ -79,7 +79,7 @@ export function WorkerProfile() {
         <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
 
         <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-cobalt-bright/90 px-3 py-1 text-xs font-extrabold text-white backdrop-blur-md">Service professional</span>
+          <span className="rounded-full bg-brand-fill/90 px-3 py-1 text-xs font-extrabold text-white backdrop-blur-md">Service professional</span>
           <VerifiedBadge status={worker.verification} />
         </div>
 
@@ -92,7 +92,7 @@ export function WorkerProfile() {
                 <MapPin className="size-3.5" aria-hidden />
                 {worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}
               </span>
-              <span className="rounded-full bg-white/95 px-2 py-0.5">
+              <span className="rounded-full bg-tile/95 px-2 py-0.5">
                 <Stars value={stats.rating} count={stats.reviews} />
               </span>
             </div>
@@ -104,27 +104,27 @@ export function WorkerProfile() {
 
       <div className="mt-6 flex flex-col gap-6">
         <Tile data-reveal className="p-5 sm:p-7">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
             <h3 className="display-narrow text-base text-ink">About this service</h3>
             <span className="shrink-0 text-xs font-semibold text-ink-soft">{worker.yearsExperience} years experience</span>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-ink-mid sm:text-base">{worker.bio}</p>
           <MessageLink peerId={worker.id} className="mt-4" />
 
-          <ul className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
+          <ul className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3.5">
             {PROMISES.map(({ icon: Icon, label }) => (
               <li key={label} className="inline-flex items-center gap-1.5 rounded-lg bg-grout px-2.5 py-1.5 text-xs font-bold text-ink-mid">
-                <Icon className="size-3.5 shrink-0 text-cobalt-bright" aria-hidden />
+                <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
                 {label}
               </li>
             ))}
           </ul>
         </Tile>
 
-        <Tile data-reveal className="border-cobalt-edge p-5 sm:p-7">
+        <Tile data-reveal className="border-brand-edge p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="display-narrow text-base text-ink">Service packages</h3>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-cobalt-wash px-2.5 py-1 text-xs font-extrabold text-cobalt">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-wash px-2.5 py-1 text-xs font-extrabold text-brand">
               <ShieldCheck className="size-3.5" aria-hidden />
               Escrow protected
             </span>
@@ -140,7 +140,7 @@ export function WorkerProfile() {
 
           {/* Keyed on the tier so switching replays the entry animation — the
               panel reads as new content arriving, not text silently swapping. */}
-          <div key={selectedTier.id} className="animate-rise mt-5 rounded-[var(--radius-card)] border border-slate-200/70 bg-tile-dim p-5">
+          <div key={selectedTier.id} className="animate-rise mt-5 rounded-[var(--radius-card)] border border-line-strong/70 bg-tile-dim p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h4 className="text-sm font-extrabold text-ink sm:text-base">{selectedTier.label} package</h4>
@@ -148,21 +148,21 @@ export function WorkerProfile() {
               </div>
               <div className="shrink-0 text-right">
                 <span className="block text-xs font-semibold text-ink-faint">Package price</span>
-                <span className="text-lg font-extrabold tabular-nums text-cobalt sm:text-xl">{money(tierPrice, { whole: true })}</span>
+                <span className="text-lg font-extrabold tabular-nums text-brand sm:text-xl">{money(tierPrice, { whole: true })}</span>
               </div>
             </div>
 
             <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-ink-soft">
-              <Clock className="size-4 shrink-0 text-cobalt-bright" aria-hidden />
+              <Clock className="size-4 shrink-0 text-brand" aria-hidden />
               Estimated duration: {selectedTier.duration}
             </p>
 
-            <div className="mt-4 border-t border-slate-200/70 pt-3.5">
+            <div className="mt-4 border-t border-line-strong/70 pt-3.5">
               <p className="eyebrow mb-2 text-ink-faint">What is included</p>
               <ul className="space-y-2">
                 {selectedTier.includes.map((item) => (
                   <li key={item} className="flex items-start gap-2 text-xs text-ink-mid sm:text-sm">
-                    <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-celadon-wash text-emerald-600">
+                    <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-celadon-wash text-celadon-deep">
                       <Check className="size-3 stroke-[3]" aria-hidden />
                     </span>
                     <span>{item}</span>
@@ -181,7 +181,7 @@ export function WorkerProfile() {
               return (
                 <li
                   key={d}
-                  className={cn("grid aspect-square place-items-center rounded-xl text-xs font-extrabold", on ? "bg-cobalt-bright text-white" : "bg-grout text-ink-faint")}
+                  className={cn("grid aspect-square place-items-center rounded-xl text-xs font-extrabold", on ? "bg-brand-fill text-white" : "bg-grout text-ink-faint")}
                 >
                   <span aria-hidden>{d.slice(0, 2)}</span>
                   <span className="sr-only">
@@ -192,7 +192,7 @@ export function WorkerProfile() {
             })}
           </ul>
           <p className="mt-2.5 text-xs text-ink-soft">{worker.availability.note}</p>
-          <div className="mt-4 border-t border-slate-100 pt-3.5">
+          <div className="mt-4 border-t border-line pt-3.5">
             <p className="text-xs font-bold text-ink">
               Service coverage · <span className="font-semibold text-ink-soft">Up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</span>
             </p>
@@ -228,7 +228,7 @@ export function WorkerProfile() {
           ) : (
             <ul className="space-y-3">
               {reviews.map(({ job, customer }) => (
-                <li key={job.id} className="rounded-[var(--radius-card)] border border-slate-100 bg-white p-4 shadow-[var(--shadow-flush)] sm:p-5">
+                <li key={job.id} className="rounded-[var(--radius-card)] border border-line bg-tile p-4 shadow-[var(--shadow-flush)] sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <Stars value={job.customerReview!.rating} />
                     <span className="text-xs text-ink-faint">{date(job.customerReview!.at, true)}</span>
@@ -248,7 +248,7 @@ export function WorkerProfile() {
         Booking bar. On this route it replaces the tab dock (BottomNav hides
         itself on /workers/*) so the two fixed bars can never stack.
       */}
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-xl">
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line-strong/80 bg-tile/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <span className="block text-[11px] font-semibold text-ink-faint">{selectedTier.label} package</span>
@@ -258,7 +258,7 @@ export function WorkerProfile() {
           <button
             type="button"
             onClick={handleBookPackage}
-            className="press sheen inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-full bg-cobalt-bright px-6 text-sm font-extrabold text-white shadow-[var(--shadow-cobalt)] sm:max-w-xs"
+            className="press sheen inline-flex min-h-13 flex-1 items-center justify-center gap-2 rounded-full bg-brand-fill px-6 text-sm font-extrabold text-white shadow-[var(--shadow-brand)] sm:max-w-xs"
           >
             Book {selectedTier.label.toLowerCase()}
             <span className="sr-only"> package for {money(tierPrice, { whole: true })}</span>

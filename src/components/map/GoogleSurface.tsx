@@ -199,7 +199,7 @@ export const GoogleSurface = forwardRef<MapSurfaceHandle, GoogleSurfaceProps>(fu
   // The search radius.
   useEffect(() => {
     if (!map) return;
-    const colour = themeColor("--color-cobalt-bright", "#244d68");
+    const colour = themeColor("--color-brand", "#244d68");
     const shape = new api.maps.Circle({
       map,
       center: live.current.center,
@@ -228,7 +228,7 @@ export const GoogleSurface = forwardRef<MapSurfaceHandle, GoogleSurfaceProps>(fu
     if (!map) return;
     map.setMapTypeId(satellite ? "hybrid" : "roadmap");
     // The theme colour disappears against aerial photos, so the ring turns white there.
-    const colour = satellite ? "#ffffff" : themeColor("--color-cobalt-bright", "#244d68");
+    const colour = satellite ? "#ffffff" : themeColor("--color-brand", "#244d68");
     circle.current?.setOptions({ strokeColor: colour, fillColor: colour, strokeOpacity: satellite ? 0.9 : 0.5, strokeWeight: satellite ? 2 : 1.5 });
   }, [map, satellite]);
 
@@ -305,7 +305,7 @@ export const GoogleSurface = forwardRef<MapSurfaceHandle, GoogleSurfaceProps>(fu
             <SearchPin label={centerLabel} />
           </MapOverlay>
           <MapOverlay api={api} map={map} position={ringTop} pane="overlayLayer" className="z-0">
-            <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-[135%] whitespace-nowrap rounded-full border border-white/80 bg-white/90 px-2 py-0.5 text-[10px] font-extrabold text-cobalt shadow-xs backdrop-blur-sm">
+            <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-[135%] whitespace-nowrap rounded-full border border-white/80 bg-tile/90 px-2 py-0.5 text-[10px] font-extrabold text-brand shadow-xs backdrop-blur-sm">
               {radiusKm} km radius
             </span>
           </MapOverlay>

@@ -1,0 +1,167 @@
+/*
+  Siesie design tokens. One palette, designed twice: light and dark.
+
+  The names come from glazed ceramic tile, the material of a Ghanaian home:
+    canvas      the page itself (warm alabaster / warm obsidian)
+    tile        a raised surface: cards, sheets, the header
+    tile-dim    a quieter raised surface
+    grout       a recessed surface: sand / linen bands, inputs at rest, chips
+    grout-deep  non-text marks only: inactive stars, dashed slots, strong dividers
+    line        hairline borders (1px); line-strong for controls and separators
+    ink         text, darkest to lightest. ink-faint is the floor for words.
+    brand       forest green for text, icons and marks
+    brand-fill  forest green behind white text (buttons, active chips)
+    brand-deep  the deep forest panel (hero, protection panel); always takes light text
+    star        warm gold, for ratings only
+
+  MONEY-COLOUR RULE: ochre means "funds are held in escrow" and nothing else.
+  Celadon means released / verified. Kiln means disputed or destructive.
+  Never use them for decoration; they have to stay readable at a glance.
+
+  Contrast: every ink step clears 4.5:1 on canvas, tile and grout in its mode;
+  brand, *-deep status text and white-on-*-fill also clear 4.5:1.
+
+  Dark mode is switched by <html data-mode="dark">, set before first paint by
+  index.html and kept in sync by src/lib/theme.ts. Tailwind utilities read the
+  variables, so bg-tile, text-ink and friends follow the mode automatically.
+*/
+@theme {
+  /* Surfaces */
+  --color-canvas: #faf7f0;
+  --color-tile: #fffdf8;
+  --color-tile-dim: #f7f3ea;
+  --color-grout: #f0eadc;
+  --color-grout-deep: #d8cfbb;
+  --color-line: #e9e2d2;
+  --color-line-strong: #d9d0bd;
+
+  /* Ink ramp (espresso-charcoal with a little green, so it sits with the brand) */
+  --color-ink: #1b201c;
+  --color-ink-mid: #323a34;
+  --color-ink-soft: #4a524c;
+  --color-ink-faint: #5c635d;
+
+  /* Brand: forest green */
+  --color-brand: #1f5c3f;
+  --color-brand-fill: #1f5c3f;
+  --color-brand-hover: #174a32;
+  --color-brand-deep: #163a2a;
+  --color-brand-lift: #6f9c80;
+  --color-brand-wash: #e8efe5;
+  --color-brand-edge: #c9dac9;
+  --color-on-brand: #ffffff;
+
+  /* Ratings */
+  --color-star: #c18a1c;
+
+  /* Money and job states */
+  --color-ochre: #e29a1a;
+  --color-ochre-deep: #8f5208;
+  --color-ochre-wash: #fbefd3;
+  --color-celadon: #2f9e6e;
+  --color-celadon-deep: #146141;
+  --color-celadon-fill: #157049;
+  --color-celadon-wash: #e5f3ea;
+  --color-kiln: #d4382c;
+  --color-kiln-deep: #a8261c;
+  --color-kiln-wash: #fbe9e5;
+
+  /*
+    Fonts, all served locally.
+    Display: Bricolage Grotesque, a warm grotesque with optical sizes, in sentence case.
+    UI and body: Atkinson Hyperlegible Next, built for legibility on small, dim screens.
+    Mono: references only (SS-10482). Prices use the sans with tabular figures.
+    Brand: Dela Gothic One, for the wordmark and nothing else.
+  */
+  --font-display: "Bricolage Grotesque", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+  --font-brand: "Dela Gothic One", var(--font-display);
+
+  /* Radii: one scale, used everywhere */
+  --radius-tile: 12px;
+  --radius-card: 18px;
+  --radius-sheet: 24px;
+  --radius-pill: 9999px;
+
+  /* Elevation: five steps, warm-tinted so shadows sit in the palette */
+  --shadow-flush: 0 1px 2px -1px rgb(41 33 20 / 0.08);
+  --shadow-tile: 0 1px 2px rgb(41 33 20 / 0.04), 0 4px 12px -4px rgb(41 33 20 / 0.08);
+  --shadow-card: 0 2px 4px -2px rgb(41 33 20 / 0.06), 0 14px 30px -14px rgb(41 33 20 / 0.18);
+  --shadow-lift: 0 4px 8px -4px rgb(41 33 20 / 0.08), 0 24px 48px -20px rgb(41 33 20 / 0.28);
+  --shadow-dock: 0 8px 16px -8px rgb(41 33 20 / 0.12), 0 24px 48px -16px rgb(41 33 20 / 0.24);
+  --shadow-brand: 0 3px 10px -4px rgb(22 58 42 / 0.35);
+
+  /* Motion: duration by travel distance, not by taste */
+  --dur-tap: 120ms;
+  --dur-quick: 180ms;
+  --dur-move: 280ms;
+  --dur-enter: 420ms;
+  --dur-sheet: 520ms;
+
+  --ease-set: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.44, 1);
+  --ease-swift: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Layout rhythm, shared by the storefront and the app surfaces. */
+:root {
+  --page-max: 1240px;
+  --page-gutter: clamp(16px, 4vw, 40px);
+  --section-y: clamp(56px, 8vw, 104px);
+  --header-h: 72px;
+  color-scheme: light;
+}
+
+/*
+  Dark mode: layered espresso-slate surfaces with hairline borders, warm off-white
+  ink, and desaturated accents that don't vibrate on dark grounds. brand-fill stays
+  a mid forest so white button text still clears 4.5:1.
+*/
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --color-canvas: #121512;
+  --color-tile: #1a1e1a;
+  --color-tile-dim: #161a16;
+  --color-grout: #222721;
+  --color-grout-deep: #3b4239;
+  --color-line: #2a3029;
+  --color-line-strong: #384037;
+
+  --color-ink: #f2eee4;
+  --color-ink-mid: #ddd8cb;
+  --color-ink-soft: #c2bdb0;
+  --color-ink-faint: #a6a294;
+
+  --color-brand: #8fcaa4;
+  --color-brand-fill: #2e7a52;
+  --color-brand-hover: #276a47;
+  --color-brand-deep: #17311f;
+  --color-brand-lift: #5d8f6f;
+  --color-brand-wash: #1c2c22;
+  --color-brand-edge: #2d4535;
+
+  --color-star: #e2b14e;
+
+  --color-ochre: #e0a43a;
+  --color-ochre-deep: #f2c46c;
+  --color-ochre-wash: #33280f;
+  --color-celadon: #4cc08c;
+  --color-celadon-deep: #86dbb1;
+  --color-celadon-fill: #1d7a52;
+  --color-celadon-wash: #15291f;
+  --color-kiln: #c8433a;
+  --color-kiln-deep: #ff9e94;
+  --color-kiln-wash: #351a17;
+
+  --shadow-flush: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 2px 4px -2px rgb(0 0 0 / 0.4), 0 14px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 4px 8px -4px rgb(0 0 0 / 0.45), 0 24px 48px -20px rgb(0 0 0 / 0.7);
+  --shadow-dock: 0 8px 16px -8px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.6);
+  --shadow-brand: 0 3px 10px -4px rgb(0 0 0 / 0.5);
+}
+
+/* Tailwind's dark: variant follows the same switch. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));

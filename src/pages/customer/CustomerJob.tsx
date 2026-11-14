@@ -52,7 +52,7 @@ export function CustomerJob() {
       break;
     case "quoted":
       panel = returning ? (
-        <ActionPanel title={returning.waiting ? "Waiting for Paystack" : "Confirming your payment"} tone="cobalt">
+        <ActionPanel title={returning.waiting ? "Waiting for Paystack" : "Confirming your payment"} tone="brand">
           {returning.waiting ? (
             <>
               <p>Paystack hasn't confirmed this payment yet. If money left your account, you don't need to pay again. It will show here once Paystack confirms.</p>
@@ -66,7 +66,7 @@ export function CustomerJob() {
           )}
         </ActionPanel>
       ) : (
-        <ActionPanel title={`${w} accepted your request`} tone="cobalt">
+        <ActionPanel title={`${w} accepted your request`} tone="brand">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm text-ink-soft">Price</p>
@@ -117,7 +117,7 @@ export function CustomerJob() {
     case "completed": {
       const left = job.confirmBy ? timeLeft(job.confirmBy) : null;
       panel = (
-        <ActionPanel title={`${w} says the job is done`} tone="cobalt">
+        <ActionPanel title={`${w} says the job is done`} tone="brand">
           {job.completionNote && <p className="rounded-[var(--radius-tile)] bg-tile p-3">“{job.completionNote}”</p>}
           {job.completionPhotos && <Gallery photos={job.completionPhotos} className="mt-3" />}
           <p className="mt-4">
@@ -339,8 +339,8 @@ function usePaymentReturn(status: string | undefined) {
   return reference && status === "quoted" ? { waiting, checkAgain: () => setRound((n) => n + 1), dismiss } : null;
 }
 
-function ActionPanel({ title, children, tone = "plain" }: { title: string; children: React.ReactNode; tone?: "plain" | "cobalt" | "kiln" }) {
-  const cls = tone === "cobalt" ? "bg-cobalt-wash ring-2 ring-cobalt" : tone === "kiln" ? "bg-kiln-wash ring-2 ring-kiln/40" : "bg-tile";
+function ActionPanel({ title, children, tone = "plain" }: { title: string; children: React.ReactNode; tone?: "plain" | "brand" | "kiln" }) {
+  const cls = tone === "brand" ? "bg-brand-wash ring-2 ring-brand" : tone === "kiln" ? "bg-kiln-wash ring-2 ring-kiln/40" : "bg-tile";
   return (
     <section className={`rounded-[var(--radius-tile)] p-5 shadow-[var(--shadow-tile)] sm:p-6 ${cls}`} aria-labelledby="action-h">
       <h2 id="action-h" className="display-narrow mb-3 text-xl sm:text-2xl">

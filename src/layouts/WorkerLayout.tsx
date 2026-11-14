@@ -42,7 +42,7 @@ export function WorkerLayout() {
     <div className={cn("flex min-h-dvh flex-col bg-canvas text-ink", isMessages && "messages-shell")}>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:shadow-[var(--shadow-lift)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-tile focus:px-4 focus:py-2 focus:font-bold focus:shadow-[var(--shadow-lift)]"
       >
         Skip to content
       </a>
@@ -50,8 +50,8 @@ export function WorkerLayout() {
 
       <header
         className={cn(
-          "worker-header sticky top-0 z-30 border-b bg-white/85 backdrop-blur-xl transition-[box-shadow,border-color] duration-[var(--dur-move)]",
-          scrolled ? "border-slate-200/70 shadow-[var(--shadow-flush)]" : "border-transparent",
+          "worker-header sticky top-0 z-30 border-b bg-tile/85 backdrop-blur-xl transition-[box-shadow,border-color] duration-[var(--dur-move)]",
+          scrolled ? "border-line-strong/70 shadow-[var(--shadow-flush)]" : "border-transparent",
         )}
       >
         <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
@@ -64,7 +64,7 @@ export function WorkerLayout() {
                 key={t.to}
                 to={t.to}
                 end={t.end}
-                className={({ isActive }) => cn("press inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-bold", isActive ? "bg-cobalt-wash text-cobalt" : "text-ink-soft hover:bg-grout hover:text-ink")}
+                className={({ isActive }) => cn("press inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-bold", isActive ? "bg-brand-wash text-brand" : "text-ink-soft hover:bg-grout hover:text-ink")}
               >
                 {t.label}
                 {!!t.badge && (
@@ -79,7 +79,7 @@ export function WorkerLayout() {
             {worker && <Avatar name={worker.name} id={worker.id} size="sm" />}
             <button
               onClick={signOut}
-              className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-grout-deep bg-white px-3 text-xs font-bold text-ink-mid hover:bg-tile-dim"
+              className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-3 text-xs font-bold text-ink-mid hover:bg-tile-dim"
             >
               <LogOut className="size-3.5" aria-hidden />
               Log out{worker ? ` ${firstName(worker.name)}` : ""}

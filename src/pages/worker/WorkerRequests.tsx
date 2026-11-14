@@ -56,7 +56,7 @@ export function WorkerRequests() {
           <StatCard label="Paid to you, last 30 days" value={money(paidOut)} tone="released" icon={<ShieldCheck className="size-4.5" aria-hidden />} />
         </div>
         <div data-reveal="pop" style={{ ["--i" as string]: 3 }} className="h-full">
-          <StatCard label="Your rating" value={<Stars value={stats.rating} count={stats.reviews} size="md" />} tone="cobalt" icon={<Star className="size-4.5" aria-hidden />} />
+          <StatCard label="Your rating" value={<Stars value={stats.rating} count={stats.reviews} size="md" />} tone="brand" icon={<Star className="size-4.5" aria-hidden />} />
         </div>
       </div>
 
@@ -106,7 +106,7 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="display-narrow text-lg">
-            <Link to={`/work/jobs/${job.id}`} className="hover:text-cobalt-bright">
+            <Link to={`/work/jobs/${job.id}`} className="hover:text-brand">
               {job.title}
             </Link>
           </h3>
@@ -114,7 +114,7 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
             {SERVICES[job.service].label} · from {firstName(customerName)} · {ago(job.createdAt)}
           </p>
         </div>
-        <span className="eyebrow shrink-0 rounded-full bg-cobalt-wash px-2.5 py-1 text-cobalt">New</span>
+        <span className="eyebrow shrink-0 rounded-full bg-brand-wash px-2.5 py-1 text-brand">New</span>
       </div>
 
       <p className="mt-3 line-clamp-3 text-[1.0625rem] text-ink-mid">{job.scope}</p>
@@ -189,11 +189,11 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
   };
 
   return (
-    <Tile className="mt-5 flex flex-wrap items-center justify-between gap-4 border-cobalt-edge bg-cobalt-wash/45 p-4 sm:p-5">
+    <Tile className="mt-5 flex flex-wrap items-center justify-between gap-4 border-brand-edge bg-brand-wash/45 p-4 sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
         <span
           className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ${
-            online && sharing ? "bg-celadon-wash text-emerald-700" : "bg-grout text-ink-soft"
+            online && sharing ? "bg-celadon-wash text-celadon-deep" : "bg-grout text-ink-soft"
           }`}
         >
           <Radio className="size-5" aria-hidden />
@@ -203,7 +203,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
             <h2 className="display-narrow text-base text-ink">Live discovery map</h2>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                online && sharing ? "bg-celadon-wash text-emerald-700" : "bg-grout text-ink-soft"
+                online && sharing ? "bg-celadon-wash text-celadon-deep" : "bg-grout text-ink-soft"
               }`}
             >
               {online && sharing ? "Visible on customer map" : "Hidden from customer map"}
@@ -222,11 +222,11 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
           onClick={handleToggleOnline}
           className={`press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${
             online
-              ? "border-emerald-600/30 bg-celadon-wash text-emerald-800"
-              : "border-grout-deep bg-white text-ink-mid hover:bg-tile-dim"
+              ? "border-celadon/30 bg-celadon-wash text-celadon-deep"
+              : "border-grout-deep bg-tile text-ink-mid hover:bg-tile-dim"
           }`}
         >
-          <span className={`size-2 rounded-full ${online ? "bg-emerald-600" : "bg-ink-faint"}`} />
+          <span className={`size-2 rounded-full ${online ? "bg-celadon-fill" : "bg-ink-faint"}`} />
           {online ? "Available now" : "Set available"}
         </button>
 
@@ -236,8 +236,8 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
           onClick={handleToggleSharing}
           className={`press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold ${
             sharing
-              ? "border-cobalt-edge bg-white text-cobalt"
-              : "border-grout-deep bg-white text-ink-mid hover:bg-tile-dim"
+              ? "border-brand-edge bg-tile text-brand"
+              : "border-grout-deep bg-tile text-ink-mid hover:bg-tile-dim"
           }`}
         >
           <MapPin className="size-3.5" aria-hidden />
@@ -248,7 +248,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
           type="button"
           onClick={handleRefreshGps}
           disabled={geoStatus === "locating"}
-          className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-cobalt-bright px-3.5 text-xs font-bold text-white shadow-xs hover:bg-cobalt disabled:opacity-50"
+          className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-brand-fill px-3.5 text-xs font-bold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
         >
           <LocateFixed className="size-3.5" aria-hidden />
           {geoStatus === "locating" ? "Updating GPS…" : "Update GPS"}
@@ -283,7 +283,7 @@ function VerificationBanner({ worker }: { worker: Worker }) {
         <div>
           <p className="font-bold text-ink">Your verification wasn't approved</p>
           {worker.verificationNote && <p className="mt-1 text-sm text-ink-mid">{worker.verificationNote}</p>}
-          <Link className="mt-3 inline-block text-sm font-bold text-cobalt underline underline-offset-4" to="/work/profile">
+          <Link className="mt-3 inline-block text-sm font-bold text-brand underline underline-offset-4" to="/work/profile">
             Update identity photos and profile
           </Link>
         </div>

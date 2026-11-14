@@ -80,7 +80,7 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
               }));
             }
           }}
-          className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-cobalt-edge bg-cobalt-wash px-3.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge/60"
+          className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-edge bg-brand-wash px-3.5 text-xs font-bold text-brand hover:bg-brand-edge/60"
         >
           <LocateFixed className="size-3.5" aria-hidden />
           {geoStatus === "locating" ? "Detecting location…" : value.serviceCenter ? `GPS set (${value.baseArea || "Active"})` : "Use current location"}
@@ -128,7 +128,7 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
                 const nearby = areasWithinRadius(center, value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM);
                 setValue((v) => ({ ...v, areas: Array.from(new Set([...v.areas, v.baseArea, ...nearby])) }));
               }}
-              className="text-xs font-bold text-cobalt hover:underline"
+              className="text-xs font-bold text-brand hover:underline"
             >
               + Add areas within {value.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km
             </button>
@@ -174,7 +174,7 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
     </Tile>
     {!worker && <Tile className="p-5 sm:p-7">
       <h2 className="text-xl font-bold">Identity review</h2><p className="mt-1 text-ink-soft">Your profile becomes visible after the team approves your documents.</p>
-      <p className="mt-3 rounded bg-cobalt-wash p-3 text-sm">{LIVE_BACKEND ? "Your ID and portrait are stored privately for identity review. Customers cannot see these documents." : "Prototype: use sample images and a sample card number. These files are stored in this browser."}</p>
+      <p className="mt-3 rounded bg-brand-wash p-3 text-sm">{LIVE_BACKEND ? "Your ID and portrait are stored privately for identity review. Customers cannot see these documents." : "Prototype: use sample images and a sample card number. These files are stored in this browser."}</p>
       <Field label="Ghana Card number" className="mt-5">{(p) => <input {...p} className="field figure" placeholder="GHA-123456789-0" value={card} onChange={(e) => setCard(e.target.value.toUpperCase())} />}</Field>
       <div className="mt-5 grid grid-cols-2 gap-4"><div><p className="mb-2 font-bold">Front of Ghana Card</p><PhotoPicker max={1} value={idPhotos} onChange={setIdPhotos} label="Add ID photo" /></div><div><p className="mb-2 font-bold">Your portrait</p><PhotoPicker max={1} value={selfies} onChange={setSelfies} label="Add portrait" /></div></div>
     </Tile>}
@@ -182,11 +182,11 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
     {!worker && (
       <p className="text-xs text-ink-faint">
         By submitting for verification, you agree to our{" "}
-        <Link to="/terms" className="font-bold text-cobalt hover:underline">
+        <Link to="/terms" className="font-bold text-brand hover:underline">
           Terms of Service
         </Link>{" "}
         and{" "}
-        <Link to="/privacy" className="font-bold text-cobalt hover:underline">
+        <Link to="/privacy" className="font-bold text-brand hover:underline">
           Privacy Policy
         </Link>.
       </p>

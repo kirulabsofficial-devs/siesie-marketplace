@@ -31,7 +31,7 @@ export function TabDock({ tabs, activeIndex, label, className }: { tabs: DockTab
         {activeIndex >= 0 && (
           <span
             aria-hidden
-            className="absolute inset-y-1.5 left-1.5 rounded-[18px] bg-cobalt-wash transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
+            className="absolute inset-y-1.5 left-1.5 rounded-[18px] bg-brand-wash transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]"
             style={{ width: `calc((100% - 0.75rem) / ${tabs.length})`, transform: `translateX(calc(${activeIndex} * 100%))` }}
           />
         )}
@@ -44,15 +44,15 @@ export function TabDock({ tabs, activeIndex, label, className }: { tabs: DockTab
               to={t.to}
               end={t.end}
               aria-current={active ? "page" : undefined}
-              className={cn("press relative z-10 flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-[18px]", active ? "text-cobalt" : "text-ink-soft hover:text-ink")}
+              className={cn("press relative z-10 flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-[18px]", active ? "text-brand" : "text-ink-soft hover:text-ink")}
             >
               <span className="relative">
                 <t.icon className={cn("size-5 transition-transform duration-[var(--dur-move)] ease-[var(--ease-spring)]", active && "-translate-y-px scale-110")} aria-hidden />
                 {!!t.badge && (
                   <span
                     className={cn(
-                      "absolute -top-1.5 -right-2.5 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[10px] font-extrabold ring-2 ring-white",
-                      t.urgent ? "bg-kiln-deep text-white" : "bg-ink text-white",
+                      "absolute -top-1.5 -right-2.5 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[10px] font-extrabold ring-2 ring-tile",
+                      t.urgent ? "bg-kiln-deep text-white" : "bg-ink text-canvas",
                     )}
                   >
                     {t.badge > 9 ? "9+" : t.badge}

@@ -27,7 +27,7 @@ export function WorkerEarnings() {
   const cards = [
     { label: "Paid to you", value: sent.reduce((n, j) => n + j.payout!.net, 0), tone: "released" as const, icon: <ArrowDownToLine className="size-4.5" aria-hidden /> },
     { label: "Queued for release · all time", value: queued.reduce((n, j) => n + j.payout!.net, 0), tone: "held" as const, icon: <Clock3 className="size-4.5" aria-hidden /> },
-    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "cobalt" as const, icon: <Wallet className="size-4.5" aria-hidden /> },
+    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "brand" as const, icon: <Wallet className="size-4.5" aria-hidden /> },
   ];
 
   return (
@@ -62,13 +62,13 @@ export function WorkerEarnings() {
             <li key={j.id} data-reveal style={{ ["--i" as string]: Math.min(i, 8) }}>
               <Tile className="card-press flex flex-wrap items-start justify-between gap-4 p-5">
                 <div className="min-w-0">
-                  <Link className="font-bold text-cobalt hover:underline" to={`/work/jobs/${j.id}`}>
+                  <Link className="font-bold text-brand hover:underline" to={`/work/jobs/${j.id}`}>
                     {j.title}
                   </Link>
                   <p className="mt-1 text-sm text-ink-soft">
                     {date(j.payout!.sentAt ?? j.payout!.queuedAt)} · {j.payout!.destination}
                   </p>
-                  <p className="figure mt-1 text-xs break-all text-ink-faint">{j.payout!.reference}</p>
+                  <p className="reference mt-1 text-xs break-all text-ink-faint">{j.payout!.reference}</p>
                 </div>
                 <div className="text-right">
                   <p className="figure text-lg font-bold text-ink">{money(j.payout!.net)}</p>
@@ -94,6 +94,6 @@ const PAYOUT_LABELS: Record<Payout["status"], string> = { queued: "Queued", send
 
 function cnStatus(status: Payout["status"]) {
   return status === "sent"
-    ? "mt-1 inline-flex rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-emerald-700"
+    ? "mt-1 inline-flex rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep"
     : "mt-1 inline-flex rounded-full bg-ochre-wash px-2 py-0.5 text-xs font-bold text-ochre-deep";
 }

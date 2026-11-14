@@ -205,8 +205,8 @@ export function NearbyMap() {
       {/* Header */}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="market-eyebrow inline-flex items-center gap-1.5">
-            <Radio className="size-3.5 text-emerald-600" aria-hidden />
+          <p className="sf-eyebrow inline-flex items-center gap-1.5">
+            <Radio className="size-3.5 text-celadon-deep" aria-hidden />
             LIVE GEOLOCATION DISCOVERY · {radiusKm} KM RADIUS
           </p>
           <h1 className="display mt-1 text-2xl text-ink sm:text-4xl">Nearby professionals map</h1>
@@ -221,7 +221,7 @@ export function NearbyMap() {
             type="button"
             onClick={handleUseMyLocation}
             disabled={geoStatus === "locating"}
-            className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-cobalt-edge bg-cobalt-wash px-4 text-xs font-bold text-cobalt hover:bg-cobalt-edge/60"
+            className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-brand-edge bg-brand-wash px-4 text-xs font-bold text-brand hover:bg-brand-edge/60"
           >
             <LocateFixed className="size-4" aria-hidden />
             {geoStatus === "locating"
@@ -243,7 +243,7 @@ export function NearbyMap() {
               e.preventDefault();
               syncUrlParams({ q: searchInput.trim() || null });
             }}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-[#d5e0e6] bg-white px-3.5 py-1.5 shadow-[var(--shadow-flush)] focus-within:border-cobalt-bright"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-[#d5e0e6] bg-tile px-3.5 py-1.5 shadow-[var(--shadow-flush)] focus-within:border-brand"
           >
             <SearchIcon className="size-4.5 shrink-0 text-ink-soft" aria-hidden />
             <label htmlFor="map-search-input" className="sr-only">
@@ -273,7 +273,7 @@ export function NearbyMap() {
             )}
             <button
               type="submit"
-              className="press min-h-9 shrink-0 cursor-pointer rounded-xl bg-cobalt px-4 text-xs font-bold text-white hover:bg-cobalt-bright"
+              className="press min-h-9 shrink-0 cursor-pointer rounded-xl bg-brand-fill px-4 text-xs font-bold text-white hover:bg-brand-fill"
             >
               Find on map
             </button>
@@ -350,7 +350,7 @@ export function NearbyMap() {
             <button
               type="button"
               onClick={() => handleChangeRadius(DEFAULT_MAP_RADIUS_KM)}
-              className="text-xs font-bold text-cobalt hover:underline"
+              className="text-xs font-bold text-brand hover:underline"
             >
               Reset to default 2 km radius
             </button>
@@ -369,10 +369,10 @@ export function NearbyMap() {
                   onClick={() => handleSelectFromList(w.id)}
                   onMouseEnter={() => setHoveredWorkerId(w.id)}
                   onMouseLeave={() => setHoveredWorkerId((current) => (current === w.id ? null : current))}
-                  className={` flex cursor-pointer flex-col justify-between rounded-[18px] border bg-white p-4 shadow-[var(--shadow-flush)] transition-all ${
+                  className={` flex cursor-pointer flex-col justify-between rounded-[18px] border bg-tile p-4 shadow-[var(--shadow-flush)] transition-all ${
                     isSelected
-                      ? "border-cobalt-bright ring-2 ring-cobalt-bright/30"
-                      : "border-slate-200/90 hover:border-cobalt-edge"
+                      ? "border-brand ring-2 ring-brand/30"
+                      : "border-line-strong/90 hover:border-brand-edge"
                   }`}
                 >
                   <div className="flex items-start gap-3.5">
@@ -384,17 +384,17 @@ export function NearbyMap() {
                       />
                       <span
                         title="Available now"
-                        className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-2 border-white bg-emerald-600"
+                        className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-2 border-white bg-celadon-fill"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <h3 className="truncate text-sm font-extrabold text-ink">{w.name}</h3>
-                        <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                        <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-[10px] font-bold text-celadon-deep">
                           {formatDistance(distanceKm)}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-cobalt">
+                      <p className="text-xs font-bold text-brand">
                         {prof.roleLabel} · {prof.serviceLabel}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
@@ -404,7 +404,7 @@ export function NearbyMap() {
                     </div>
                   </div>
 
-                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3">
                     <div className="text-xs">
                       <span className="text-ink-faint">From </span>
                       <strong className="font-extrabold text-ink">{priceFrom(w)}</strong>{" "}
@@ -413,14 +413,14 @@ export function NearbyMap() {
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <Link
                         to={`/workers/${w.id}`}
-                        className="press inline-flex min-h-9 items-center rounded-full border border-grout-deep bg-white px-3 text-xs font-bold text-ink hover:bg-tile-dim"
+                        className="press inline-flex min-h-9 items-center rounded-full border border-grout-deep bg-tile px-3 text-xs font-bold text-ink hover:bg-tile-dim"
                       >
                         View profile
                       </Link>
                       <button
                         type="button"
                         onClick={() => handleBookWorker(w.id, prof.serviceId, w.areas, w.baseArea)}
-                        className="press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full bg-cobalt-bright px-3.5 text-xs font-extrabold text-white hover:bg-cobalt"
+                        className="press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full bg-brand-fill px-3.5 text-xs font-extrabold text-white hover:bg-brand-hover"
                       >
                         Request service
                         <ArrowRight className="size-3.5" aria-hidden />
@@ -444,7 +444,7 @@ export function NearbyMap() {
                 <button
                   type="button"
                   onClick={() => handleChangeRadius(15)}
-                  className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-cobalt-bright px-4 text-xs font-bold text-white hover:bg-cobalt"
+                  className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-brand-fill px-4 text-xs font-bold text-white hover:bg-brand-hover"
                 >
                   Expand radius to 15 km
                 </button>
@@ -453,7 +453,7 @@ export function NearbyMap() {
                 <button
                   type="button"
                   onClick={handleClearFilters}
-                  className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-grout-deep bg-white px-4 text-xs font-bold text-ink hover:bg-tile-dim"
+                  className="press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 text-xs font-bold text-ink hover:bg-tile-dim"
                 >
                   Clear profession filter
                 </button>

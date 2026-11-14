@@ -33,7 +33,7 @@ export function AdminOverview() {
 
       <Metrics
         items={[
-          { label: "Payments collected · GMV", value: money(sum(["held", "disputed", "released", "refunded", "split"])), note: "Gross collections before refunds and fees", tone: "cobalt", icon: <Banknote className="size-4.5" aria-hidden /> },
+          { label: "Payments collected · GMV", value: money(sum(["held", "disputed", "released", "refunded", "split"])), note: "Gross collections before refunds and fees", tone: "brand", icon: <Banknote className="size-4.5" aria-hidden /> },
           { label: "Held for jobs", value: money(sum(["held"])), note: "Includes confirmed payouts awaiting release", tone: "held", icon: <Wallet className="size-4.5" aria-hidden /> },
           { label: "Frozen in disputes", value: money(sum(["disputed"])), tone: "alert", icon: <Scale className="size-4.5" aria-hidden /> },
           { label: "Commission earned", value: money(paid.reduce((s, j) => s + (j.payout?.status === "sent" ? j.payout.commission : 0), 0)), note: "Fees on completed transfers only", tone: "released", icon: <Coins className="size-4.5" aria-hidden /> },
@@ -58,17 +58,17 @@ export function AdminOverview() {
             to={task.href}
             data-reveal="pop"
             style={{ ["--i" as string]: i }}
-            className="card-press group flex flex-col rounded-[var(--radius-card)] border border-slate-100 bg-white p-5 shadow-[var(--shadow-tile)] hover:border-cobalt-edge"
+            className="card-press group flex flex-col rounded-[var(--radius-card)] border border-line bg-tile p-5 shadow-[var(--shadow-tile)] hover:border-brand-edge"
           >
             <div className="flex items-start justify-between gap-3">
-              <span className={task.urgent && task.count ? "grid size-10 place-items-center rounded-xl bg-kiln-wash text-kiln-deep" : "grid size-10 place-items-center rounded-xl bg-cobalt-wash text-cobalt"}>
+              <span className={task.urgent && task.count ? "grid size-10 place-items-center rounded-xl bg-kiln-wash text-kiln-deep" : "grid size-10 place-items-center rounded-xl bg-brand-wash text-brand"}>
                 <task.icon className="size-5" aria-hidden />
               </span>
-              <span className={task.urgent && task.count ? "figure rounded-full bg-kiln-deep px-2.5 py-0.5 font-bold text-white" : "figure rounded-full bg-cobalt-wash px-2.5 py-0.5 font-bold text-cobalt"}>{task.count}</span>
+              <span className={task.urgent && task.count ? "figure rounded-full bg-kiln-deep px-2.5 py-0.5 font-bold text-white" : "figure rounded-full bg-brand-wash px-2.5 py-0.5 font-bold text-brand"}>{task.count}</span>
             </div>
             <h3 className="display-narrow mt-3 text-lg">{task.title}</h3>
             <p className="mt-1.5 flex-1 text-sm text-ink-soft">{task.body}</p>
-            <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-cobalt">
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-brand">
               Open queue
               <ArrowRight className="size-4 transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5" aria-hidden />
             </span>
@@ -79,7 +79,7 @@ export function AdminOverview() {
       <Tile data-reveal className="mt-8 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="display-narrow text-xl">Recent jobs</h2>
-          <Link to="/admin/transactions" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-cobalt hover:bg-cobalt-wash">
+          <Link to="/admin/transactions" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
             All transactions
             <ArrowRight className="size-4" aria-hidden />
           </Link>

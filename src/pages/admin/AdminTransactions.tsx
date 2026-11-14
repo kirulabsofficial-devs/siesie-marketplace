@@ -44,17 +44,17 @@ export function AdminTransactions() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="font-bold text-ink">{j.title}</span>
-                <span className="figure font-bold text-cobalt">{money(j.payment!.amount)}</span>
+                <span className="figure font-bold text-brand">{money(j.payment!.amount)}</span>
               </div>
               <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-sm text-ink-soft">
                 <span>{findCustomer(db, j.customerId)?.name} → {findWorker(db, j.workerId)?.name}</span>
                 <span className="font-bold capitalize">{escrowState(j)}</span>
               </div>
-              <p className="figure mt-2 text-xs break-all text-ink-faint">{j.id} · {j.payment!.reference} · {dateTime(j.payment!.paidAt)}</p>
+              <p className="reference mt-2 text-xs break-all text-ink-faint">{j.id} · {j.payment!.reference} · {dateTime(j.payment!.paidAt)}</p>
             </div>
             <ChevronDown className="mt-0.5 size-5 shrink-0 text-ink-faint transition-transform duration-[var(--dur-move)] group-open:rotate-180" aria-hidden />
           </summary>
-          <div className="grid gap-4 border-t border-grout bg-tile-dim p-4 lg:grid-cols-2"><Receipt job={j} perspective="admin" /><Timeline job={j} />{j.dispute && <Link to={`/admin/disputes/${j.id}`} className="press inline-flex min-h-11 items-center self-start rounded-full bg-cobalt-wash px-4 text-sm font-bold text-cobalt hover:bg-cobalt-bright hover:text-white">View dispute record</Link>}</div>
+          <div className="grid gap-4 border-t border-grout bg-tile-dim p-4 lg:grid-cols-2"><Receipt job={j} perspective="admin" /><Timeline job={j} />{j.dispute && <Link to={`/admin/disputes/${j.id}`} className="press inline-flex min-h-11 items-center self-start rounded-full bg-brand-wash px-4 text-sm font-bold text-brand hover:bg-brand-fill hover:text-white">View dispute record</Link>}</div>
         </details>
       </Tile>)}
     </div>

@@ -62,7 +62,7 @@ export function PhotoPicker({ value, onChange, max = 4, label = "Add photos", hi
         {value.length < max && (
           <label
             htmlFor={id}
-            className="grid size-24 cursor-pointer place-items-center rounded-[var(--radius-tile)] border-2 border-dashed border-grout-deep bg-tile text-center text-xs font-bold text-ink-soft hover:border-ink-soft hover:text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt-bright"
+            className="grid size-24 cursor-pointer place-items-center rounded-[var(--radius-tile)] border-2 border-dashed border-grout-deep bg-tile text-center text-xs font-bold text-ink-soft hover:border-ink-soft hover:text-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-brand"
           >
             <span className="flex flex-col items-center gap-1">
               <ImagePlus className="size-6" aria-hidden />

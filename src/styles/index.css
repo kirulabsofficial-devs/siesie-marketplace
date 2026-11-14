@@ -2,133 +2,48 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
 @import "@fontsource-variable/atkinson-hyperlegible-mono/index.css";
 @import "./fonts.css";
-@import "./marketplace.css";
-@import "./home.css";
-@import "./chat.css";
-@import "./premium.css";
-@import "./themes.css";
-
-/*
-  Siesie design tokens.
-
-  Palette comes from glazed ceramic tile: grout, the tile body, cobalt glaze, and an
-  ochre glaze reserved for money that is being held. Released money is celadon,
-  disputed money is kiln red.
-
-  MONEY-COLOUR RULE - ochre/amber means "funds are held in escrow" and nothing else.
-  Never use it for promos, badges or decoration; the escrow state has to stay readable
-  at a glance on every screen.
-*/
-@theme {
-  /* Surfaces */
-  --color-grout: #f1f5f9;
-  --color-grout-deep: #cbd5e1;
-  --color-tile: #ffffff;
-  --color-tile-dim: #f8fafc;
-  --color-canvas: #f7f9fa;
-
-  /*
-    Ink ramp. Every step is a TEXT colour and every step clears 4.5:1 on white,
-    on --color-canvas and on --color-grout, which are the three surfaces body
-    copy ever lands on. ink-faint is the floor (5.09 / 4.79 / 4.65) - nothing
-    lighter than this may carry words.
-    For genuinely non-text marks (inactive stars, dashed slots, dividers) use
-    --color-grout-deep instead of reaching for a lighter ink.
-  */
-  --color-ink: #172f42;
-  --color-ink-mid: #334155;
-  --color-ink-soft: #4f5d70;
-  --color-ink-faint: #656f7d;
-
-  /* Brand - cobalt */
-  --color-cobalt: #244d68;
-  --color-cobalt-bright: #244d68;
-  --color-cobalt-lift: #6287a3;
-  --color-cobalt-wash: #edf3f6;
-  --color-cobalt-edge: #d6e2e9;
-  --color-cobalt-deep: #142e43;
-
-  /* Secondary - teal */
-  --color-teal-accent: #0d9488;
-  --color-teal-wash: #f0fdfa;
-
-  /* Money states */
-  --color-ochre: #f59e0b;
-  --color-ochre-deep: #b45309;
-  --color-ochre-wash: #fef3c7;
-  --color-celadon: #10b981;
-  --color-celadon-wash: #ecfdf5;
-  --color-kiln: #ef4444;
-  /* kiln itself is only 3.76:1 on white, so red *text* uses kiln-deep. */
-  --color-kiln-deep: #b91c1c;
-  --color-kiln-wash: #fef2f2;
-
-  /*
-    Bricolage Grotesque carries the headings and body copy, served locally.
-    Atkinson supplies fallback glyphs; Atkinson Mono keeps figures easy to compare.
-  */
-  --font-display: "Bricolage Grotesque", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  --font-sans: "Bricolage Grotesque", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
-
-  /* Radii - one scale, used everywhere */
-  --radius-tile: 12px;
-  --radius-card: 16px;
-  --radius-sheet: 22px;
-  --radius-pill: 9999px;
-
-  /* Elevation - five steps, low to high. Blue-tinted so shadows sit in the palette. */
-  --shadow-flush: 0 1px 2px -1px rgb(15 23 42 / 0.06);
-  --shadow-tile: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px -4px rgb(15 23 42 / 0.08);
-  --shadow-card: 0 2px 4px -2px rgb(15 23 42 / 0.05), 0 12px 28px -12px rgb(15 23 42 / 0.16);
-  --shadow-lift: 0 4px 8px -4px rgb(15 23 42 / 0.08), 0 24px 48px -20px rgb(15 23 42 / 0.28);
-  --shadow-dock: 0 8px 16px -8px rgb(15 23 42 / 0.12), 0 24px 48px -16px rgb(15 23 42 / 0.26);
-  --shadow-cobalt: 0 3px 8px -3px rgb(20 46 67 / 0.2);
-
-  /* Motion - duration by travel distance, not by taste */
-  --dur-tap: 120ms;
-  --dur-quick: 180ms;
-  --dur-move: 280ms;
-  --dur-enter: 420ms;
-  --dur-sheet: 560ms;
-
-  --ease-set: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.44, 1);
-  --ease-swift: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-}
+@import "./tokens.css";
+@import "./storefront.css" layer(components);
+@import "./chat.css" layer(components);
+@import "./chrome.css" layer(components);
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--header-h) + 12px);
   }
 
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-optical-sizing: auto;
     font-size: 1rem;
-    line-height: 1.5;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
   }
 
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
   /* Focus is never removed, only restyled. */
   :focus-visible {
-    outline: 3px solid var(--color-cobalt-bright);
+    outline: 3px solid var(--color-brand);
     outline-offset: 2px;
     border-radius: 6px;
   }
-  .on-cobalt :focus-visible {
+  .on-brand :focus-visible {
     outline-color: #fff;
   }
 
   ::selection {
-    background: var(--color-cobalt-edge);
-    color: var(--color-cobalt-deep);
+    background: var(--color-brand-edge);
+    color: var(--color-ink);
   }
 
   input,
@@ -138,11 +53,16 @@
     font: inherit;
     color: inherit;
   }
+  ::placeholder {
+    color: var(--color-ink-faint);
+    opacity: 1;
+  }
 
   /* Anything that acts like a control should say so on desktop. */
   button:not(:disabled),
   summary,
-  label[for] {
+  label[for],
+  select {
     cursor: pointer;
   }
 
@@ -150,40 +70,52 @@
   img {
     background-color: var(--color-grout);
   }
+
+  /* Money, dates and counts line up in columns. */
+  .tabular-nums,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @layer components {
   /* -- Type ----------------------------------------------------------- */
 
-  /* Two display weights, nothing in between - 800 shouts, 600 states.
-     font-optical-sizing lets the opsz axis follow the rendered size, so a hero
-     at 56px gets tight apertures and a 14px label gets open ones. */
+  /*
+    Headings are sentence case: confident, warm, never shouting. Two display
+    weights - 700 for page and section titles, 600 for card and panel titles.
+    font-optical-sizing lets the opsz axis follow the rendered size.
+  */
   .display {
     font-family: var(--font-display);
     font-optical-sizing: auto;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: -0.022em;
-    line-height: 0.98;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.02;
   }
   .display-narrow {
     font-family: var(--font-display);
     font-optical-sizing: auto;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: -0.014em;
-    line-height: 1.1;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
+  /* Money, counts and dates: the body face with tabular figures, so columns line up. */
   .figure {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.005em;
+  }
+  /* Booking references and codes only. */
+  .reference {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.01em;
   }
-  /* Small all-caps label above a section heading. */
+  /* Small label above a heading. 12px is the floor for any words on screen. */
   .eyebrow {
-    font-size: 0.6875rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
   /* Keeps short headings from dropping a single orphan word. */
@@ -206,42 +138,38 @@
     background: var(--color-tile);
   }
 
-  /*
-    Hero field. Depth comes from two wide radial gradients over the cobalt base
-    - brighter toward the top right, deeper navy toward the bottom left - so the
-    surface has a light direction without any pattern sitting on top of the type.
-  */
-  .hero-cobalt {
-    background-color: var(--color-cobalt);
-    background-image:
-      radial-gradient(110% 75% at 82% -5%, rgb(59 130 246 / 0.5), transparent 62%),
-      radial-gradient(85% 65% at 5% 105%, rgb(23 37 84 / 0.55), transparent 70%);
+  /* The deep forest panel. A single soft light from the top right, nothing on the type. */
+  .hero-brand {
+    background-color: var(--color-brand-deep);
+    background-image: radial-gradient(120% 80% at 85% -10%, rgb(143 202 164 / 0.16), transparent 60%);
+    color: #f4f1e8;
   }
 
+  /* Frosted chrome: the floating dock and the scrolled header. Nothing else. */
   .glass-dock {
-    background: rgb(255 255 255 / 0.82);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid rgb(255 255 255 / 0.7);
+    background: color-mix(in srgb, var(--color-tile) 86%, transparent);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid var(--color-line);
     box-shadow: var(--shadow-dock);
   }
   @supports not (backdrop-filter: blur(1px)) {
     .glass-dock {
-      background: rgb(255 255 255 / 0.97);
+      background: var(--color-tile);
     }
   }
 
   .glass-card {
-    background: rgb(255 255 255 / 0.95);
+    background: color-mix(in srgb, var(--color-tile) 95%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgb(226 232 240 / 0.8);
+    border: 1px solid var(--color-line);
     box-shadow: var(--shadow-tile);
   }
 
-  /* Hairline that reads on both white and near-white surfaces. */
+  /* Hairline that reads on both raised and recessed surfaces. */
   .hairline {
-    box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.06);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
 
   /* -- Forms ---------------------------------------------------------- */
@@ -251,8 +179,9 @@
     min-height: 48px;
     padding: 0.75rem 1rem;
     background: var(--color-tile);
-    border: 1.5px solid var(--color-grout-deep);
+    border: 1px solid var(--color-line-strong);
     border-radius: 14px;
+    font-size: 1rem; /* 16px: stops iOS zooming into the field */
     transition:
       border-color var(--dur-quick) var(--ease-swift),
       box-shadow var(--dur-quick) var(--ease-swift);
@@ -263,8 +192,8 @@
   .field:focus-visible,
   .field:focus {
     outline: none;
-    border-color: var(--color-cobalt-bright);
-    box-shadow: 0 0 0 4px var(--color-cobalt-wash);
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand) 18%, transparent);
   }
   .field[aria-invalid="true"] {
     border-color: var(--color-kiln);
@@ -612,13 +541,30 @@
 }
 @media (hover: hover) {
   .card-press:hover {
-    transform: translate3d(0, -4px, 0);
-    box-shadow: var(--shadow-lift);
+    transform: translate3d(0, -2px, 0);
+    box-shadow: var(--shadow-card);
   }
 }
 .card-press:active {
   transform: scale(0.985);
   transition-duration: var(--dur-tap);
+}
+
+/* Buttons rise by a hair on hover (never more than 2px) and settle on press. */
+.lift {
+  transition:
+    transform var(--dur-quick) var(--ease-swift),
+    box-shadow var(--dur-quick) var(--ease-swift),
+    background-color var(--dur-quick) var(--ease-swift),
+    border-color var(--dur-quick) var(--ease-swift);
+}
+@media (hover: hover) {
+  .lift:hover:not(:disabled) {
+    transform: translate3d(0, -1px, 0);
+  }
+}
+.lift:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 /* Light sweep across a filled button on hover. Decorative only. */
@@ -681,7 +627,7 @@
 
 /* Skeleton shimmer for loading placeholders. */
 .skeleton {
-  background: linear-gradient(90deg, var(--color-grout) 38%, #e2e8f0 50%, var(--color-grout) 62%);
+  background: linear-gradient(90deg, var(--color-grout) 38%, var(--color-line-strong) 50%, var(--color-grout) 62%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
@@ -712,6 +658,8 @@
     animation: none !important;
   }
   .card-press:hover,
+  .lift:hover,
+  .lift:active,
   .press:active,
   .card-press:active {
     transform: none !important;

@@ -24,7 +24,7 @@ export const POPULAR_CATEGORIES: ServiceCategoryItem[] = [
     serviceId: "tiling",
     label: "Tiling",
     iconName: "Grid2X2",
-    tint: "bg-slate-100 text-slate-700",
+    tint: "bg-grout text-ink-mid",
     count: 18,
   },
   {

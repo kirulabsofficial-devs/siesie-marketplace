@@ -127,7 +127,7 @@ function DemoLogin() {
         <button
           type="button"
           onClick={clearRoleSelection}
-          className="press rounded-full px-3 py-2 text-xs font-bold text-ink-soft hover:bg-grout hover:text-cobalt"
+          className="press rounded-full px-3 py-2 text-xs font-bold text-ink-soft hover:bg-grout hover:text-brand"
         >
           Change account type
         </button>
@@ -146,7 +146,7 @@ function DemoLogin() {
               aria-pressed={selectedRole === "customer"}
               className={cn(
                 "press inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors",
-                selectedRole === "customer" ? "bg-white text-cobalt shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
+                selectedRole === "customer" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
               )}
             >
               <UserRound className="size-3.5" aria-hidden />
@@ -158,7 +158,7 @@ function DemoLogin() {
               aria-pressed={selectedRole === "worker"}
               className={cn(
                 "press inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors",
-                selectedRole === "worker" ? "bg-white text-cobalt shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
+                selectedRole === "worker" ? "bg-tile text-brand shadow-[var(--shadow-flush)]" : "text-ink-soft hover:text-ink",
               )}
             >
               <BriefcaseBusiness className="size-3.5" aria-hidden />
@@ -178,13 +178,13 @@ function DemoLogin() {
                     aria-current={current ? "step" : undefined}
                     className={cn(
                       "inline-flex items-center gap-1.5 text-xs font-bold transition-colors duration-[var(--dur-move)]",
-                      current ? "text-cobalt" : done ? "text-ink-soft" : "text-ink-faint",
+                      current ? "text-brand" : done ? "text-ink-soft" : "text-ink-faint",
                     )}
                   >
                     <span
                       className={cn(
                         "grid size-6 place-items-center rounded-full text-[11px] transition-colors duration-[var(--dur-move)]",
-                        current ? "bg-cobalt-bright text-white" : done ? "bg-cobalt-wash text-cobalt" : "bg-grout text-ink-faint",
+                        current ? "bg-brand-fill text-white" : done ? "bg-brand-wash text-brand" : "bg-grout text-ink-faint",
                       )}
                     >
                       {i + 1}
@@ -194,7 +194,7 @@ function DemoLogin() {
                   {i < STEPS.length - 1 && (
                     <span aria-hidden className="h-0.5 flex-1 overflow-hidden rounded-full bg-grout">
                       <span
-                        className={cn("block h-full rounded-full bg-cobalt-bright transition-transform duration-[var(--dur-sheet)] ease-[var(--ease-set)]", done ? "scale-x-100" : "scale-x-0")}
+                        className={cn("block h-full rounded-full bg-brand-fill transition-transform duration-[var(--dur-sheet)] ease-[var(--ease-set)]", done ? "scale-x-100" : "scale-x-0")}
                         style={{ transformOrigin: "left center" }}
                       />
                     </span>
@@ -209,7 +209,7 @@ function DemoLogin() {
             {step === "phone" && (
               <form onSubmit={sendCode} className="flex flex-col gap-5" noValidate>
                 <div>
-                  <p className="eyebrow text-cobalt">{selectedRole === "worker" ? "Professional portal" : "Customer account"}</p>
+                  <p className="eyebrow text-brand">{selectedRole === "worker" ? "Professional portal" : "Customer account"}</p>
                   <h1 className="display mt-1 text-[1.875rem]">Log in or sign up</h1>
                   <p className="mt-2 text-ink-soft">
                     {selectedRole === "worker"
@@ -238,14 +238,14 @@ function DemoLogin() {
                   {selectedRole === "worker" ? (
                     <>
                       New professional on {BRAND.name}?{" "}
-                      <Link to="/join" className="font-bold text-cobalt underline underline-offset-4">
+                      <Link to="/join" className="font-bold text-brand underline underline-offset-4">
                         Complete your worker application
                       </Link>
                     </>
                   ) : (
                     <>
                       Tiler, cleaner or handyman?{" "}
-                      <Link to="/join" className="font-bold text-cobalt underline underline-offset-4">
+                      <Link to="/join" className="font-bold text-brand underline underline-offset-4">
                         Register as a worker
                       </Link>
                     </>
@@ -257,7 +257,7 @@ function DemoLogin() {
             {step === "code" && (
               <form onSubmit={verify} className="flex flex-col gap-5" noValidate>
                 <div>
-                  <span className="grid size-11 place-items-center rounded-2xl bg-cobalt-wash text-cobalt">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-brand-wash text-brand">
                     <MessageSquareText className="size-5" aria-hidden />
                   </span>
                   <h1 className="display mt-3 text-[1.875rem]">Enter the code</h1>
@@ -284,7 +284,7 @@ function DemoLogin() {
                 </Button>
                 <button
                   type="button"
-                  className="press -ml-2 self-start rounded-full px-2 py-2.5 text-sm font-bold text-cobalt hover:bg-cobalt-wash"
+                  className="press -ml-2 self-start rounded-full px-2 py-2.5 text-sm font-bold text-brand hover:bg-brand-wash"
                   onClick={() => {
                     setStep("phone");
                     setCode("");
@@ -299,7 +299,7 @@ function DemoLogin() {
             {step === "new" && selectedRole === "worker" && (
               <div className="flex flex-col gap-5">
                 <div>
-                  <p className="eyebrow text-cobalt">Professional portal</p>
+                  <p className="eyebrow text-brand">Professional portal</p>
                   <h1 className="display mt-1 text-[1.875rem]">Register as a pro</h1>
                   <p className="mt-2 text-ink-soft">
                     <span className="figure">{fmtPhone(number)}</span> isn't registered as a professional yet. Set up your services, areas and Ghana Card verification to start receiving requests.
@@ -311,7 +311,7 @@ function DemoLogin() {
                 <button
                   type="button"
                   onClick={() => selectRole("customer")}
-                  className="press self-start text-sm font-bold text-cobalt underline underline-offset-4"
+                  className="press self-start text-sm font-bold text-brand underline underline-offset-4"
                 >
                   Create a customer account instead
                 </button>
@@ -341,7 +341,7 @@ function DemoLogin() {
                           const loc = await detectLocation();
                           if (loc) setArea(loc.area);
                         }}
-                        className="inline-flex items-center gap-1 font-bold text-cobalt hover:underline"
+                        className="inline-flex items-center gap-1 font-bold text-brand hover:underline"
                       >
                         <LocateFixed className="size-3" aria-hidden />
                         {geoStatus === "locating" ? "Locating…" : "Use current location"}
@@ -377,11 +377,11 @@ function DemoLogin() {
             </p>
             <p className="mt-4 text-center text-xs text-ink-faint">
               By continuing, you agree to our{" "}
-              <Link to="/terms" className="font-bold text-cobalt hover:underline">
+              <Link to="/terms" className="font-bold text-brand hover:underline">
                 Terms of Service
               </Link>{" "}
               and{" "}
-              <Link to="/privacy" className="font-bold text-cobalt hover:underline">
+              <Link to="/privacy" className="font-bold text-brand hover:underline">
                 Privacy Policy
               </Link>.
             </p>
@@ -400,8 +400,8 @@ function DemoLogin() {
                   <button
                     type="button"
                     className={cn(
-                      "press flex w-full items-center gap-3 rounded-[var(--radius-tile)] border p-3 text-left hover:border-cobalt-edge hover:bg-cobalt-wash",
-                      a.roleId === selectedRole ? "border-cobalt-edge bg-cobalt-wash/50" : "border-slate-100 bg-tile-dim",
+                      "press flex w-full items-center gap-3 rounded-[var(--radius-tile)] border p-3 text-left hover:border-brand-edge hover:bg-brand-wash",
+                      a.roleId === selectedRole ? "border-brand-edge bg-brand-wash/50" : "border-line bg-tile-dim",
                     )}
                     onClick={() => {
                       setNumber(a.phone);
@@ -415,7 +415,7 @@ function DemoLogin() {
                       <span className="block truncate text-sm font-bold text-ink">{a.name}</span>
                       <span className="figure block text-xs text-ink-soft">{fmtPhone(a.phone)}</span>
                     </span>
-                    <span className="eyebrow shrink-0 rounded-full bg-white px-2 py-1 text-ink-soft">{a.role}</span>
+                    <span className="eyebrow shrink-0 rounded-full bg-tile px-2 py-1 text-ink-soft">{a.role}</span>
                   </button>
                 </li>
               ))}

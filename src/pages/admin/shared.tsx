@@ -9,7 +9,7 @@ export interface MetricItem {
   label: string;
   value: string;
   note?: string;
-  tone?: "neutral" | "cobalt" | "held" | "released" | "alert";
+  tone?: "neutral" | "brand" | "held" | "released" | "alert";
   icon?: React.ReactNode;
 }
 
@@ -32,7 +32,7 @@ export function AdminJobRow({ job, href }: { job: Job; href?: string }) {
       <div className="min-w-0">
         <p className="font-bold">
           {href ? (
-            <Link to={href} className="text-cobalt transition-colors hover:text-cobalt-bright hover:underline">
+            <Link to={href} className="text-brand transition-colors hover:text-brand hover:underline">
               {job.title}
             </Link>
           ) : (

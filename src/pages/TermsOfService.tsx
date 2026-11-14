@@ -57,7 +57,7 @@ export function TermsOfService() {
 
       {/* Hero Header */}
       <header className="mb-10">
-        <div className="inline-flex items-center gap-2 rounded-full bg-cobalt-wash px-3 py-1 text-xs font-extrabold text-cobalt">
+        <div className="inline-flex items-center gap-2 rounded-full bg-brand-wash px-3 py-1 text-xs font-extrabold text-brand">
           <FileText className="size-3.5" aria-hidden />
           <span>Legal Agreement</span>
         </div>
@@ -70,7 +70,7 @@ export function TermsOfService() {
           <span aria-hidden className="text-grout-deep">·</span>
           <span>Dekiru Company Limited (d/b/a Kirulabs)</span>
           <span aria-hidden className="text-grout-deep">·</span>
-          <Link to="/privacy" className="font-bold text-cobalt hover:underline">
+          <Link to="/privacy" className="font-bold text-brand hover:underline">
             View Privacy Policy
           </Link>
         </div>
@@ -84,19 +84,19 @@ export function TermsOfService() {
             We are <strong>Dekiru Company Limited</strong>, doing business as <strong>Kirulabs</strong> (&apos;Company&apos;, &apos;we&apos;, &apos;us&apos;, or &apos;our&apos;).
           </p>
           <p>
-            We operate the website <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-cobalt hover:underline">https://siesie.app</a> (the &apos;Site&apos;), the mobile application <strong>Siesie</strong> (the &apos;App&apos;), as well as any other related products and services that refer or link to these legal terms (the &apos;Legal Terms&apos;) (collectively, the &apos;Services&apos;).
+            We operate the website <a href="https://siesie.app" target="_blank" rel="noopener noreferrer" className="font-bold text-brand hover:underline">https://siesie.app</a> (the &apos;Site&apos;), the mobile application <strong>Siesie</strong> (the &apos;App&apos;), as well as any other related products and services that refer or link to these legal terms (the &apos;Legal Terms&apos;) (collectively, the &apos;Services&apos;).
           </p>
-          <p className="rounded-2xl border border-cobalt-wash bg-cobalt-wash/40 p-4 text-ink">
+          <p className="rounded-2xl border border-brand-wash bg-brand-wash/40 p-4 text-ink">
             <strong>Siesie</strong> is a Ghanaian service booking app that makes it easy to find and book trusted service providers for everyday needs. From fitting a light bulb and fixing a leaking sink to cleaning your room, Siesie connects you with the right person to get the job done quickly and conveniently. <em>Siesie. Your services, made simple.</em>
           </p>
           <p>
-            You can contact us by phone at <a href="tel:+233547601618" className="font-bold text-cobalt hover:underline">(+233) 54 760 1618</a>, email at <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>, or by mail to <strong>Kirulabs, 21 opeabere avenue, Accra, Greater Accra 233, Ghana</strong>.
+            You can contact us by phone at <a href="tel:+233547601618" className="font-bold text-brand hover:underline">(+233) 54 760 1618</a>, email at <a href="mailto:support@siesie.app" className="font-bold text-brand hover:underline">support@siesie.app</a>, or by mail to <strong>Kirulabs, 21 opeabere avenue, Accra, Greater Accra 233, Ghana</strong>.
           </p>
           <p>
             These Legal Terms constitute a legally binding agreement made between you, whether personally or on behalf of an entity (&apos;you&apos;), and Dekiru Company Limited, concerning your access to and use of the Services. You agree that by accessing the Services, you have read, understood, and agreed to be bound by all of these Legal Terms. <strong>IF YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY PROHIBITED FROM USING THE SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.</strong>
           </p>
           <p>
-            We will provide you with prior notice of any scheduled changes to the Services you are using. The modified Legal Terms will become effective upon posting or notifying you by <a href="mailto:support@siesie.app" className="text-cobalt hover:underline">support@siesie.app</a>, as stated in the email message. By continuing to use the Services after the effective date of any changes, you agree to be bound by the modified terms.
+            We will provide you with prior notice of any scheduled changes to the Services you are using. The modified Legal Terms will become effective upon posting or notifying you by <a href="mailto:support@siesie.app" className="text-brand hover:underline">support@siesie.app</a>, as stated in the email message. By continuing to use the Services after the effective date of any changes, you agree to be bound by the modified terms.
           </p>
           <p>
             The Services are intended for users who are at least 13 years of age. All users who are minors in the jurisdiction in which they reside (generally under the age of 18) must have the permission of, and be directly supervised by, their parent or guardian to use the Services. If you are a minor, you must have your parent or guardian read and agree to these Legal Terms prior to you using the Services.
@@ -116,7 +116,7 @@ export function TermsOfService() {
               <li key={sec.id}>
                 <a
                   href={`#${sec.id}`}
-                  className="press inline-flex items-center rounded-lg px-2 py-1.5 text-ink-mid hover:bg-grout hover:text-cobalt"
+                  className="press inline-flex items-center rounded-lg px-2 py-1.5 text-ink-mid hover:bg-grout hover:text-brand"
                 >
                   {sec.title}
                 </a>
@@ -169,7 +169,7 @@ export function TermsOfService() {
                 Except as set out in this section or elsewhere in our Legal Terms, no part of the Services and no Content or Marks may be copied, reproduced, aggregated, republished, uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed, sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without our express prior written permission.
               </p>
               <p>
-                If you wish to make any use of the Services, Content, or Marks other than as set out in this section or elsewhere in our Legal Terms, please address your request to: <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>. If we ever grant you the permission to post, reproduce, or publicly display any part of our Services or Content, you must identify us as the owners or licensors of the Services, Content, or Marks and ensure that any copyright or proprietary notice appears or is visible on posting, reproducing, or displaying our Content.
+                If you wish to make any use of the Services, Content, or Marks other than as set out in this section or elsewhere in our Legal Terms, please address your request to: <a href="mailto:support@siesie.app" className="font-bold text-brand hover:underline">support@siesie.app</a>. If we ever grant you the permission to post, reproduce, or publicly display any part of our Services or Content, you must identify us as the owners or licensors of the Services, Content, or Marks and ensure that any copyright or proprietary notice appears or is visible on posting, reproducing, or displaying our Content.
               </p>
               <p>
                 We reserve all rights not expressly granted to you in and to the Services, Content, and Marks.
@@ -279,7 +279,7 @@ export function TermsOfService() {
               </p>
               <h3 className="pt-2 font-bold text-ink">Cancellation</h3>
               <p>
-                All purchases are non-refundable. You can cancel your subscription at any time by contacting us using the contact information provided below. Your cancellation will take effect at the end of the current paid term. If you have any questions or are unsatisfied with our Services, please email us at <a href="mailto:support@siesie.app" className="font-bold text-cobalt hover:underline">support@siesie.app</a>.
+                All purchases are non-refundable. You can cancel your subscription at any time by contacting us using the contact information provided below. Your cancellation will take effect at the end of the current paid term. If you have any questions or are unsatisfied with our Services, please email us at <a href="mailto:support@siesie.app" className="font-bold text-brand hover:underline">support@siesie.app</a>.
               </p>
               <h3 className="pt-2 font-bold text-ink">Fee Changes</h3>
               <p>
@@ -617,8 +617,8 @@ export function TermsOfService() {
             </p>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-grout/60 p-4">
-                <MapPin className="size-5 shrink-0 text-cobalt-bright mt-0.5" aria-hidden />
+              <div className="flex items-start gap-3 rounded-2xl border border-line bg-grout/60 p-4">
+                <MapPin className="size-5 shrink-0 text-brand mt-0.5" aria-hidden />
                 <div className="text-xs sm:text-sm text-ink-soft">
                   <p className="font-bold text-ink">Dekiru Company Limited</p>
                   <p>Kirulabs, 21 opeabere avenue</p>
@@ -627,16 +627,16 @@ export function TermsOfService() {
                 </div>
               </div>
 
-              <div className="flex flex-col justify-center gap-3 rounded-2xl border border-slate-100 bg-grout/60 p-4 text-xs sm:text-sm text-ink-soft">
+              <div className="flex flex-col justify-center gap-3 rounded-2xl border border-line bg-grout/60 p-4 text-xs sm:text-sm text-ink-soft">
                 <div className="flex items-center gap-2">
-                  <Phone className="size-4 shrink-0 text-cobalt-bright" aria-hidden />
-                  <a href="tel:+233547601618" className="font-bold text-ink hover:text-cobalt">
+                  <Phone className="size-4 shrink-0 text-brand" aria-hidden />
+                  <a href="tel:+233547601618" className="font-bold text-ink hover:text-brand">
                     (+233) 54 760 1618
                   </a>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Mail className="size-4 shrink-0 text-cobalt-bright" aria-hidden />
-                  <a href="mailto:support@siesie.app" className="font-bold text-ink hover:text-cobalt">
+                  <Mail className="size-4 shrink-0 text-brand" aria-hidden />
+                  <a href="mailto:support@siesie.app" className="font-bold text-ink hover:text-brand">
                   support@siesie.app
                   </a>
                 </div>
@@ -652,13 +652,13 @@ export function TermsOfService() {
 
       {/* Floating Back to Top Button */}
       <div className="mt-12 flex items-center justify-between border-t border-grout pt-6">
-        <Link to="/privacy" className="text-xs font-bold text-cobalt hover:underline sm:text-sm">
+        <Link to="/privacy" className="text-xs font-bold text-brand hover:underline sm:text-sm">
           ← Review Privacy Policy
         </Link>
         <button
           type="button"
           onClick={scrollToTop}
-          className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-white px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
+          className="press inline-flex items-center gap-1.5 rounded-full border border-grout-deep bg-tile px-4 py-2 text-xs font-bold text-ink-mid shadow-[var(--shadow-flush)] hover:bg-tile-dim"
         >
           <ArrowUp className="size-3.5" aria-hidden />
           Back to top

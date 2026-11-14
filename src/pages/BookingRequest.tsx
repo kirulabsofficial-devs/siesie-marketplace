@@ -26,7 +26,7 @@ function todayISO() {
 function Step({ n, title, lead }: { n: number; title: string; lead?: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-cobalt-wash text-xs font-extrabold text-cobalt">{n}</span>
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-wash text-xs font-extrabold text-brand">{n}</span>
       <div className="min-w-0">
         <h2 className="display-narrow text-base text-ink">{title}</h2>
         {lead && <p className="mt-0.5 text-sm text-ink-soft">{lead}</p>}
@@ -216,7 +216,7 @@ export function BookingRequest() {
                   type="button"
                   onClick={handleUseCurrentLocation}
                   disabled={geoStatus === "locating"}
-                  className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-cobalt-edge bg-cobalt-wash px-3.5 text-xs font-bold text-cobalt hover:bg-cobalt-edge/60"
+                  className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-edge bg-brand-wash px-3.5 text-xs font-bold text-brand hover:bg-brand-edge/60"
                 >
                   <LocateFixed className="size-3.5" aria-hidden />
                   {geoStatus === "locating" ? "Detecting location…" : pinnedCoords ? `GPS pinned (${pinnedCoords.area ?? area})` : "Use current location"}
@@ -301,7 +301,7 @@ export function BookingRequest() {
             <KenteBand className="h-6 w-full" />
             <div className="p-5">
             <h2 className="display-narrow inline-flex items-center gap-2 text-base">
-              <ShieldCheck className="size-4.5 shrink-0 text-cobalt-bright" aria-hidden />
+              <ShieldCheck className="size-4.5 shrink-0 text-brand" aria-hidden />
               What happens next
             </h2>
             <ol className="mt-3.5 flex flex-col gap-3.5">
@@ -329,7 +329,7 @@ export function BookingRequest() {
         that is mid-animation anchors to that container, so this lives at the
         page root and reaches the form by id instead.
       */}
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line-strong/80 bg-tile/95 px-4 py-3 backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <p className="inline-flex flex-1 items-center gap-1.5 text-xs font-semibold text-ink-soft">
             <Lock className="size-3.5 shrink-0" aria-hidden />
