@@ -10,7 +10,7 @@ The source of truth is the code: `src/styles/tokens.css` (colours, type, radii, 
 
 ## Colour
 
-One palette, designed twice. `<html data-mode="light|dark">` switches it; `src/lib/theme.ts` and the inline script in `index.html` set it before first paint. Use the tokens (`bg-tile`, `text-ink-soft`…), never raw hex or Tailwind greys.
+One palette, designed twice. Siesie opens in light mode; visitors can choose dark or "Match my device" in the appearance menu, and the choice is remembered. `<html data-mode="light|dark">` switches it; `src/lib/theme.ts` and the inline script in `index.html` set it before first paint. Use the tokens (`bg-tile`, `text-ink-soft`…), never raw hex or Tailwind greys.
 
 | Role | Token | Use |
 |---|---|---|

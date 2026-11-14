@@ -10,10 +10,10 @@
     <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/dela-gothic-one-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      /* Apply the saved light/dark choice before the first paint (see src/lib/theme.ts). */
+      /* Apply the saved light/dark choice before the first paint; light unless chosen otherwise (see src/lib/theme.ts). */
       (function () {
-        var mode = "system";
-        try { mode = localStorage.getItem("siesie.mode") || "system"; } catch (e) {}
+        var mode = "light";
+        try { mode = localStorage.getItem("siesie.mode") || "light"; } catch (e) {}
         var dark = mode === "dark" || (mode !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.mode = dark ? "dark" : "light";
         if (dark) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#121512");
