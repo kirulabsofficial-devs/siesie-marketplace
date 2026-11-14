@@ -40,10 +40,24 @@ const GOOGLE_KEY = /^AIza[0-9A-Za-z_-]{35}$/;
 const KEYLESS = "keyless";
 const builtKey = ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || "").trim();
 
+/*
+ * When Google refuses this site's key (billing off, API not enabled, site not allowed), the
+ * browser remembers it for a while and goes straight to the built-in map, so visitors don't
+ * see Google's error box on every page load. It tries Google again after this long.
+ */
+const REFUSED = "siesie.maps.refused";
+const REFUSED_FOR_MS = 30 * 60 * 1000;
+function refusedRecently(): boolean {
+  if (builtKey === KEYLESS) return false;
+  try { return Date.now() - Number(localStorage.getItem(REFUSED) || 0) < REFUSED_FOR_MS; } catch { return false; }
+}
+
 // Test builds and the static prototype have no backend to ask, so they know at once.
 let state: MapsState = !builtKey && !(LIVE_BACKEND && supabase)
   ? { status: "unavailable", api: null, reason: "no-key" }
-  : { status: "idle", api: null, reason: "" };
+  : refusedRecently()
+    ? { status: "unavailable", api: null, reason: "refused" }
+    : { status: "idle", api: null, reason: "" };
 const listeners = new Set<() => void>();
 function set(next: Partial<MapsState>) {
   state = { ...state, ...next };
@@ -80,6 +94,38 @@ function inject(key: string): Promise<void> {
   });
 }
 
+/** Google won't show maps for this key: use the built-in map, and remember that for a while. */
+function refuse(detail: string) {
+  if (state.reason === "refused") return;
+  try { sessionStorage.removeItem(KEY_CACHE); } catch { /* nothing cached */ }
+  try { localStorage.setItem(REFUSED, String(Date.now())); } catch { /* still falls back for this page */ }
+  console.warn(`Siesie map: ${detail} Check, in Google Cloud: billing is enabled for the key's project, the Maps JavaScript API is enabled, and the key allows this website. Showing the built-in map instead.`);
+  set({ status: "unavailable", api: null, reason: "refused" });
+}
+
+/** Whether a real key is in use (as opposed to Google's keyless development preview). */
+let usingKey = false;
+
+/*
+ * Some refusals (billing not enabled, the API not enabled for the project) don't call
+ * gm_authFailure: Google draws the map dimmed and puts its own error box over it. This
+ * watches a new map for that box for its first half minute and switches to the built-in
+ * map if it appears. The text is stable because the script is always loaded in English.
+ * The keyless preview always shows the box, so it is left alone there.
+ */
+const GOOGLE_ERROR = /(can.t|didn.t) load Google Maps correctly/i;
+export function watchForRefusal(element: HTMLElement): () => void {
+  if (!usingKey) return () => {};
+  const started = Date.now();
+  const timer = window.setInterval(() => {
+    if (element.querySelector(".gm-err-container") || GOOGLE_ERROR.test(element.textContent || "")) {
+      window.clearInterval(timer);
+      refuse("Google loaded but refused to show the map for this key (its own console error above names the reason).");
+    } else if (Date.now() - started > 30_000) window.clearInterval(timer);
+  }, 500);
+  return () => window.clearInterval(timer);
+}
+
 let started = false;
 async function load() {
   if (started) return;
@@ -88,13 +134,9 @@ async function load() {
   try {
     const key = await findKey();
     if (key === null) { set({ status: "unavailable", reason: "no-key" }); return; }
-    // Google calls this when it rejects the key (wrong site, API not enabled, no billing).
-    // The page then falls back to its own map instead of showing Google's error box.
-    window.gm_authFailure = () => {
-      try { sessionStorage.removeItem(KEY_CACHE); } catch { /* nothing cached */ }
-      console.warn("Siesie map: Google refused the Maps key for this site. Check the key's website restrictions, that the Maps JavaScript API is enabled, and billing. Showing the built-in map instead.");
-      set({ status: "unavailable", api: null, reason: "refused" });
-    };
+    usingKey = key !== "";
+    // Google calls this when it rejects the key outright (for example, the site isn't allowed).
+    window.gm_authFailure = () => refuse("Google refused the Maps key for this site.");
     await within(inject(key), 15_000, "Loading Google Maps");
     const [maps, core] = await within(Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("core")]), 15_000, "Loading Google Maps");
     if (state.status === "loading") set({ status: "ready", api: { maps: maps as google.maps.MapsLibrary, core: core as google.maps.CoreLibrary }, reason: "" });

@@ -2,7 +2,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { haversineKm, type GeoPoint } from "../../lib/geo";
-import { MAP_STYLE, themeColor, type MapsApi } from "../../lib/googleMaps";
+import { MAP_STYLE, themeColor, watchForRefusal, type MapsApi } from "../../lib/googleMaps";
 import { ClusterMarker, SearchPin, WorkerMarker, type MapSurfaceHandle, type MapWorker } from "./markers";
 
 /*
@@ -178,8 +178,11 @@ export const GoogleSurface = forwardRef<MapSurfaceHandle, GoogleSurfaceProps>(fu
         live.current.onMoved(away > Math.max(live.current.radiusKm * 0.35, 0.25) ? here : null);
       }),
     ];
+    // If Google refuses to show this map (billing, API not enabled), switch to the built-in one.
+    const stopWatching = watchForRefusal(element);
     setMap(instance);
     return () => {
+      stopWatching();
       listeners.forEach((listener) => listener.remove());
       api.core.event.clearInstanceListeners(instance);
       setMap(null);

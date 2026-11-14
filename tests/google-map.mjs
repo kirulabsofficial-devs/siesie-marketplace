@@ -23,7 +23,7 @@ const directory = await mkdtemp(join(tmpdir(), 'siesie-map-'));
 const app = await startServer({ port: 0, databasePath: join(directory, 'test.sqlite'), dev: true, testMode: true });
 const base = `http://127.0.0.1:${app.server.address().port}`;
 await mkdir('test-results', { recursive: true });
-let browser;
+let browser, refusing;
 const errors = [];
 const WAIT = 45_000;
 try {
@@ -142,10 +142,43 @@ try {
 
   assert.deepEqual(errors, []);
   console.log('PASS No browser errors on the Google map');
+
+  // When Google refuses to draw the map for a key (billing off, API not enabled), the page
+  // must switch to the built-in map, not leave Google's error box on screen. A made-up key
+  // is always refused. gm_authFailure is silenced so that only Google's error box can trigger
+  // the switch, which is what happens with billing errors.
+  process.env.VITE_GOOGLE_MAPS_API_KEY = 'AIza' + 'SiesieTestOnlyNotARealKey' + '0'.repeat(10);
+  refusing = await startServer({ port: 0, databasePath: join(directory, 'refusing.sqlite'), dev: true, testMode: true });
+  const refusingBase = `http://127.0.0.1:${refusing.server.address().port}`;
+  const strict = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await strict.addInitScript(() => { Object.defineProperty(window, 'gm_authFailure', { configurable: false, get: () => () => {}, set: () => {} }); });
+  const visitor = await strict.newPage();
+  const scripts = [], warnings = [];
+  visitor.on('request', (request) => { if (request.url().startsWith('https://maps.googleapis.com/maps/api/js')) scripts.push(request.url()); });
+  visitor.on('console', (message) => { if (message.type() === 'warning' && message.text().startsWith('Siesie map:')) warnings.push(message.text()); });
+  visitor.on('pageerror', (error) => errors.push(error.message));
+  await visitor.goto(refusingBase + '/map');
+  const refusedMap = visitor.getByRole('region', { name: 'Interactive nearby professionals map' });
+  await refusedMap.locator('[data-map-surface="google"]').waitFor({ state: 'attached', timeout: WAIT });
+  await refusedMap.locator('[data-map-surface="vector"]').waitFor({ state: 'attached', timeout: WAIT });
+  assert.equal(await visitor.getByText(/load Google Maps correctly/).count(), 0, "Google's error box goes with the Google map");
+  assert.ok(warnings.some((text) => /refused to show the map/.test(text)), 'The console says why the built-in map is shown');
+  assert.ok(await visitor.evaluate(() => Number(localStorage.getItem('siesie.maps.refused')) > 0), 'The refusal is remembered');
+  await refusedMap.locator('button[data-worker-marker]').first().waitFor({ state: 'visible' });
+  await visitor.screenshot({ path: 'test-results/google-map-refused-fallback.png' });
+  const loadsBefore = scripts.length;
+  assert.ok(loadsBefore >= 1);
+  await visitor.reload();
+  await refusedMap.locator('[data-map-surface="vector"]').waitFor({ state: 'attached', timeout: WAIT });
+  await refusedMap.locator('button[data-worker-marker]').first().waitFor({ state: 'visible' });
+  assert.equal(await refusedMap.locator('[data-map-surface="google"]').count(), 0);
+  assert.equal(scripts.length, loadsBefore, 'The next visit goes straight to the built-in map without loading Google');
+  assert.deepEqual(errors, []);
+  console.log('PASS When Google refuses to show the map, the built-in map replaces it and later visits skip Google for a while');
 } catch (error) {
   const page = browser?.contexts()[0]?.pages()[0];
   if (page) await page.screenshot({ path: 'test-results/google-map-failure.png' }).catch(() => {});
   console.error(error); process.exitCode = 1;
 } finally {
-  await browser?.close(); await app.close(); await rm(directory, { recursive: true, force: true });
+  await browser?.close(); await refusing?.close(); await app.close(); await rm(directory, { recursive: true, force: true });
 }
