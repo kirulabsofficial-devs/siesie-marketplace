@@ -1,5 +1,5 @@
 import { useEffect, type ComponentType, type ReactNode } from "react";
-import { createBrowserRouter, createHashRouter, Navigate, useLocation, useRouteError } from "react-router";
+import { createBrowserRouter, createHashRouter, Navigate, Outlet, useLocation, useRouteError } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Role } from "./data/types";
 import { clearLiveState, getDb, refreshSession, sweepExpiredWindows, useDb, useSessionState } from "./data/store";
@@ -74,6 +74,8 @@ function page<M>(load: () => Promise<M>, name: { [K in keyof M]: M[K] extends Co
 const createRouter = import.meta.env.VITE_HASH_ROUTER === "1" ? createHashRouter : createBrowserRouter;
 
 const router = createRouter([{
+  // The call overlay lives in the root route: it never unmounts between pages and can use links.
+  element: <><Outlet /><CallOverlay /></>,
   errorElement: <RouteError />,
   children: [
   {
@@ -182,7 +184,6 @@ export function App() {
   return (
     <ToastProvider>
       <RouterProvider router={router} />
-      <CallOverlay />
     </ToastProvider>
   );
 }

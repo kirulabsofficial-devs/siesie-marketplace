@@ -107,7 +107,7 @@ export function PublicLayout() {
                 <Link to="/jobs" className="header-icon hidden lg:grid" aria-label="Bookings">
                   <CalendarCheckIcon size={20} aria-hidden />
                 </Link>
-                <NoticeBell userId={session!.userId} jobBase="/jobs" />
+                <NoticeBell userId={session!.userId} jobBase="/jobs" messageBase="/messages" />
                 <Link to="/account" className="account-chip">
                   <Avatar name={name || "Member"} id={session!.userId} src={photo} size="sm" />
                   <span className="hidden lg:inline">{name ? firstName(name) : "Account"}</span>

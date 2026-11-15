@@ -194,21 +194,46 @@ try {
   await customerPage.goto(base+`/messages/${conversation}`);
   await proPage.goto(base+'/work/jobs');
   await customerPage.getByRole('button',{name:'Voice call Test Pro',exact:true}).click();
+  await customerPage.getByRole('status').filter({hasText:/^Ringing…$/}).waitFor();
+  await proPage.getByRole('status').filter({hasText:/^Incoming voice call$/}).waitFor();
+  await proPage.screenshot({path:'test-results/live-call-incoming.png'});
+  await customerPage.screenshot({path:'test-results/live-call-ringing.png'});
   await proPage.getByRole('button',{name:'Accept',exact:true}).click();
   await Promise.all([customerPage,proPage].map(p=>p.getByRole('status').filter({hasText:/^Connected$/}).waitFor()));
+  await customerPage.getByLabel(/^Call time \d+:\d\d$/).waitFor();
   await customerPage.getByRole('button',{name:'Mute microphone',exact:true}).click();
   assert.equal(await customerPage.evaluate(()=>window.__media.at(-1).getAudioTracks()[0].enabled),false);
+  assert.equal(await customerPage.getByRole('button',{name:'Unmute microphone',exact:true}).getAttribute('aria-pressed'),'true');
   // Actual RTP flows between two PeerConnections; no fake connection state.
+  const audioIn=page=>page.evaluate(async()=>[...(await window.__pcs.at(-1).getStats()).values()].filter(s=>s.type==='inbound-rtp'&&s.kind==='audio').reduce((n,s)=>n+s.packetsReceived,0));
   await customerPage.waitForFunction(async()=>[...(await window.__pcs.at(-1).getStats()).values()].some(s=>s.type==='inbound-rtp'&&s.kind==='audio'&&s.packetsReceived>0));
+  await customerPage.locator('.call-quality').waitFor({timeout:15000});
+  await customerPage.screenshot({path:'test-results/live-call-connected.png'});
+  await customerPage.setViewportSize({width:1280,height:800}); await customerPage.screenshot({path:'test-results/live-call-connected-desktop.png'}); await customerPage.setViewportSize({width:390,height:844});
+  // Minimised, the call carries on: the bar shows, sound keeps arriving, and it comes back.
+  await customerPage.getByRole('button',{name:'Minimise call',exact:true}).click();
+  await customerPage.getByRole('region',{name:'Ongoing call'}).waitFor();
+  assert.equal(await customerPage.locator('dialog.call-screen').count(),0);
+  const before=await audioIn(customerPage);
+  await customerPage.waitForFunction(async n=>[...(await window.__pcs.at(-1).getStats()).values()].filter(s=>s.type==='inbound-rtp'&&s.kind==='audio').reduce((m,s)=>m+s.packetsReceived,0)>n+20,before);
+  await customerPage.screenshot({path:'test-results/live-call-minimised.png'});
+  await customerPage.getByRole('button',{name:'Open call',exact:true}).click();
+  await customerPage.getByRole('status').filter({hasText:/^Connected$/}).waitFor();
+  await customerPage.waitForTimeout(1200);
   await customerPage.getByRole('button',{name:'End call',exact:true}).click();
   await proPage.getByText('Call ended',{exact:true}).waitFor();
+  await customerPage.locator('.call-notice-meta').filter({hasText:/^\d+:\d\d$/}).waitFor();
   await stopped(customerPage); await stopped(proPage);
-  console.log('PASS Customer-to-pro audio connects, receives RTP, mutes and stops both microphones on hang-up');
+  await customerPage.locator('.chat-call-row').filter({hasText:/Outgoing voice call\s*\d+:\d\d/}).waitFor();
+  console.log('PASS Customer-to-pro audio: Calling → Ringing on delivery, Connected with a timer and quality, mute, minimise keeps the sound, restore, hang-up summary and history row');
   await proPage.goto(base+`/work/messages/${conversation}`);
   await proPage.getByRole('button',{name:'Video call Test Customer',exact:true}).click();
   await customerPage.getByRole('button',{name:'Accept',exact:true}).click();
   await Promise.all([customerPage,proPage].map(p=>p.getByRole('status').filter({hasText:/^Connected$/}).waitFor()));
   await customerPage.waitForFunction(()=>{const video=document.querySelector('.call-remote-video');return video?.videoWidth>0;});
+  await customerPage.locator('.call-pip video').waitFor();
+  assert.equal(await customerPage.getByRole('button',{name:'Switch camera',exact:true}).count(),0,'One fake camera: no flip control');
+  await customerPage.setViewportSize({width:1280,height:800}); await customerPage.waitForTimeout(300); await customerPage.screenshot({path:'test-results/live-video-call-desktop.png'}); await customerPage.setViewportSize({width:390,height:844});
   await proPage.getByRole('button',{name:'Turn camera off',exact:true}).click();
   assert.equal(await proPage.evaluate(()=>window.__media.at(-1).getVideoTracks()[0].enabled),false);
   await customerPage.screenshot({path:'test-results/live-video-call.png'});
@@ -221,12 +246,32 @@ try {
   lastPage=customerPage;
   await customerPage.getByText('Call declined',{exact:true}).waitFor();
   await stopped(customerPage); await stopped(proPage);
+  await customerPage.locator('.chat-call-row').filter({hasText:'Outgoing voice call · Declined'}).getByRole('button',{name:'Call back'}).waitFor();
+  // Missed: nobody answers within the ringing window. The pro is told who called and can call back or open the chat.
+  await proPage.goto(base+'/work/jobs');
+  await customerPage.getByRole('button',{name:'Voice call Test Pro',exact:true}).click();
+  await proPage.getByRole('status').filter({hasText:/^Incoming voice call$/}).waitFor();
+  lastPage=proPage;
+  await db.query("update public.siesie_calls set created_at=now()-interval '46 seconds' where state='ringing'");
+  await proPage.getByText('Missed voice call from Test Customer',{exact:true}).waitFor();
+  await customerPage.getByText('No answer. Try a message instead.',{exact:true}).waitFor();
+  await proPage.getByRole('button',{name:'Call back',exact:true}).waitFor();
+  await proPage.screenshot({path:'test-results/live-call-missed.png'});
+  await proPage.getByRole('button',{name:'Dismiss',exact:true}).click();
+  await proPage.getByRole('button',{name:/^Notifications/}).click();
+  await proPage.getByRole('link',{name:/Missed voice call from Test Customer/}).click();
+  await proPage.waitForURL(base+`/work/messages/${conversation}`);
+  await proPage.locator('.chat-call-row.is-missed').filter({hasText:'Missed voice call'}).waitFor();
+  await proPage.screenshot({path:'test-results/live-call-history.png'});
+  await stopped(customerPage); await stopped(proPage);
+  console.log('PASS Declined and missed calls: the caller sees the outcome, the pro gets a missed-call notice with Call back that opens the chat, and both threads keep the history');
   await customerPage.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied by test','NotAllowedError');};});
   await customerPage.getByRole('button',{name:'Video call Test Pro',exact:true}).click();
   await customerPage.getByRole('alert').filter({hasText:'Allow microphone access'}).waitFor();
   await stopped(customerPage);
   assert.ok(await customerPage.evaluate(()=>!Object.keys(localStorage).some(k=>k==='siesie.static-prototype.v1')));
-  await customerPage.getByRole('button',{name:'Log out',exact:true}).click();
+  await customerPage.getByRole('button',{name:'Open menu',exact:true}).click();
+  await customerPage.locator('#mobile-menu').getByRole('button',{name:'Log out',exact:true}).click();
   await customerPage.waitForURL(base+'/');
   assert.equal(await customerPage.getByRole('textbox',{name:'Write a message',exact:true}).count(),0);
   await customerPage.goto(base+'/login?next=/jobs');
@@ -280,5 +325,5 @@ try {
   console.log('PASS Manual payouts show admins the full payout details and record the transaction ID, closing the job');
   assert.deepEqual(errors,[]);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
-} catch(error) { console.error(error); if(lastPage) console.error(await lastPage.locator('body').innerText()); process.exitCode=1; }
+} catch(error) { console.error(error); if(lastPage) { await lastPage.screenshot({path:'test-results/live-failure.png'}).catch(()=>{}); console.error('Page at failure: '+lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e=>'(could not read the page: '+e.message+')')); } process.exitCode=1; }
 finally { await browser?.close(); await new Promise(resolve=>server ? server.httpServer.close(resolve):resolve()); await db.close(); }

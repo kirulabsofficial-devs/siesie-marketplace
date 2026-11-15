@@ -23,8 +23,11 @@ function placement(button: HTMLElement) {
   return { top, left, width, maxHeight: Math.max(160, Math.min(window.innerHeight * 0.7, window.innerHeight - top - EDGE)) };
 }
 
-/** `jobBase` links each notice to its job page; pass `linkFor` instead where notices belong to different pages (admins). */
-export function NoticeBell({ userId, jobBase = "", linkFor, onBrand }: { userId: string; jobBase?: string; linkFor?: (n: Notice) => string; onBrand?: boolean }) {
+/**
+ * `jobBase` links each notice to its job page and `messageBase` a missed call to its
+ * conversation; pass `linkFor` instead where notices belong to different pages (admins).
+ */
+export function NoticeBell({ userId, jobBase = "", messageBase, linkFor, onBrand }: { userId: string; jobBase?: string; messageBase?: string; linkFor?: (n: Notice) => string; onBrand?: boolean }) {
   const notices = useDb((d) => d.notices.filter((n) => n.to === userId).slice(0, 8));
   const unread = notices.filter((n) => !n.read).length;
   const [open, setOpen] = useState(false);
@@ -104,7 +107,7 @@ export function NoticeBell({ userId, jobBase = "", linkFor, onBrand }: { userId:
             <ul className="min-h-0 flex-1 divide-y divide-grout overflow-y-auto overscroll-contain">
               {notices.map((n) => (
                 <li key={n.id}>
-                  <Link to={linkFor ? linkFor(n) : n.jobId ? `${jobBase}/${n.jobId}` : jobBase} onClick={() => close()} className="block px-4 py-3 hover:bg-tile-dim">
+                  <Link to={linkFor ? linkFor(n) : n.conversationId && messageBase ? `${messageBase}/${n.conversationId}` : n.jobId ? `${jobBase}/${n.jobId}` : jobBase} onClick={() => close()} className="block px-4 py-3 hover:bg-tile-dim">
                     <p className="text-[0.9375rem] leading-snug">{n.text}</p>
                     <p className="mt-1 text-xs text-ink-soft">{ago(n.at)}</p>
                   </Link>

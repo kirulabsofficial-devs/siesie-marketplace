@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, ChecksIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PhoneIcon, PlusIcon, VideoCameraIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, ChecksIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PhoneIcon, PhoneIncomingIcon, PhoneOutgoingIcon, PhoneXIcon, PlusIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { Avatar, Dialog, StatusPill } from "../components/ui";
 import { escrowState, useDb } from "../data/store";
 import type { Job } from "../data/types";
@@ -9,7 +9,7 @@ import { money, date as shortDate } from "../lib/format";
 import { markConversationRead, MESSAGE_LIMIT, refreshChat, sendMessage, startConversation, unreadIn, useActiveConversation, useChatState, useConversations, type Conversation } from "../data/chat";
 import { cn } from "../lib/cn";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
-import { startCall, useCallState } from "../data/calls";
+import { callDuration, callHistory, onCallEnded, startCall, useCallState, type CallRecord } from "../data/calls";
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const date = (value: string) => new Date(value).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
@@ -116,6 +116,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   conversation: Conversation; peer: { id: string; name: string }; base: string; customer: boolean; userId: string;
 }) {
   const callState = useCallState();
+  const calls = useCallHistory(conversation.id);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const log = useRef<HTMLDivElement>(null);
@@ -140,7 +141,14 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   }, [conversation.id, unread, latestMessage]);
   useEffect(() => {
     if (nearBottom.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [conversation.messages.length]);
+  }, [conversation.messages.length, calls.length]);
+  // Messages and finished calls on one timeline, oldest first.
+  const timeline = [
+    ...conversation.messages.map((m) => ({ kind: "message" as const, at: m.createdAt, id: m.id, m })),
+    ...calls.filter((c) => c.state !== "ringing" && c.state !== "accepted").map((c) => ({ kind: "call" as const, at: c.createdAt, id: c.id, c })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const callBack = (mode: CallRecord["mode"]) => void startCall(conversation.id, mode);
+  const canCall = !callState.call && !callState.busy;
   const submit = async () => {
     if (sending || !body.trim()) return;
     setSending(true);
@@ -163,12 +171,15 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
     <div className="chat-log" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" ref={log} onScroll={() => {
       const el = log.current; if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     }}>
-      {!conversation.messages.length && <div className="chat-thread-empty"><ChatCircleIcon size={32} weight="duotone" className="text-icon-soft" /><p>Say hello to {peer.name.split(" ")[0]}.</p><span>{customer ? "Share what you have in mind for your project." : "Ask about the job or share a quick update."}</span></div>}
-      {conversation.messages.map((m, i) => {
+      {!timeline.length && <div className="chat-thread-empty"><ChatCircleIcon size={32} weight="duotone" className="text-icon-soft" /><p>Say hello to {peer.name.split(" ")[0]}.</p><span>{customer ? "Share what you have in mind for your project." : "Ask about the job or share a quick update."}</span></div>}
+      {timeline.map((item, i) => {
+        const day = date(item.at);
+        const dayBreak = (i === 0 || date(timeline[i - 1].at) !== day) && <div className="chat-day">{day}</div>;
+        if (item.kind === "call") return <div key={item.id}>{dayBreak}<CallRow call={item.c} onCallBack={canCall ? callBack : undefined} /></div>;
+        const m = item.m;
         const own = m.senderId === userId;
-        const day = date(m.createdAt);
         return <div key={m.id}>
-          {(i === 0 || date(conversation.messages[i - 1].createdAt) !== day) && <div className="chat-day">{day}</div>}
+          {dayBreak}
           <article className={cn("chat-message", own && "outgoing")} aria-label={`${own ? "You" : peer.name}, ${time(m.createdAt)}`}>
             <p>{m.body}</p><div className="chat-message-meta"><time dateTime={m.createdAt}>{time(m.createdAt)}</time>{own && <span>{m.readAt ? <ChecksIcon size={13} aria-hidden /> : <CheckIcon size={13} aria-hidden />}{m.readAt ? "Read" : "Sent"}</span>}</div>
           </article>
@@ -185,6 +196,44 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   </section>;
 }
 
+
+/** This conversation's calls (live accounts only), refreshed whenever a call in it ends. */
+function useCallHistory(conversationId: string) {
+  const [calls, setCalls] = useState<CallRecord[]>([]);
+  useEffect(() => {
+    if (!LIVE_BACKEND) return;
+    let alive = true;
+    const load = () => void callHistory(conversationId).then((list) => { if (alive) setCalls(list); }).catch(() => { /* history is a nicety; the chat still works */ });
+    load();
+    // The server closes the call first; a beat later its history row is final.
+    const off = onCallEnded((id) => { if (id === conversationId) setTimeout(load, 700); });
+    return () => { alive = false; off(); };
+  }, [conversationId]);
+  return calls;
+}
+
+/** One finished call in the thread: direction, kind, length or outcome, and a way to call back. */
+function CallRow({ call, onCallBack }: { call: CallRecord; onCallBack?: (mode: CallRecord["mode"]) => void }) {
+  const kind = call.mode === "video" ? "video call" : "voice call";
+  const missedByMe = !call.outgoing && call.state === "missed";
+  const unanswered = call.outgoing && (call.state === "missed" || call.state === "declined");
+  const Glyph = missedByMe ? PhoneXIcon : call.outgoing ? PhoneOutgoingIcon : PhoneIncomingIcon;
+  const label = missedByMe ? `Missed ${kind}`
+    : call.state === "missed" ? `${call.outgoing ? "Outgoing" : "Incoming"} ${kind} · No answer`
+    : call.state === "declined" ? (call.outgoing ? `Outgoing ${kind} · Declined` : `You declined a ${kind}`)
+    : `${call.outgoing ? "Outgoing" : "Incoming"} ${kind}`;
+  return (
+    <div className={cn("chat-call-row", missedByMe && "is-missed")}>
+      <div>
+        <Glyph size={16} weight={missedByMe ? "bold" : "regular"} />
+        <strong>{label}</strong>
+        {call.seconds !== null && <span className="figure">{callDuration(call.seconds)}</span>}
+        <time dateTime={call.createdAt}>{time(call.createdAt)}</time>
+        {(missedByMe || unanswered) && onCallBack && <button type="button" onClick={() => onCallBack(call.mode)}>Call back</button>}
+      </div>
+    </div>
+  );
+}
 
 const CLOSED: Job["status"][] = ["closed", "cancelled", "declined"];
 

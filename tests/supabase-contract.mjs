@@ -114,9 +114,12 @@ try {
   await assert.rejects(call('admin','sync'), /customer or pro/);
   const created=(await call('customer','create',{callId,conversationId:c.id,mode:'video'})).call;
   assert.equal(created.callerId,ids.customer); assert.equal(created.calleeId,ids.worker);
+  assert.equal(created.deliveredAt,null,'Calling, not yet ringing on the other device');
   assert.equal((await call('customer','create',{callId,conversationId:c.id,mode:'video'})).call.id,callId);
   await assert.rejects(call('worker','create',{callId:crypto.randomUUID(),conversationId:c.id,mode:'voice'}), /already on a call/);
+  assert.equal((await call('customer','sync',{callId})).call.deliveredAt,null,"The caller's own sync does not make it ring");
   assert.equal((await call('worker','sync')).call.id,callId);
+  assert.ok((await call('customer','sync',{callId})).call.deliveredAt,'Once the callee has it, the caller sees it ringing');
   await assert.rejects(call('customer','accept',{callId}), /already been/);
   await assert.rejects(call('other','sync',{callId}), /unavailable/);
   const signal={callId,kind:'offer',clientId:crypto.randomUUID(),payload:{type:'offer',sdp:'test-offer'}};
@@ -152,6 +155,23 @@ try {
   assert.equal((await call('customer','sync',{callId:disconnectedId})).call.state,'ended');
   await assert.rejects(as('customer','select * from public.siesie_call_signals'), /permission denied/);
   pass('Both call directions enforce membership, device ownership, busy limits, signaling privacy, expiry and relay limits');
+
+  const missedNotice=(await snapshot('worker')).notices.find(n=>n.text.includes('Missed voice call'));
+  assert.equal(missedNotice.conversationId,c.id,'A missed call opens the conversation to call back');
+  // A 2-minute call that ended normally, and one that dropped: timed to its last heartbeat, not the sweep.
+  await db.query("update public.siesie_calls set accepted_at=now()-interval '125 seconds',ended_at=now()-interval '5 seconds',caller_seen=now()-interval '6 seconds',callee_seen=now()-interval '6 seconds' where id=$1",[callId]);
+  await db.query("update public.siesie_calls set accepted_at=now()-interval '300 seconds',ended_at=now(),caller_seen=now()-interval '200 seconds',callee_seen=now()-interval '2 seconds' where id=$1",[disconnectedId]);
+  const history=async(who)=>(await call(who,'history',{conversationId:c.id})).calls;
+  const mine=await history('customer');
+  assert.equal(mine.length,4); assert.deepEqual(mine.map(h=>h.state),['ended','declined','ended','missed'],'Newest first (the missed call was backdated above)');
+  const byId=Object.fromEntries(mine.map(h=>[h.id,h]));
+  assert.equal(byId[callId].outgoing,true); assert.equal(byId[callId].mode,'video'); assert.equal(byId[callId].seconds,120);
+  assert.equal(byId[disconnectedId].outgoing,false); assert.equal(byId[disconnectedId].seconds,103,'A dropped call stops at the last heartbeat plus 3 seconds');
+  assert.equal(byId[missedId].seconds,null); assert.equal(byId[reverseId].state,'declined');
+  assert.equal((await history('worker')).find(h=>h.id===callId).outgoing,false,'Direction is from the viewer');
+  await assert.rejects(call('other','history',{conversationId:c.id}), /unavailable/);
+  await assert.rejects(call('admin','history',{conversationId:c.id}), /customer or pro/);
+  pass('Calls show Calling until the other device rings; history lists both sides\' calls with honest durations; missed calls link to the chat');
   await assert.rejects(action('customer','settings',{commissionPct:0,confirmWindowHours:24}), /Admin/);
   await action('admin','settings',{commissionPct:12,confirmWindowHours:72});
   assert.equal((await snapshot('customer')).settings.commissionPct,12);

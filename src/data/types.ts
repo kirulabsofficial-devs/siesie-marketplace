@@ -221,6 +221,8 @@ export interface Notice {
   to: string; // user id
   text: string;
   jobId?: string;
+  /** Set on missed calls: the notice opens this conversation to call back. */
+  conversationId?: string;
   at: string;
   read: boolean;
 }

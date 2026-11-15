@@ -57,6 +57,12 @@ On a coloured fill (`bg-kiln`, `bg-celadon-fill`, `bg-brand-fill`) the text is `
   - No pastel icon boxes anywhere, including dashboards: status colour goes on the icon itself (see Stat cards).
   - The hero eyebrow is tracked uppercase text only (no dot), and breaks only between its two sentences.
 - **Dialogs**: native `<dialog>` (focus stays inside, Escape closes).
+- **Calls** (`CallOverlay`, `src/data/calls.ts`): the deep forest call sheet, full screen on phones and a centred sheet on larger screens (wider for video). Phases are explicit: Calling (sent) → Ringing (the other device has it) → Connecting → Connected (with a timer) → Reconnecting; ended calls leave a one-line summary with the duration, and a missed call offers Call back and Message.
+  - Controls are 60px round buttons with a label. End and Decline are kiln red, Accept is celadon; pressed (muted, camera off) is a cream face.
+  - Only controls that work on this device appear: Speaker only where the browser can choose an output and there are two or more; Flip only with two or more cameras.
+  - Video: the other person fills the stage, your preview is picture-in-picture (tap to swap). On a weak network Agora falls back to their low stream, then audio only, and the sheet says so.
+  - Minimise turns the call into a bar above whatever owns the bottom edge; the call and its sound carry on. Escape minimises rather than hanging up.
+  - Each conversation shows its finished calls inline: direction, kind, length or outcome, and Call back for missed or unanswered calls.
 - **Errors**: plain language, keep what the person typed, offer a retry. Never show raw database or API errors.
 
 ## Layout

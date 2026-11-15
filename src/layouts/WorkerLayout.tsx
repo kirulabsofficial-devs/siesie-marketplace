@@ -66,7 +66,7 @@ export function WorkerLayout() {
           {/* One icon language in the header: 20px regular glyphs on 44px targets, no rings. */}
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <ThemeToggle tone="plain" />
-            <NoticeBell userId={session.userId} jobBase="/work/jobs" />
+            <NoticeBell userId={session.userId} jobBase="/work/jobs" messageBase="/work/messages" />
             {worker && <Avatar name={worker.name} id={worker.id} size="sm" className="mx-1 hidden sm:block" />}
             <button type="button" onClick={signOut} className="header-action" aria-label={`Log out${worker ? ` ${firstName(worker.name)}` : ""}`}>
               <SignOutIcon size={20} />
