@@ -13,7 +13,7 @@
  * Nothing here talks to the network or the database itself: callers pass those in.
  */
 
-export type Step = "rating" | "tidiness" | "price" | "again" | "extras" | "issue" | "details" | "support" | "done";
+export type Step = "rating" | "tidiness" | "price" | "again" | "extras" | "reminder" | "issue" | "details" | "support" | "done";
 export type IssueCategory = "unfinished" | "quality" | "punctuality" | "damage" | "price" | "conduct" | "other";
 export type Tag = "communication" | "clean" | "on_time" | "fair_price" | "late" | "incomplete" | "mess";
 /**
@@ -27,6 +27,7 @@ export type Action =
   | { kind: "link"; label: string; href: string }
   | { kind: "release"; label: string }
   | { kind: "hold"; label: string }
+  | { kind: "save"; label: string }
   | { kind: "support"; label: string }
   | { kind: "report"; label: string };
 export type Prompt =
@@ -47,6 +48,8 @@ export interface Answers {
   issue?: IssueCategory;
   details?: string;
   support?: "yes" | "no";
+  /** "Want a reminder to book this again?": how often, or no. */
+  reminder?: "2w" | "1m" | "3m" | "no";
   /** The customer came back to report a problem after the check-in. */
   reported?: boolean;
   /** Written answers read as a problem that still needs putting right. */
@@ -83,6 +86,10 @@ const ISSUES: Choice[] = [
   { value: "other", label: "Something else" },
 ];
 const SUPPORT: Choice[] = [{ value: "yes", label: "Yes, please follow up" }, { value: "no", label: "No, thanks" }];
+const REMINDER: Choice[] = [{ value: "2w", label: "In 2 weeks" }, { value: "1m", label: "In a month" }, { value: "3m", label: "In 3 months" }, { value: "no", label: "No, thanks" }];
+const REMINDER_WORDS: Record<string, string> = { "2w": "in 2 weeks, and every 2 weeks after that", "1m": "in a month, and every month after that", "3m": "in 3 months, and every 3 months after that" };
+/** Home care that comes round again: after one of these, the check-in offers a reminder. */
+export const RECURRING_SERVICES = ["cleaning", "air_conditioning", "gardening", "pest_control", "laundry"];
 export const TAGS: Choice[] = [
   { value: "communication", label: "Great communication" },
   { value: "clean", label: "Clean finish" },
@@ -93,7 +100,7 @@ export const TAGS: Choice[] = [
   { value: "mess", label: "Left a mess" },
 ];
 const NEGATIVE_TAGS = new Set<string>(["late", "incomplete", "mess"]);
-const CHOICES: Partial<Record<Step, Choice[]>> = { tidiness: TIDINESS, price: PRICE_CLARITY, again: REBOOK, issue: ISSUES, support: SUPPORT };
+const CHOICES: Partial<Record<Step, Choice[]>> = { tidiness: TIDINESS, price: PRICE_CLARITY, again: REBOOK, reminder: REMINDER, issue: ISSUES, support: SUPPORT };
 const TEXT_LIMIT = 1000;
 
 const CEDIS = new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -124,6 +131,7 @@ function question(step: Step, ctx: FeedbackContext): AssistantLine {
     case "again": return choice(`Would you book ${w} again for a future job?`);
     case "issue": return choice("What went wrong?");
     case "support": return choice("Would you like our support team to follow up with you?");
+    case "reminder": return choice(`Want a reminder to book “${ctx.jobTitle}” again?`);
     case "details": return { body: "Tell us what happened, in a sentence or two.", prompt: { step, kind: "text", placeholder: "What happened, and is anything still not right?", required: true } };
     case "extras": return { body: "Anything else we should know?", prompt: { step, kind: "tags", options: TAGS, placeholder: "Optional: a few words for the Siesie team", note: "Pick any that fit. Only Siesie sees these." } };
     default: throw new Error(`No question for ${step}`);
@@ -140,6 +148,7 @@ function closing(ctx: FeedbackContext, state: { jobId: string; rating: number | 
   const w = ctx.workerFirst;
   const another: Action[] = answers.rebook === "no" ? [{ kind: "link", label: "Match me with another pro", href: ctx.service ? `/search?service=${ctx.service}` : "/search" }] : [];
   const rebook: Action[] = answers.rebook === "no" ? another : [{ kind: "link", label: `Book ${w} again`, href: `/workers/${ctx.workerId}` }];
+  const save: Action[] = answers.rebook === "yes" || answers.rebook === "maybe" ? [{ kind: "save", label: `Save ${w} to My Trusted Pros` }] : [];
   const actions = (list: Action[]): Prompt => ({ step: "done", kind: "actions", actions: list });
   const worried = concerned(state.rating, answers);
   // The support case message that follows carries the link to the booking.
@@ -153,7 +162,7 @@ function closing(ctx: FeedbackContext, state: { jobId: string; rating: number | 
   if (ctx.money === "held") {
     return [{
       body: `Thanks, ${ctx.customerFirst}! ${w}'s payment${payment(ctx)} is held by Siesie until you're happy with the work. Release it now and your stars go on ${w}'s profile.`,
-      prompt: actions([{ kind: "release", label: "Release payment & post review" }, ...rebook]),
+      prompt: actions([{ kind: "release", label: "Release payment & post review" }, ...save, ...rebook]),
     }];
   }
   if (ctx.money === "working") {
@@ -165,7 +174,7 @@ function closing(ctx: FeedbackContext, state: { jobId: string; rating: number | 
   if (ctx.money === "on_hold") {
     return [{ body: "Thank you. This booking is already with our team for review, and the payment stays on hold until it's settled.", prompt: actions([{ kind: "link", label: "View your booking", href: `/jobs/${state.jobId}` }]) }];
   }
-  if (!worried) return [{ body: `Thanks, ${ctx.customerFirst}! It means a lot to ${w} and to us.`, prompt: actions(rebook) }];
+  if (!worried) return [{ body: `Thanks, ${ctx.customerFirst}! It means a lot to ${w} and to us.`, prompt: actions([...rebook, ...save]) }];
   return [{ body: "Thank you for helping us improve. Every answer is read by the Siesie team.", prompt: actions(rebook) }];
 }
 
@@ -222,6 +231,8 @@ export function nextTurn(state: FeedbackState, ctx: FeedbackContext, answer: Ans
    * becomes a support case, and an unhappy customer is asked whether they want a call back.
    */
   const wrapUp = (echo: string, lead: string | null, sentiment?: Sentiment): Turn => {
+    // A happy customer after home care that comes round again is offered a reminder first.
+    if (!concerned(rating, answers) && answers.reminder === undefined && ctx.service && RECURRING_SERVICES.includes(ctx.service)) return ask("reminder", echo, lead, sentiment);
     if (ctx.money !== "released") return finish(echo, lead, { sentiment });
     if (answers.flagged && !state.hasCase) return finish(echo, lead, { supportCase: caseFrom(answers.issue ?? answers.flagged.category, answers.details ?? answers.notes ?? "", answers.flagged.urgency), sentiment });
     if (((rating ?? 5) <= 3 || answers.reported) && !state.hasCase && answers.support === undefined) return ask("support", echo, lead, sentiment);
@@ -276,6 +287,11 @@ export function nextTurn(state: FeedbackState, ctx: FeedbackContext, answer: Ans
       if (!note) return wrapUp(echo, null);
       const result = read(note);
       return wrapUp(echo, result.reply, result.sentiment);
+    }
+    case "reminder": {
+      answers.reminder = (answer as { choice: NonNullable<Answers["reminder"]> }).choice;
+      const lead = answers.reminder === "no" ? null : `Done. I'll remind you here ${REMINDER_WORDS[answers.reminder]}. You can change it under Home Care Schedule in your account.`;
+      return wrapUp(labelFor("reminder", answers.reminder), lead);
     }
     case "issue": {
       answers.issue = (answer as { choice: IssueCategory }).choice;

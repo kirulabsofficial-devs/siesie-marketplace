@@ -9,6 +9,7 @@ import { ProCard } from "../components/ProCard";
 import { areaCoords, clearLocation, detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
 import { ServiceRail } from "../components/ServiceRail";
+import { TrustedProsStrip } from "../components/HomeCare";
 import { useScrolled } from "../lib/motion";
 import { cn } from "../lib/cn";
 
@@ -126,6 +127,7 @@ export function Search() {
         {query && <button className="discovery-chip" onClick={() => setParam("q", null)} aria-label={`Remove search term ${query}`}>“{query}”<XIcon size={15} aria-hidden /></button>}
       </div>
       {geoError && <p role="status" className="mt-3 rounded-xl bg-kiln-wash px-4 py-3 text-sm font-semibold text-kiln-deep">{geoError}</p>}
+      {!query && <TrustedProsStrip service={service} />}
       <ServiceRail />
       <section aria-label="Professional search results">
         <div className="discovery-results-bar"><h2 aria-live="polite">{results.length} {results.length === 1 ? "professional" : "professionals"} found</h2><label htmlFor="sort-results">Sort by<select id="sort-results" value={sort} onChange={e => setParam("sort", e.target.value)}>{SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label></div>

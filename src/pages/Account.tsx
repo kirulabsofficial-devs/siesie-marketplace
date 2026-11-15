@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { CalendarCheckIcon, CameraIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { findCustomer, liveAccountEmail, refreshSession, signOut, updateAccount, useDb, useSessionState } from "../data/store";
 import { LIVE_BACKEND } from "../data/runtime";
 import { Avatar, Button, EmptyState, Field, LinkButton, PageHeader, Tile } from "../components/ui";
 import { ThemeToggle } from "../components/ThemeSwitcher";
+import { CareScheduleSection, HomeTodoSection, TierCard, TrustedProsSection } from "../components/HomeCare";
 import { useToast } from "../components/Toast";
 import { squareAvatar } from "../lib/avatarImage";
 import { date, phone as formatPhone } from "../lib/format";
@@ -121,9 +122,10 @@ function CustomerAccount({ customer }: { customer: Customer }) {
 
   return (
     <div className="app-page max-w-2xl">
-      <PageHeader title="Your account" lead="Your photo, details and how Siesie looks for you." />
+      <PageHeader title="Your account" lead="Your pros, your home to-do list, reminders and your details." />
 
       <ProfilePhoto customer={customer} />
+      <HomeSections />
 
       <Tile as="section" aria-labelledby="details-title" className="mt-4 p-5 sm:p-6">
         <h2 id="details-title" className="display-narrow text-lg text-ink sm:text-xl">Your details</h2>
@@ -192,6 +194,20 @@ function CustomerAccount({ customer }: { customer: Customer }) {
         <p className="text-sm text-ink-soft">Member since {date(customer.joinedAt, true)}</p>
         <SignOutButton />
       </div>
+    </div>
+  );
+}
+
+/** Coming back to Siesie: recognition, the pros you trust, your to-do list and reminders. /account#home-care and friends scroll to their section. */
+function HomeSections() {
+  const { hash } = useLocation();
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+  return (
+    <div className="mt-4 grid gap-4">
+      <TierCard />
+      <TrustedProsSection />
+      <HomeTodoSection />
+      <CareScheduleSection />
     </div>
   );
 }

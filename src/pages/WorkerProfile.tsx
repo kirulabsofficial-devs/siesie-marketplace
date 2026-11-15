@@ -4,7 +4,8 @@ import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, Check
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
-import { Avatar, EmptyState, FavoriteButton, IconButton, Segmented, Stars, Tile } from "../components/ui";
+import { Avatar, EmptyState, IconButton, Segmented, Stars, Tile } from "../components/ui";
+import { FavoriteButton } from "../components/HomeCare";
 import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
 import { PortfolioGallery } from "../components/Lightbox";
 import { SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
@@ -73,7 +74,7 @@ export function WorkerProfile() {
           <span aria-hidden>/</span>
           <Link to={`/search?service=${primary}`}>{SERVICES[primary].label}</Link>
         </nav>
-        <FavoriteButton id={worker.id} size="lg" />
+        <FavoriteButton id={worker.id} name={worker.name} size="lg" />
       </div>
 
       <div className="profile-cover" data-reveal="fade">

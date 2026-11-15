@@ -2,7 +2,7 @@ import { requireSupabase } from "./supabase";
 import type { Db, Photo } from "./types";
 import { explainDbError } from "../../supabase/functions/_shared/errors";
 
-export const emptyLiveDb = (): Db => ({ version: 3, customers: [], workers: [], admins: [], jobs: [], notices: [], settings: { commissionPct: 10, confirmWindowHours: 48 }, session: null, feedback: [], supportCases: [] });
+export const emptyLiveDb = (): Db => ({ version: 3, customers: [], workers: [], admins: [], jobs: [], notices: [], settings: { commissionPct: 10, confirmWindowHours: 48 }, session: null, feedback: [], supportCases: [], savedPros: [], todos: [], reminders: [] });
 /** Wording a person can act on. Raw PostgreSQL and network errors never reach the screen. */
 function rpcMessage(error: { message: string; code?: string }, status: number) {
   if (status === 401) return "Your session has ended. Please log in again.";

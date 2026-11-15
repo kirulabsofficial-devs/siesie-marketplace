@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, CrosshairIcon, LockIcon, MapPinIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CrosshairIcon, LockIcon, MapPinIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Photo, ServiceId } from "../data/types";
 import { BRAND, SERVICES } from "../config";
 import { findCustomer, findWorker, requestBooking, useDb, workerStats } from "../data/store";
@@ -55,13 +55,18 @@ export function BookingRequest() {
   const { location: geoLocation, status: geoStatus, error: geoError } = useGeoState();
   useTitle(`Request a quote from ${worker?.name ?? ""} · ${BRAND.name}`);
 
-  const initialService = (params.get("service") as ServiceId | null) ?? worker?.services[0] ?? "tiling";
+  // "Book again": the form starts from the customer's last booking with this pro, so only the date is new.
+  const again = useDb((d) => {
+    const id = params.get("again");
+    return id ? d.jobs.find((j) => j.id === id && j.customerId === d.session?.userId && j.workerId === workerId) : undefined;
+  });
+  const initialService = again?.service ?? (params.get("service") as ServiceId | null) ?? worker?.services[0] ?? "tiling";
   const [service, setService] = useState<ServiceId>(worker?.services.includes(initialService) ? initialService : (worker?.services[0] ?? "tiling"));
-  const [title, setTitle] = useState(params.get("title") ? decodeURIComponent(params.get("title")!) : "");
-  const [scope, setScope] = useState(params.get("tier") ? `Selected package: ${params.get("tier")?.toUpperCase()}. Please confirm availability for the service.` : "");
+  const [title, setTitle] = useState(again?.title ?? (params.get("title") ? decodeURIComponent(params.get("title")!) : ""));
+  const [scope, setScope] = useState(again?.scope ?? (params.get("tier") ? `Selected package: ${params.get("tier")?.toUpperCase()}. Please confirm availability for the service.` : ""));
   const [photos, setPhotos] = useState<Photo[]>([]);
   const bookableAreas = worker ? workerBookableAreas(worker) : [];
-  const requestedArea = params.get("area") ?? "";
+  const requestedArea = params.get("area") ?? again?.area ?? "";
   const defaultArea =
     requestedArea && bookableAreas.includes(requestedArea)
       ? requestedArea
@@ -72,9 +77,9 @@ export function BookingRequest() {
           : "";
   const [area, setArea] = useState(defaultArea);
   const [pinnedCoords, setPinnedCoords] = useState<{ lat: number; lng: number; area?: string } | null>(
-    geoLocation?.source === "gps" ? { lat: geoLocation.lat, lng: geoLocation.lng, area: geoLocation.area } : null,
+    again?.location ?? (geoLocation?.source === "gps" ? { lat: geoLocation.lat, lng: geoLocation.lng, area: geoLocation.area } : null),
   );
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(again?.address ?? "");
   const [when, setWhen] = useState("");
   const [timeWindow, setTimeWindow] = useState<WindowId>("morning");
   const [submitted, setSubmitted] = useState(false);
@@ -147,6 +152,7 @@ export function BookingRequest() {
         <p className="sf-eyebrow">Request a quote</p>
         <h1 className="mt-2 font-display text-[clamp(30px,4.6vw,44px)] font-bold leading-[1.05] tracking-[-0.035em]">Tell {fn} what you need.</h1>
         <p className="mt-2 max-w-xl text-[1.0625rem] text-ink-soft">{fn} replies with a price and a date. Nothing is charged until you accept the quote.</p>
+        {again && <p className="book-again-note" role="status"><ArrowsClockwiseIcon size={18} aria-hidden />Filled in from your last booking with {fn}, “{again.title}”. Change anything that's different this time, then pick a date.</p>}
       </header>
 
       <ol className="book-progress" aria-label="Your progress">

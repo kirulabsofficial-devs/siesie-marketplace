@@ -8,6 +8,7 @@ import { DisputeDialog, JobDetails, Receipt, ReviewForm, Timeline } from "../../
 import { PaystackCheckout } from "../../components/PaystackCheckout";
 import { Avatar, Button, Dialog, Gallery, LinkButton, Stars, StatusPill, Tile, VerifiedBadge } from "../../components/ui";
 import { MessageLink } from "../../components/MessageLink";
+import { CallButton } from "../../components/CallButton";
 import { useAction, useToast } from "../../components/Toast";
 import { LIVE_BACKEND } from "../../data/runtime";
 import { verifyLiveCheckout } from "../../payments/paystack";
@@ -245,6 +246,7 @@ export function CustomerJob() {
               </div>
             </div>
             <MessageLink peerId={worker.id} className="mt-4 w-full" />
+            <CallButton peerId={worker.id} peerName={worker.name} className="mt-2 w-full" />
             {paid ? (
               <a href={`tel:${worker.phone}`} className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-tile)] border-2 border-ink/80 font-bold hover:bg-tile-dim">
                 <PhoneIcon className="size-4" aria-hidden />

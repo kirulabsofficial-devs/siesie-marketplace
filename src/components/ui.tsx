@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
-import { ArchiveIcon, CaretRightIcon, CheckCircleIcon, CircleNotchIcon, FileTextIcon, HeartIcon, HourglassIcon, type Icon as PhosphorIcon, LockKeyIcon, PaperPlaneTiltIcon, ProhibitIcon, SealCheckIcon, StarIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, CaretRightIcon, CheckCircleIcon, CircleNotchIcon, FileTextIcon, HourglassIcon, type Icon as PhosphorIcon, LockKeyIcon, PaperPlaneTiltIcon, ProhibitIcon, SealCheckIcon, StarIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import type { JobStatus, Photo, VerificationStatus } from "../data/types";
 import { cn } from "../lib/cn";
 import { workerAvatarUrl } from "../lib/avatars";
@@ -79,49 +79,6 @@ export function IconButton({
 }
 
 // ── Heart Favorite Button ──────────────────────────────────────────────────
-
-export function FavoriteButton({ id, className, size = "md" }: { id: string; className?: string; size?: "sm" | "md" | "lg" }) {
-  const [fav, setFav] = useState(() => {
-    try {
-      return localStorage.getItem(`fav_${id}`) === "1";
-    } catch {
-      return false;
-    }
-  });
-
-  const toggle = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const next = !fav;
-    setFav(next);
-    try {
-      if (next) localStorage.setItem(`fav_${id}`, "1");
-      else localStorage.removeItem(`fav_${id}`);
-    } catch { }
-  };
-
-  const dims = { sm: "size-9", md: "size-10", lg: "size-11" }[size];
-  const iconDims = { sm: "size-4", md: "size-4.5", lg: "size-5" }[size];
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={fav}
-      aria-label={fav ? "Remove from saved" : "Save to favourites"}
-      // tap-target keeps the circle visually light on a small card while the
-      // touchable area still reaches 44px.
-      className={cn(
-        "press tap-target grid place-items-center rounded-full backdrop-blur-md active:scale-90",
-        fav ? "bg-tile text-kiln shadow-[var(--shadow-card)]" : "bg-tile/85 text-ink-faint hover:text-kiln hover:bg-tile shadow-[var(--shadow-flush)]",
-        dims,
-        className,
-      )}
-    >
-      <HeartIcon weight={fav ? "fill" : "regular"} className={cn(iconDims, "transition-transform duration-200", fav && "text-kiln scale-110")} aria-hidden />
-    </button>
-  );
-}
 
 // ── Surfaces ───────────────────────────────────────────────────────────────
 

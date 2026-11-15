@@ -12,6 +12,7 @@ import { detectLocation, formatDistance, isWorkerAvailableNow, isWorkerLocationS
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
+import { CustomerTierTag } from "../../components/HomeCare";
 
 export function WorkerRequests() {
   useTitle(`Requests · ${BRAND.name}`);
@@ -113,6 +114,7 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
           <p className="mt-0.5 text-sm text-ink-soft">
             {SERVICES[job.service].label} · from {firstName(customerName)} · {ago(job.createdAt)}
           </p>
+          <CustomerTierTag customerId={job.customerId} className="mt-1.5" />
         </div>
         <span className="tag tag-brand tag-upper shrink-0">New</span>
       </div>

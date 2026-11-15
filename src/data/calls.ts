@@ -40,7 +40,8 @@ export type CallPhase = "idle" | "starting" | "calling" | "ringing" | "incoming"
 export type CallQuality = 1 | 2 | 3;
 export interface AudioOutput { id: string; label: string }
 /** What the person sees after a call closes: how long it lasted, or that they missed it. */
-export interface CallSummary { conversationId: string; mode: CallMode; peerName: string; seconds: number | null; missed: boolean }
+/** What a finished call leaves behind. `failed`: it never connected (no microphone, no network), so offer a message instead. */
+export interface CallSummary { conversationId: string; mode: CallMode; peerName: string; peerId: string | null; seconds: number | null; missed: boolean; failed?: boolean }
 interface Signal { sequence: number; kind: "offer" | "answer" | "candidate"; payload: RTCSessionDescriptionInit & RTCIceCandidateInit }
 interface Reply { call: Call | null; signals: Signal[]; owned: boolean }
 interface Credentials { appId?: string; token?: string; channel?: string; uid?: string; iceServers?: RTCIceServer[] }
@@ -73,6 +74,8 @@ export const useCallState = () => useSyncExternalStore((fn) => { listeners.add(f
 const device = crypto.randomUUID();
 let userId: string | null = null;
 let generation = 0;
+/** The conversation a call is being placed from, so a call that fails before it exists still offers "Message instead". */
+let placing: { conversationId: string; mode: CallMode } | null = null;
 let pc: RTCPeerConnection | null = null;
 let agora: IAgoraRTCClient | null = null;
 let agoraTracks: { audio: ILocalAudioTrack | null; video: ILocalVideoTrack | null } = { audio: null, video: null };
@@ -122,17 +125,21 @@ function releaseMedia() {
  */
 function reset(status = "", error = "", missed = false) {
   const call = state.call;
-  const summary: CallSummary | null = call && status ? {
-    conversationId: call.conversationId, mode: call.mode, peerName: call.peerName,
+  const peerId = call ? (call.callerId === userId ? call.calleeId : call.callerId) : null;
+  const where = call ?? placing;
+  const summary: CallSummary | null = where && (status || error) ? {
+    conversationId: where.conversationId, mode: where.mode, peerName: call?.peerName ?? "", peerId,
     seconds: state.connectedAt ? Math.max(0, Math.round((Date.now() - state.connectedAt) / 1000)) : null, missed,
+    ...(error ? { failed: true } : {}),
   } : null;
+  placing = null;
   generation++; releaseMedia(); state = initial(); set({ status, error, summary });
   if (call) window.dispatchEvent(new CustomEvent(CALL_ENDED_EVENT, { detail: call.conversationId }));
 }
 function finish(call: Call) { reset(endedStatus(call), "", call.state === "missed" && call.calleeId === userId); }
 function friendly(error: unknown): string {
   if (error instanceof DOMException) {
-    if (error.name === "NotAllowedError") return "Allow microphone access (and camera access for video) in your browser, then try again.";
+    if (error.name === "NotAllowedError") return "Microphone access is needed to place a call. Allow it in your browser's site settings, then try again.";
     if (error.name === "NotFoundError") return "No microphone or camera was found. Connect a device and try again.";
     if (error.name === "NotReadableError") return "Your microphone or camera is being used elsewhere. Close the other app and try again.";
   }
@@ -429,6 +436,7 @@ export async function startCall(conversationId: string, mode: CallMode) {
   if (!userId || state.call || state.busy) return;
   const version = ++generation;
   const id = crypto.randomUUID();
+  placing = { conversationId, mode };
   set({ busy: true, error: "", summary: null, status: mode === "video" ? "Opening your camera…" : "Opening your microphone…", phase: "starting" });
   try {
     const stream = await getMedia(mode);

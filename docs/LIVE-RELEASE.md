@@ -1,5 +1,13 @@
 # Live release status
 
+## Call screen and coming back to Siesie: deployed on 15 November 2026
+
+- **Database:** `202611170001_home_care` applied in one transaction after a read-only check that none of its objects existed. Verified afterwards: three new tables with RLS on, the reminder trigger, `siesie_home` callable by signed-in customers only (not guests, no direct table access), the reminder step allowed in check-ins, and the snapshot carrying saved pros, to-dos, reminders and finished-booking counts.
+- **Function:** `siesie-assistant` redeployed with the new rules (reminder question, save the pro). Without a login it answers 401.
+- **Frontend:** pushed after the database and function.
+
+Details in [SUPABASE-LIVE.md section 10](SUPABASE-LIVE.md#10-coming-back-to-siesie-trusted-pros-home-to-do-reminders-and-tiers) and the call notes in section 3.
+
 ## Siesie Assistant: deployed on 15 November 2026
 
 - **Database:** `202611160001_feedback_assistant` applied in one transaction after a read-only check that none of its objects existed. Verified afterwards: three new tables with RLS on, both job triggers, customers can read their thread, and only the service role can write to it.

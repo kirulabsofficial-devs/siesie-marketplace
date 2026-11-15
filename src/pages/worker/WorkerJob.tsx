@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router";
 import { BRAND, DISPUTE_REASONS } from "../../config";
 import { findCustomer, findWorker, jobCommissionPct, leaveReview, useDb } from "../../data/store";
 import { MessageLink } from "../../components/MessageLink";
+import { CallButton } from "../../components/CallButton";
+import { CustomerTierTag } from "../../components/HomeCare";
 import { JobDetails, Receipt, ReviewForm, Timeline } from "../../components/JobParts";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
 import { Button, Gallery, PageHeader, Stars, StatusPill, Tile } from "../../components/ui";
@@ -47,7 +49,7 @@ export function WorkerJob() {
         <JobDetails job={job} showAddress={!!job.payment} /><Timeline job={job} />
       </div>
       <aside className="flex min-w-0 flex-col gap-5">
-        <Tile flat className="p-5"><h2 className="font-bold">{customer.name}</h2><p className="text-ink-soft">{job.area}</p><MessageLink peerId={customer.id} perspective="worker" className="mt-3 w-full">Message customer</MessageLink>{job.payment ? <a className="mt-3 block font-bold text-brand" href={`tel:${customer.phone}`}>Call {phone(customer.phone)}</a> : <p className="mt-3 text-sm text-ink-soft">Contact details appear after payment.</p>}</Tile>
+        <Tile flat className="p-5"><h2 className="font-bold">{customer.name}</h2><p className="text-ink-soft">{job.area}</p><CustomerTierTag customerId={customer.id} className="mt-2" /><MessageLink peerId={customer.id} perspective="worker" className="mt-3 w-full">Message customer</MessageLink><CallButton peerId={customer.id} peerName={customer.name} className="mt-2 w-full" />{job.payment ? <a className="mt-3 block font-bold text-brand" href={`tel:${customer.phone}`}>Call {phone(customer.phone)}</a> : <p className="mt-3 text-sm text-ink-soft">Contact details appear after payment.</p>}</Tile>
         {!!amount && !job.payout && <Tile flat className="p-5"><h2 className="font-bold">Your expected payout</h2><p className="figure mt-2 text-2xl font-bold">{money(net)}</p><p className="mt-2 text-sm text-ink-soft">{money(amount)} less {money(commission)} commission ({jobCommissionPct(db, job)}%). Subject to any dispute decision.</p></Tile>}
         <Receipt job={job} perspective="worker" />
       </aside>

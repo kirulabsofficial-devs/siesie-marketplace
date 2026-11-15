@@ -398,6 +398,52 @@ try {
   assert.ok((await thread()).messages.every((m) => m.readAt), 'Reading the thread marks it read');
   await assert.rejects(as(null, "select public.siesie_assistant('thread')"), /permission denied/);
   pass('Siesie Assistant checks in when a job is done (one at a time) while the payment is held; releasing posts the stars, holds and releases reach the thread, reports reopen a booking, answers go through the service role only, and only the customer and admins see them');
+  // Home care: My Trusted Pros, the Home To-Do list, reminders (from a check-in or set by hand) and recognition tiers.
+  const home = async (who, name, input = {}) => (await as(who, 'select public.siesie_home($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result;
+  await assert.rejects(home('worker', 'save_pro', { workerId: ids.worker }), /Customer access/);
+  await assert.rejects(home(null, 'save_pro', { workerId: ids.worker }), /permission denied/);
+  await home('other', 'save_pro', { workerId: ids.worker, saved: true }); await home('other', 'save_pro', { workerId: ids.worker, saved: true });
+  assert.deepEqual((await snapshot('other')).savedPros.map((s) => s.workerId), [ids.worker], 'Saving twice keeps one');
+  assert.deepEqual((await snapshot('customer')).savedPros, [], "Another customer's saved pros stay private");
+  await assert.rejects(home('other', 'save_pro', { workerId: '20000000-0000-4000-8000-000000000099', saved: true }), /verified pro/);
+  await home('other', 'save_pro', { workerId: ids.worker, saved: false });
+  assert.deepEqual((await snapshot('other')).savedPros, []);
+  const todoId = await home('other', 'todo_add', { title: '  Fix the guest bathroom tap ', service: 'plumbing' });
+  await assert.rejects(home('other', 'todo_add', { title: 'x' }), /up to 120/);
+  await assert.rejects(home('other', 'todo_add', { title: 'Paint the hall', service: 'rocket_science' }), /service from the list/);
+  await home('other', 'todo_update', { id: todoId, status: 'done' });
+  const todo = (await snapshot('other')).todos.find((t) => t.id === todoId);
+  assert.deepEqual([todo.title, todo.service, todo.status, !!todo.doneAt], ['Fix the guest bathroom tap', 'plumbing', 'done', true]);
+  await assert.rejects(home('customer', 'todo_update', { id: todoId, status: 'open' }), /no longer on your list/, "Someone else's item");
+  await home('other', 'todo_delete', { id: todoId });
+  assert.deepEqual((await snapshot('other')).todos, []);
+  // A reminder asked for in a check-in lands on the Home Care Schedule with the pro and the booking.
+  const cistern = (await snapshot('other')).feedback.find((f) => f.jobId === 'SS-FEEDBK03-0001');
+  await db.query(`update public.siesie_jobs set data=jsonb_set(data,'{service}','"cleaning"') where id='SS-FEEDBK03-0001'`);
+  await db.query(`update public.siesie_feedback set answers=answers||'{"reminder":"2w"}' where id=$1`, [cistern.id]);
+  assert.deepEqual((await snapshot('other')).reminders.map((r) => [r.service, r.cadence, r.workerId, r.jobId]), [['cleaning', '2w', ids.worker, 'SS-FEEDBK03-0001']]);
+  await home('other', 'reminder_set', { service: 'cleaning', cadence: '1m' });
+  await home('other', 'reminder_set', { service: 'gardening', cadence: '3m' });
+  await assert.rejects(home('other', 'reminder_set', { service: 'gardening', cadence: 'daily' }), /how often/);
+  let reminders = (await snapshot('other')).reminders;
+  assert.deepEqual(reminders.map((r) => [r.service, r.cadence]).sort(), [['cleaning', '1m'], ['gardening', '3m']], 'One reminder per service');
+  assert.equal(reminders.find((r) => r.service === 'cleaning').workerId, ids.worker, 'Changing how often keeps the pro');
+  // A due reminder arrives once, in the Siesie thread with a notice, then moves to its next date.
+  await db.query("update public.siesie_care_reminders set next_due=current_date-40 where service='cleaning'");
+  const beforeDue = (await thread()).messages.length;
+  assert.equal(await home('other', 'due'), 1); assert.equal(await home('other', 'due'), 0, 'Each reminder arrives once');
+  const reminded = await thread();
+  assert.equal(reminded.messages.length, beforeDue + 1);
+  assert.equal(reminded.messages.at(-1).body, "Hi other! Here's the reminder you asked for: it's time to book cleaning again. Real did it last time.");
+  assert.deepEqual(reminded.messages.at(-1).prompt.actions.map((a) => a.href), [`/book/${ids.worker}?again=SS-FEEDBK03-0001`, '/search?service=cleaning', '/account#home-care']);
+  assert.ok((await snapshot('other')).notices.some((n) => n.text === 'Reminder: time to book cleaning again.' && n.link === '/messages/siesie'));
+  assert.ok((await snapshot('other')).reminders.find((r) => r.service === 'cleaning').nextDue > new Date().toISOString().slice(0, 10), 'The next reminder is in the future');
+  await home('other', 'reminder_set', { service: 'gardening', cadence: 'off' });
+  assert.deepEqual((await snapshot('other')).reminders.map((r) => r.service), ['cleaning']);
+  assert.deepEqual((await snapshot('worker')).reminders, [], 'Pros never see reminders');
+  const known = (await snapshot('worker')).customers.find((c) => c.id === ids.other);
+  assert.ok(known.completedBookings >= 2, 'A pro sees how many bookings their customer has finished (their tier)');
+  pass('Customers keep their own trusted pros, to-do list and reminders; check-in answers become reminders; due reminders arrive once in the Siesie thread; pros see a customer\'s tier but none of the rest');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

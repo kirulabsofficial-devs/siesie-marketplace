@@ -7,7 +7,8 @@ import { SERVICE_PHOTOS } from "../data/serviceData";
 import { formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
 import { priceFrom } from "../lib/pricing";
 import { cn } from "../lib/cn";
-import { Avatar, FavoriteButton } from "./ui";
+import { Avatar } from "./ui";
+import { FavoriteButton } from "./HomeCare";
 import { ServiceIcon } from "./ServiceRail";
 
 /**
@@ -42,7 +43,7 @@ export function ProCard({ worker, rating, reviews, distanceKm }: { worker: Worke
       <div className="pro-card-photo">
         {photo ? <img src={photo} alt={`${SERVICES[service].label} work by ${worker.name}`} loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} /> : <PhotoPlaceholder service={service} />}
         {worker.verification === "verified" && <span className="pro-card-verified"><SealCheckIcon size={14} aria-hidden /> Ghana Card verified</span>}
-        <div className="pro-card-favorite"><FavoriteButton id={worker.id} size="md" /></div>
+        <div className="pro-card-favorite"><FavoriteButton id={worker.id} name={worker.name} size="md" /></div>
       </div>
       <div className="pro-card-body">
         <div className="pro-card-person">

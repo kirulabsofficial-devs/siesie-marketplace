@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowsOutIcon, CameraRotateIcon, CaretDownIcon, LockSimpleIcon, MicrophoneIcon, MicrophoneSlashIcon, PhoneDisconnectIcon, PhoneIcon,
-  SpeakerHighIcon, VideoCameraIcon, VideoCameraSlashIcon, type Icon,
+  SealCheckIcon, SpeakerHighIcon, VideoCameraIcon, VideoCameraSlashIcon, WifiSlashIcon, type Icon,
 } from "@phosphor-icons/react";
 import {
   acceptCall, callDuration, cycleAudioOutput, dismissCallMessage, endCall, flipCamera, minimizeCall, muteCall, startCall, startCallSync,
@@ -86,8 +86,9 @@ function usePeer(call: Call | null) {
     return {
       id: peerId,
       avatar: worker?.avatar ?? customer?.avatar,
-      role: worker ? `${SERVICES[worker.services[0]]?.worker ?? "Service pro"} · Siesie pro` : "Siesie customer",
-      job: job?.title,
+      role: worker ? `${SERVICES[worker.services[0]]?.worker ?? "Service pro"} · Siesie Pro` : "Customer",
+      verified: worker?.verification === "verified",
+      job: job ? { id: job.id, title: job.title } : null,
     };
   });
 }
@@ -140,7 +141,7 @@ function CallScreen() {
           <span className="call-kind">
             {video ? <VideoCameraIcon size={16} /> : <PhoneIcon size={16} />}
             {video ? "Video call" : "Voice call"}
-            <span className="call-private"><LockSimpleIcon size={13} />Not recorded</span>
+            <span className="call-private"><LockSimpleIcon size={13} />In-app · not recorded</span>
           </span>
           <span className="call-top-actions">
             {state.connected && <QualityBars quality={state.quality} />}
@@ -155,12 +156,19 @@ function CallScreen() {
             </span>
           )}
           <h2 id="call-peer-name">{name}</h2>
-          {peer && !remoteVideo && <p className="call-role">{peer.role}{peer.job ? <span> · {peer.job}</span> : null}</p>}
+          {peer && !remoteVideo && (
+            <p className="call-role">
+              {peer.role}
+              {peer.verified && <span className="call-verified"><SealCheckIcon size={14} weight="fill" aria-hidden />Ghana Card verified</span>}
+            </p>
+          )}
+          {peer?.job && !remoteVideo && <p className="call-booking">In-app Siesie call · Linked to booking <span className="reference">#{peer.job.id}</span><span className="call-booking-title">{peer.job.title}</span></p>}
           <p className="call-status" role="status">{incoming && !busy ? `Incoming ${video ? "video" : "voice"} call` : state.status}</p>
           {state.connectedAt && (phase === "connected" || phase === "reconnecting") && <CallTimer since={state.connectedAt} />}
         </div>
 
         <div className="call-bottom">
+          {phase === "reconnecting" && <p className="call-banner is-warning" role="status"><WifiSlashIcon size={16} weight="bold" aria-hidden />Reconnecting… the connection dropped for a moment. Stay on the line.</p>}
           {state.peerVideoPaused && <p className="call-banner" role="status">Their video is paused to keep the call going on a weak connection.</p>}
           {state.error && <p className="call-banner is-error" role="alert">{state.error}</p>}
           <div className={cn("call-controls", incoming && "is-incoming")}>
@@ -221,24 +229,30 @@ function CallNotice() {
   const role = useDb((d) => d.session?.role);
   const { summary, error, status } = state;
   const base = role === "worker" ? "/work/messages" : "/messages";
+  // A phone number is shown only where Siesie already shares it: after a booking is paid.
+  const phoneNumber = useDb((d) => {
+    const id = summary?.peerId;
+    if (!id) return null;
+    const shared = d.jobs.some((j) => (j.workerId === id || j.customerId === id) && ["in_progress", "completed", "confirmed", "disputed", "closed"].includes(j.status));
+    const number = d.workers.find((w) => w.id === id)?.phone || d.customers.find((c) => c.id === id)?.phone;
+    return shared && number ? number : null;
+  });
+  const message = summary && <Link to={`${base}/${summary.conversationId}`} onClick={dismissCallMessage}>{summary.failed ? "Message instead" : "Message"}</Link>;
+  const again = summary && <button type="button" onClick={() => { dismissCallMessage(); void startCall(summary.conversationId, summary.mode); }}>{summary.missed ? "Call back" : summary.failed ? "Try again" : "Call again"}</button>;
   // A plain "Call ended" clears itself; missed calls and problems wait for the person.
   useEffect(() => {
-    if (error || summary?.missed || !status) return;
+    if (error || summary?.missed || summary?.failed || !status) return;
     const t = setTimeout(dismissCallMessage, 8000);
     return () => clearTimeout(t);
   }, [error, summary?.missed, status]);
   return (
-    <div className={cn("call-notice", error && "is-error", !error && summary?.missed && "has-actions")} role={error ? "alert" : "status"}>
+    <div className={cn("call-notice", error && "is-error", summary && "has-actions")} role={error ? "alert" : "status"}>
       <span className="call-notice-text">
         <span>{error || status}</span>
         {!error && summary?.seconds ? <span className="call-notice-meta figure">{callDuration(summary.seconds)}</span> : null}
       </span>
-      {!error && summary?.missed && (
-        <>
-          <button type="button" onClick={() => { dismissCallMessage(); void startCall(summary.conversationId, summary.mode); }}>Call back</button>
-          <Link to={`${base}/${summary.conversationId}`} onClick={dismissCallMessage}>Message</Link>
-        </>
-      )}
+      {summary && <>{again}{message}</>}
+      {summary?.failed && phoneNumber && <a href={`tel:${phoneNumber.replace(/\s+/g, "")}`}>Call their phone</a>}
       <button type="button" onClick={dismissCallMessage}>Dismiss</button>
     </div>
   );

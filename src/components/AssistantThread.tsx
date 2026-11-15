@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CheckCircleIcon, FlagIcon, LockSimpleIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, SealCheckIcon, StarIcon, WalletIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CheckCircleIcon, FlagIcon, HeartIcon, ListChecksIcon, LockSimpleIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, SealCheckIcon, StarIcon, WalletIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import type { Answer } from "../../supabase/functions/_shared/assistant";
 import { answerAssistant, askAssistantPayments, assistantJobChanged, markAssistantRead, messageAssistant, reportToAssistant, useAssistantThread } from "../data/assistant";
 import { confirmCompletion, findWorker, openDispute, useDb } from "../data/store";
+import { savePro } from "../data/home";
 import type { AssistantAction, AssistantMessage, AssistantPrompt, DisputeReason, Feedback, IssueCategory, Job } from "../data/types";
 import { BRAND, SERVICES } from "../config";
 import { money } from "../lib/format";
@@ -157,6 +158,7 @@ function Line({ message: m, showDay, context, actions }: { message: AssistantMes
 function ActionRow({ actions, job, feedback, onReport }: { actions: AssistantAction[]; job?: Job; feedback?: Feedback; onReport: () => void }) {
   const run = useAction();
   const worker = useDb((d) => (job ? findWorker(d, job.workerId) : undefined));
+  const saved = useDb((d) => !!job && !!d.savedPros?.some((s) => s.workerId === job.workerId && (!s.customerId || s.customerId === d.session?.userId)));
   const [releasing, setReleasing] = useState(false);
   const [holding, setHolding] = useState(false);
   const w = firstName(worker?.name);
@@ -171,6 +173,10 @@ function ActionRow({ actions, job, feedback, onReport }: { actions: AssistantAct
       case "link": return <LinkButton key={i} to={a.href} variant="secondary" size="sm">{a.label}</LinkButton>;
       case "support": return <a key={i} className="assistant-link-button" href={whatsapp(`Hello Siesie support${job ? `, about booking ${job.id} (“${job.title}”)` : ""}: `)} target="_blank" rel="noreferrer"><WhatsappLogoIcon size={18} weight="fill" aria-hidden />{a.label}</a>;
       case "report": return <Button key={i} size="sm" variant="secondary" onClick={onReport}>{a.label}</Button>;
+      case "save":
+        if (!job) return null;
+        if (saved) return <Link key={i} className="assistant-state is-done" to="/account#trusted-pros"><HeartIcon size={16} weight="fill" aria-hidden />Saved to My Trusted Pros</Link>;
+        return <Button key={i} size="sm" variant="secondary" onClick={() => void run(() => savePro(job.workerId, true), `${w} saved to My Trusted Pros.`)}><HeartIcon size={16} aria-hidden />{a.label}</Button>;
       case "release":
         if (!job) return null;
         if (job.status === "completed") return <Button key={i} size="sm" variant={variant} onClick={() => setReleasing(true)}>{a.label}</Button>;
@@ -241,6 +247,7 @@ function QuickReplies({ offered, onBusy, onReport }: { offered: Set<string>; onB
         {last && worker && !offered.has(`/workers/${last.workerId}`) && <Link className="assistant-chip" to={`/workers/${last.workerId}`}><ArrowsClockwiseIcon size={16} aria-hidden />Book {firstName(worker.name)} again</Link>}
         {last && !offered.has(`/search?service=${last.service}`) && <Link className="assistant-chip" to={`/search?service=${last.service}`}><MagnifyingGlassIcon size={16} aria-hidden />Find another {SERVICES[last.service]?.worker.toLowerCase() ?? "pro"}</Link>}
         <button type="button" className="assistant-chip" disabled={sending} onClick={() => void send({ ask: "payments" })}><WalletIcon size={16} aria-hidden />Check my escrow status</button>
+        <Link className="assistant-chip" to="/account#home-todo"><ListChecksIcon size={16} aria-hidden />My home to-do list</Link>
         {paid.length > 0 && <button type="button" className="assistant-chip" disabled={sending} onClick={onReport}><FlagIcon size={16} aria-hidden />Report an issue</button>}
       </div>
       <form className="chat-input-row" onSubmit={(e) => { e.preventDefault(); submit(); }}>

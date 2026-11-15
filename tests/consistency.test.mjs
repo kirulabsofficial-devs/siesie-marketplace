@@ -46,6 +46,17 @@ test('every place that lists the services agrees', async () => {
   assert.deepEqual(sorted(quoted(latest.match(/s where s not in \((.*?)\)\)/s)[1])), union, 'SQL check_worker');
 });
 
+test('the database names every service as the app does', async () => {
+  const config = (await read('src/config.ts')).replace(/\r\n/g, '\n');
+  const block = config.slice(config.indexOf('export const SERVICES'), config.indexOf('export const SERVICE_IDS'));
+  const app = Object.fromEntries([...block.matchAll(/^ {2}([a-z_]+): \{\n {4}label: "([^"]+)"/gm)].map((m) => [m[1], m[2]]));
+  const sql = await read('supabase/migrations/202611170001_home_care.sql');
+  const body = sql.slice(sql.indexOf('function siesie_private.service_label'), sql.indexOf('function siesie_private.cadence_interval'));
+  const db = Object.fromEntries([...body.matchAll(/when '([a-z_]+)' then '([^']+)'/g)].map((m) => [m[1], m[2]]));
+  assert.ok(Object.keys(app).length >= 20, 'SERVICES labels were read');
+  assert.deepEqual(db, app, 'siesie_private.service_label matches SERVICES in src/config.ts');
+});
+
 test('every service has its 3D icon, and every icon file exists', async () => {
   const types = await read('src/data/types.ts');
   const union = sorted(quoted(types.slice(types.indexOf('export type ServiceId'), types.indexOf('export type Role'))));

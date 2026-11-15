@@ -54,6 +54,8 @@ export interface Customer {
   avatar?: string;
   /** Prototype accounts only. Live accounts keep their email with Supabase Auth. */
   email?: string;
+  /** Live: bookings this customer finished (confirmed or closed), for their recognition tier. The prototype counts its own jobs. */
+  completedBookings?: number;
 }
 
 export interface Worker {
@@ -280,6 +282,14 @@ export interface AssistantMessage {
   createdAt: string;
 }
 
+/** A pro the customer saved to My Trusted Pros. */
+export interface SavedPro { customerId?: string; workerId: string; createdAt: string }
+/** Something at home that needs doing, noted down before it becomes a booking. */
+export interface HomeTodo { id: string; customerId?: string; title: string; service?: ServiceId; status: "open" | "done"; createdAt: string; doneAt?: string }
+export type Cadence = "2w" | "1m" | "3m";
+/** Home Care Schedule: a reminder to book a service again, delivered in the Siesie thread when due. */
+export interface CareReminder { id: string; customerId?: string; service: ServiceId; workerId?: string; jobId?: string; cadence: Cadence; nextDue: string; createdAt: string }
+
 export interface Db {
   version: number;
   customers: Customer[];
@@ -294,4 +304,8 @@ export interface Db {
   supportCases?: SupportCase[];
   /** Prototype only: the Siesie thread. Live accounts fetch it with siesie_assistant('thread'). */
   assistant?: AssistantMessage[];
+  /** The signed-in customer's own (live); every demo customer's, tagged with customerId (prototype). */
+  savedPros?: SavedPro[];
+  todos?: HomeTodo[];
+  reminders?: CareReminder[];
 }

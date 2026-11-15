@@ -50,6 +50,12 @@
 .call-identity h2 { margin: 0; font-family: var(--font-display); font-size: clamp(26px, 7vw, 32px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
 .call-role { margin: 0; max-width: 32ch; font-size: 15px; color: rgb(244 241 232 / 0.72); }
 .call-role span { color: rgb(244 241 232 / 0.6); }
+.call-role { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
+.call-verified { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(82 121 111 / 0.35); color: #d9efe2; font-size: 12px; font-weight: 700; }
+.call-role .call-verified { color: #d9efe2; }
+.call-booking { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; max-width: 34ch; margin: 2px 0 0; font-size: 13px; color: rgb(244 241 232 / 0.62); }
+.call-booking .reference { font-weight: 700; color: rgb(244 241 232 / 0.82); }
+.call-booking-title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .call-status { margin: 8px 0 0; font-size: 16px; font-weight: 700; color: #b9d8c3; }
 .call-timer { font-size: 15px; font-weight: 600; color: rgb(244 241 232 / 0.85); }
 
@@ -76,6 +82,9 @@
 .call-bottom { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); }
 .call-banner { max-width: 360px; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgb(255 255 255 / 0.12); font-size: 14px; line-height: 1.45; text-align: center; }
 .call-banner.is-error { background: rgb(200 67 58 / 0.28); color: #ffe3df; }
+/* Reconnecting: warm amber, not alarm red: the call is being kept alive. */
+.call-banner.is-warning { display: inline-flex; align-items: center; gap: 8px; background: rgb(176 125 60 / 0.3); color: #fbe7c6; text-align: left; }
+.call-banner.is-warning svg { flex-shrink: 0; }
 .call-controls { display: flex; align-items: flex-start; justify-content: center; flex-wrap: wrap; gap: 14px 18px; }
 .call-control, .call-answer { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 64px; color: #f4f1e8; cursor: pointer; }
 .call-control:disabled, .call-answer:disabled { opacity: .5; cursor: default; }
@@ -115,6 +124,8 @@ body:has(.profile-bar, .book-bar) .call-mini { bottom: calc(env(safe-area-inset-
 /* After a call: one line, a missed call to return, or what went wrong. */
 .call-notice { position: fixed; z-index: 80; bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 16px; border-radius: 16px; background: #17311f; color: #f4f1e8; box-shadow: 0 8px 30px #0003; font-size: 14px; animation: rise var(--dur-move) var(--ease-set); }
 .call-notice.is-error { background: #4a1712; }
+/* The open phone menu owns the screen; the notice waits underneath and comes back when it closes. */
+body:has(#mobile-menu) .call-notice { display: none; }
 .call-notice-text { display: inline-flex; align-items: baseline; gap: 8px; font-weight: 600; }
 .call-notice.has-actions { gap: 4px 16px; }
 .call-notice.has-actions .call-notice-text { flex-basis: 100%; }

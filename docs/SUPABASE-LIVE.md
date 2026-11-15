@@ -92,6 +92,8 @@ The other person's voice is played by Agora's own player and their picture by th
 
 Customers open **Messages**, choose a professional, then tap the phone or camera button. Professionals use the same buttons in their customer conversations. Both participants must be signed in with the site open. Incoming calls show a dialog on any page. This version has no background push notifications, closed-browser ringing, call recording or PSTN/telephone dialing. Browsers may pause background tabs; a visible tab is the reliable path. Permission prompts are shown only when initiating or accepting a call. Decline, hang-up, logout and page exit release camera/microphone tracks. A reload does not resume an answered call on a different device.
 
+**On the call screen** the other person is named with their role ("Tiler · Siesie Pro" or "Customer"), a *Ghana Card verified* badge for verified pros, and the booking the call is about ("In-app Siesie call · Linked to booking #SS-…"). A dropped connection shows an amber *Reconnecting…* banner. After a call, the summary offers *Call again* and *Message*; if a call could not start (no microphone permission, no network) it offers *Message instead*, *Try again* and, where Siesie already shares the number (a paid booking), *Call their phone*. Customers and pros can also call from the booking page (*Call [name] in the app*).
+
 ## 4. Payments with Paystack
 
 Customers pay the agreed quote on Paystack's own checkout page, by mobile money or card. The booking shows as paid only after the server checks the charge with Paystack. When the customer confirms the work, or the inspection window closes with no dispute, the worker is owed the quote less the commission. The commission is set in Admin → Settings (10% by default) and fixed on each quote when the worker sends it.
@@ -277,6 +279,19 @@ supabase functions deploy siesie-assistant
 **Admins** get **Customer insights** (`/admin/insights`): check-in rating, repeat booking rate, rebook intent (Definitely vs No), how tidy and how clear the price was, the tags customers pick, **low ratings to follow up** (held payments first, with the hours left before they release, a call button and a link to the booking or its review), support cases to resolve (the customer is told the resolution), how each pro is doing, and which customers have gone quiet. Every figure comes from recorded bookings and answers.
 
 **Data.** `202611160001_feedback_assistant` adds `siesie_feedback` (one row per booking: rating, structured answers, status), `siesie_assistant_messages` and `siesie_support_cases`, all behind RLS with no direct browser access. Customers read their thread through `siesie_assistant('thread')`; only the Edge Function (service role) can write to it, through `siesie_assistant_service`, and each request carries a retry key so a resend after a dropped connection is saved once.
+
+## 10. Coming back to Siesie: Trusted Pros, Home To-Do, reminders and tiers
+
+The reasons to come back cost nothing: no discounts, points or money.
+
+- **My Trusted Pros.** The heart on a pro (search results, profiles, the Book again cards) saves them to the customer's account, on every device. Pros a customer has finished a booking with are included automatically. Explore shows them as a **Book again** strip, and the Account page lists them.
+- **Book again in two taps.** *Book again* opens the request form filled in from the last booking with that pro (service, title, details, area, address and map pin); only the date is new.
+- **Home To-Do.** On the Account page customers note small jobs ("Fix the guest bathroom tap"); Siesie guesses the service from the words, and each item has *Find a pro*.
+- **Home Care Schedule.** After a happy check-in for cleaning, AC servicing, gardening, pest control or laundry, Siesie Assistant asks "Want a reminder to book this again?" (in 2 weeks, a month or 3 months). Customers can also add, change or stop reminders on the Account page. When one falls due it arrives in the customer's Siesie thread, with a notice and a *Book [pro] again* button, the next time they open Siesie. Nothing is sent by text, email or call.
+- **One next-job suggestion.** After a finished job that is often followed by another (tiling or painting, then a deep clean; plumbing, then a maintenance check; moving, then furniture assembly), Bookings shows one quiet card. It disappears once dismissed or once that service is booked.
+- **Recognition tiers.** Member, Regular (2 finished bookings) and Trusted (5). The customer sees theirs on the Account page; pros see "Regular customer · 3 finished" on requests and jobs. Pros see only the tier and count, never the customer's other bookings.
+
+**Data.** `202611170001_home_care` adds `siesie_saved_pros`, `siesie_home_todos` and `siesie_care_reminders` (RLS on, no direct browser access), the customer-only `siesie_home` function (save, to-do, reminders, and delivering due reminders), and the reminder question in check-ins. The snapshot gains the customer's own saved pros, to-dos and reminders, and each visible customer's finished-booking count.
 
 ## Security and data behavior
 

@@ -23,7 +23,7 @@ import type {
 import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
 import { commissionOn, money, reference, round2, uid } from "../lib/format";
-import { AREAS, DISPUTE_REASONS } from "../config";
+import { AREAS, DISPUTE_REASONS, SERVICES } from "../config";
 import {
   areaCoords,
   coarsenCoords,
@@ -42,7 +42,7 @@ import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rp
 import { requireSupabase } from "./supabase";
 import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
 import { analyzeWithRules, cedis, intentWithRules, nextTurn, openingMessages, paymentsSummary, replyTo, startReport, validateAnswer, writtenPart, type Answer as AssistantAnswer, type AssistantLine, type FeedbackContext, type FeedbackState, type Inbox } from "../../supabase/functions/_shared/assistant";
-import type { AssistantMessage, Feedback, SupportCase } from "./types";
+import type { AssistantMessage, Cadence, Feedback, SupportCase } from "./types";
 
 const KEY = "siesie.db";
 
@@ -585,8 +585,12 @@ export function answerFeedbackLocally(feedbackId: string, answer: AssistantAnswe
     const turn = nextTurn(state, ctx, answer, written ? analyzeWithRules(written) : null);
     sayAssistant(d, f.customerId, f.id, "customer", { body: turn.echo });
     for (const line of turn.messages) sayAssistant(d, f.customerId, f.id, "assistant", line);
+    const hadReminder = f.answers.reminder;
     Object.assign(f, { step: turn.patch.step, status: turn.patch.status, answers: { ...f.answers, ...turn.patch.answers }, updatedAt: now(),
       ...(turn.patch.rating ? { rating: turn.patch.rating } : {}), ...(turn.patch.sentiment ? { sentiment: turn.patch.sentiment } : {}) });
+    // "Want a reminder to book this again?" answered: it goes on the Home Care Schedule.
+    const reminder = f.answers.reminder;
+    if (reminder && reminder !== "no" && reminder !== hadReminder) upsertReminder(d, f.customerId, job.service, reminder, f.workerId, job.id);
     // Stars given after the payment was released are the review straight away; before then, releasing posts them.
     if (turn.review && !job.customerReview && (job.status === "confirmed" || job.status === "closed")) {
       job.customerReview = { rating: turn.review, text: "", at: now() };
@@ -658,6 +662,109 @@ export function markFeedbackReadLocally(customerId: string) {
     if (d.session?.userId !== customerId) return;
     for (const m of d.assistant ?? []) if (mine(m)) m.readAt = now();
   });
+}
+
+// ── Home care (prototype; live accounts go through src/data/home.ts) ──
+// Mirrors siesie_home and the reminder trigger in 202611170001_home_care.sql.
+
+const CADENCES: Cadence[] = ["2w", "1m", "3m"];
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+/** The date a reminder next falls due, one step of its cadence after `from`. */
+export function addCadence(from: string, cadence: Cadence) {
+  const d = new Date(`${from}T00:00:00Z`);
+  if (cadence === "2w") d.setUTCDate(d.getUTCDate() + 14);
+  else d.setUTCMonth(d.getUTCMonth() + (cadence === "1m" ? 1 : 3));
+  return isoDate(d);
+}
+function upsertReminder(d: Db, customerId: string, service: ServiceId, cadence: Cadence, workerId?: string, jobId?: string) {
+  d.reminders ??= [];
+  const nextDue = addCadence(isoDate(new Date()), cadence);
+  const existing = d.reminders.find((r) => r.customerId === customerId && r.service === service);
+  if (existing) Object.assign(existing, { cadence, nextDue, ...(workerId ? { workerId } : {}), ...(jobId ? { jobId } : {}) });
+  else d.reminders.push({ id: uid("rm"), customerId, service, cadence, nextDue, createdAt: now(), ...(workerId ? { workerId } : {}), ...(jobId ? { jobId } : {}) });
+}
+const validService = (service: string | undefined): service is ServiceId => !!service && Object.hasOwn(SERVICES, service);
+
+export function saveProLocally(workerId: string, saved: boolean) {
+  commit((d) => {
+    const me = signedInCustomer(d);
+    if (findWorker(d, workerId)?.verification !== "verified") throw new ActionError("Choose a verified pro.");
+    d.savedPros ??= [];
+    const has = d.savedPros.some((s) => s.customerId === me && s.workerId === workerId);
+    if (saved && !has) {
+      if (d.savedPros.filter((s) => s.customerId === me).length >= 100) throw new ActionError("You can save up to 100 pros.");
+      d.savedPros.unshift({ customerId: me, workerId, createdAt: now() });
+    }
+    if (!saved) d.savedPros = d.savedPros.filter((s) => !(s.customerId === me && s.workerId === workerId));
+  });
+}
+export function addTodoLocally(title: string, service?: ServiceId) {
+  const text = title.trim();
+  if (text.length < 2 || text.length > 120) throw new ActionError("Write what needs doing (up to 120 characters).");
+  if (service && !validService(service)) throw new ActionError("Choose a service from the list.");
+  commit((d) => {
+    const me = signedInCustomer(d);
+    d.todos ??= [];
+    if (d.todos.filter((t) => t.customerId === me && t.status === "open").length >= 50) throw new ActionError("Your list is full. Tick off or remove something first.");
+    d.todos.unshift({ id: uid("td"), customerId: me, title: text, ...(service ? { service } : {}), status: "open", createdAt: now() });
+  });
+}
+export function updateTodoLocally(id: string, patch: { title?: string; service?: ServiceId | null; status?: "open" | "done" }) {
+  if (patch.title !== undefined && (patch.title.trim().length < 2 || patch.title.trim().length > 120)) throw new ActionError("Write what needs doing (up to 120 characters).");
+  if (patch.service && !validService(patch.service)) throw new ActionError("Choose a service from the list.");
+  commit((d) => {
+    const me = signedInCustomer(d);
+    const todo = d.todos?.find((t) => t.id === id && t.customerId === me);
+    if (!todo) throw new ActionError("That item is no longer on your list.");
+    if (patch.title !== undefined) todo.title = patch.title.trim();
+    if (patch.service !== undefined) { if (patch.service) todo.service = patch.service; else delete todo.service; }
+    if (patch.status) { todo.status = patch.status; if (patch.status === "done") todo.doneAt ??= now(); else delete todo.doneAt; }
+  });
+}
+export function deleteTodoLocally(id: string) {
+  commit((d) => {
+    const me = signedInCustomer(d);
+    d.todos = (d.todos ?? []).filter((t) => !(t.id === id && t.customerId === me));
+  });
+}
+export function setReminderLocally(service: ServiceId, cadence: Cadence | null, workerId?: string, jobId?: string) {
+  if (!validService(service)) throw new ActionError("Choose a service from the list.");
+  if (cadence && !CADENCES.includes(cadence)) throw new ActionError("Choose how often.");
+  commit((d) => {
+    const me = signedInCustomer(d);
+    if (!cadence) { d.reminders = (d.reminders ?? []).filter((r) => !(r.customerId === me && r.service === service)); return; }
+    const worker = workerId && findWorker(d, workerId)?.verification === "verified" ? workerId : undefined;
+    const job = jobId && findJob(d, jobId)?.customerId === me ? jobId : undefined;
+    upsertReminder(d, me, service, cadence, worker, job);
+  });
+}
+/** Reminders that fell due since the customer last opened Siesie arrive in their thread, each once. */
+export function deliverDueRemindersLocally() {
+  const me = db.session?.role === "customer" ? db.session.userId : null;
+  const today = isoDate(new Date());
+  if (!me || !db.reminders?.some((r) => r.customerId === me && r.nextDue <= today)) return 0;
+  let delivered = 0;
+  commit((d) => {
+    for (const r of (d.reminders ?? []).filter((x) => x.customerId === me && x.nextDue <= today).sort((a, b) => a.nextDue.localeCompare(b.nextDue))) {
+      const label = SERVICES[r.service].label.toLowerCase();
+      const worker = r.workerId ? findWorker(d, r.workerId) : undefined;
+      const wFirst = worker?.verification === "verified" ? firstOf(worker.name) : null;
+      sayAssistant(d, me, undefined, "assistant", {
+        body: `Hi ${firstOf(findCustomer(d, me)?.name)}! Here's the reminder you asked for: it's time to book ${label} again.${wFirst ? ` ${wFirst} did it last time.` : ""}`,
+        prompt: { step: "done", kind: "actions", actions: [
+          ...(wFirst ? [{ kind: "link" as const, label: `Book ${wFirst} again`, href: `/book/${r.workerId}${r.jobId ? `?again=${r.jobId}` : ""}` }] : []),
+          { kind: "link", label: "Find a pro", href: `/search?service=${r.service}` },
+          { kind: "link", label: "Change reminders", href: "/account#home-care" },
+        ] },
+      });
+      d.notices.unshift({ id: uid("n"), to: me, text: `Reminder: time to book ${label} again.`, link: "/messages/siesie", at: now(), read: false });
+      let due = r.nextDue;
+      while (due <= today) due = addCadence(due, r.cadence);
+      r.nextDue = due;
+      delivered++;
+    }
+  });
+  return delivered;
 }
 
 /** Admins close a support case; the customer is told how it was resolved. */
@@ -1207,7 +1314,7 @@ async function remoteAction<T = void>(action: string, input: Record<string, unkn
 // check, and confirmed ones never rated, get their check-in. Runs last, once every helper
 // above is defined.
 if (!LIVE_BACKEND) {
-  db.feedback ??= []; db.supportCases ??= []; db.assistant ??= [];
+  db.feedback ??= []; db.supportCases ??= []; db.assistant ??= []; db.savedPros ??= []; db.todos ??= []; db.reminders ??= [];
   const due = db.jobs.filter((j) => j.status === "completed" || (j.status === "confirmed" && !j.customerReview));
   for (const job of due.sort((a, b) => (a.completedAt ?? a.createdAt).localeCompare(b.completedAt ?? b.createdAt))) startFeedback(db, job);
 }

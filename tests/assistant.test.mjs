@@ -41,8 +41,21 @@ test('a happy customer with the payment held: the default questions, then releas
   assert.equal(turns[4].echo, 'Great communication · Clean finish');
   assert.deepEqual(state.answers, { tidiness: 'spotless', priceClarity: 'clear', rebook: 'yes', tags: ['communication', 'clean'] });
   assert.match(turns.at(-1).messages.at(-1).body, /payment of GH₵ 450\.00 is held by Siesie until you're happy/);
-  assert.deepEqual(closingActions(turns), [{ kind: 'release', label: 'Release payment & post review' }, { kind: 'link', label: 'Book Jerry again', href: '/workers/w1' }]);
+  assert.deepEqual(closingActions(turns), [{ kind: 'release', label: 'Release payment & post review' }, { kind: 'save', label: 'Save Jerry to My Trusted Pros' }, { kind: 'link', label: 'Book Jerry again', href: '/workers/w1' }]);
   assert.equal(turns.some((t) => t.supportCase), false);
+});
+
+test('after home care that comes round again, a happy customer is offered a reminder', () => {
+  const cleaning = { ...ctx, service: 'cleaning', jobTitle: 'Weekly home clean' };
+  const { turns, state } = play([{ rating: 5 }, { choice: 'spotless' }, { choice: 'clear' }, { choice: 'yes' }, { skip: true }, { choice: '1m' }], { ctx: cleaning });
+  assert.deepEqual(steps(turns), ['tidiness', 'price', 'again', 'extras', 'reminder', 'done']);
+  assert.equal(turns[4].messages.at(-1).body, 'Want a reminder to book “Weekly home clean” again?');
+  assert.deepEqual(turns[4].messages.at(-1).prompt.options.map((o) => o.value), ['2w', '1m', '3m', 'no']);
+  assert.equal(state.answers.reminder, '1m', 'the answer becomes a Home Care Schedule reminder when saved');
+  assert.match(turns[5].messages[0].body, /^Done. I'll remind you here in a month, and every month after that./);
+  assert.equal(play([{ rating: 5 }, { choice: 'spotless' }, { choice: 'clear' }, { choice: 'yes' }, { skip: true }, { choice: 'no' }], { ctx: cleaning }).turns[5].messages.length, 1, 'No thanks: straight to the closing');
+  assert.deepEqual(steps(play([{ rating: 2 }, { choice: 'quality' }, { text: 'Streaky windows.' }, { choice: 'maybe' }], { ctx: cleaning }).turns), ['issue', 'details', 'again', 'done'], 'never after a complaint');
+  assert.deepEqual(steps(play([{ rating: 5 }, { choice: 'spotless' }, { choice: 'clear' }, { choice: 'yes' }, { skip: true }]).turns).at(-1), 'done', 'tiling does not come round again');
 });
 
 test('a concern among good stars still offers to hold the payment', () => {

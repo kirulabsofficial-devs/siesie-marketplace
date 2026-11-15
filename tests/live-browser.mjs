@@ -282,9 +282,26 @@ try {
   await proPage.screenshot({path:'test-results/live-call-history.png'});
   await stopped(customerPage); await stopped(proPage);
   console.log('PASS Declined and missed calls: the caller sees the outcome, the pro gets a missed-call notice with Call back that opens the chat, and both threads keep the history');
+  // Calling from a booking: the call screen names the booking, and the pro sees who is calling about what.
+  await customerPage.goto(base+'/jobs/'+jobId);
+  await customerPage.getByRole('button',{name:'Call Test in the app',exact:true}).click();
+  await customerPage.locator('.call-booking').filter({hasText:'Linked to booking #'+jobId}).waitFor();
+  await customerPage.locator('.call-verified').filter({hasText:'Ghana Card verified'}).waitFor();
+  await proPage.getByRole('status').filter({hasText:/^Incoming voice call$/}).waitFor();
+  await proPage.locator('.call-role').filter({hasText:'Customer'}).waitFor();
+  await customerPage.screenshot({path:'test-results/live-call-from-booking.png'});
+  await proPage.getByRole('button',{name:'Decline',exact:true}).click();
+  await customerPage.getByText('Call declined',{exact:true}).waitFor();
+  await customerPage.locator('.call-notice').getByRole('button',{name:'Call again',exact:true}).waitFor();
+  await stopped(customerPage); await stopped(proPage);
+  await customerPage.locator('.call-notice').getByRole('button',{name:'Dismiss',exact:true}).click();
+  await customerPage.goto(base+`/messages/${conversation}`);
+  console.log('PASS Calling from a booking: the call screen shows the pro is Ghana Card verified and links the booking; the outcome offers Call again and Message');
+  lastPage=customerPage;
   await customerPage.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied by test','NotAllowedError');};});
   await customerPage.getByRole('button',{name:'Video call Test Pro',exact:true}).click();
-  await customerPage.getByRole('alert').filter({hasText:'Allow microphone access'}).waitFor();
+  await customerPage.getByRole('alert').filter({hasText:'Microphone access is needed to place a call'}).waitFor();
+  await customerPage.locator('.call-notice').getByRole('link',{name:'Message instead',exact:true}).waitFor();
   await stopped(customerPage);
   assert.ok(await customerPage.evaluate(()=>!Object.keys(localStorage).some(k=>k==='siesie.static-prototype.v1')));
   await customerPage.getByRole('button',{name:'Open menu',exact:true}).click();
