@@ -29,7 +29,7 @@ export function WorkerJob() {
     <PageHeader title={job.title} lead={<><span className="reference">{job.id}</span> · {customer.name}</>} back={<Link to="/work/jobs" className="mb-3 inline-block font-bold text-brand">← All jobs</Link>} actions={<StatusPill status={job.status} />} />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start">
       <div className="flex min-w-0 flex-col gap-5">
-        <Tile className="p-5 sm:p-6">
+        <Tile flat className="p-5 sm:p-6">
           <JobMoneyTrack job={job} worker={worker} perspective="worker" confirmWindowHours={db.settings.confirmWindowHours} />
           {job.status === "requested" && <div className="mt-5 flex flex-wrap gap-2"><Button disabled={worker.verification !== "verified"} onClick={() => setDialog("accept")}>Accept and set price</Button><Button variant="secondary" onClick={() => setDialog("decline")}>Decline</Button></div>}
           {job.quote && <p className="mt-4">Agreed start: <strong>{weekday(job.quote.date)}</strong>. {job.quote.note}</p>}
@@ -37,18 +37,18 @@ export function WorkerJob() {
           {job.status === "confirmed" && <p className="mt-4 font-bold text-celadon">Your payout of {money(job.payout?.net ?? net)} is queued for admin release.</p>}
           {job.declineReason && <p className="mt-3">Reason: {job.declineReason}</p>}
         </Tile>
-        {job.completedAt && <Tile className="p-5"><h2 className="text-lg font-bold">Work submitted</h2><p className="text-sm text-ink-soft">{dateTime(job.completedAt)}</p><p className="mt-3 whitespace-pre-line">{job.completionNote || "Marked complete."}</p><Gallery className="mt-3" photos={job.completionPhotos ?? []} /></Tile>}
-        {job.dispute && <Tile className="p-5 ring-2 ring-kiln/30"><h2 className="text-xl font-bold">{job.dispute.resolution ? "Dispute decision" : "Payment on hold"}</h2><p className="mt-3 font-bold">{DISPUTE_REASONS[job.dispute.reason]}</p><p className="mt-2 whitespace-pre-line">{job.dispute.details}</p><Gallery photos={job.dispute.evidence} className="mt-3" />
+        {job.completedAt && <Tile flat className="p-5"><h2 className="text-lg font-bold">Work submitted</h2><p className="text-sm text-ink-soft">{dateTime(job.completedAt)}</p><p className="mt-3 whitespace-pre-line">{job.completionNote || "Marked complete."}</p><Gallery className="mt-3" photos={job.completionPhotos ?? []} /></Tile>}
+        {job.dispute && <Tile flat className="p-5 ring-2 ring-kiln/30"><h2 className="text-xl font-bold">{job.dispute.resolution ? "Dispute decision" : "Payment on hold"}</h2><p className="mt-3 font-bold">{DISPUTE_REASONS[job.dispute.reason]}</p><p className="mt-2 whitespace-pre-line">{job.dispute.details}</p><Gallery photos={job.dispute.evidence} className="mt-3" />
           {job.dispute.workerResponse && <div className="mt-5 border-t border-grout pt-4"><h3 className="font-bold">Your response</h3><p className="mt-2 whitespace-pre-line">{job.dispute.workerResponse.text}</p><Gallery photos={job.dispute.workerResponse.evidence} className="mt-3" /></div>}
           {job.status === "disputed" && !job.dispute.workerResponse && <div className="mt-5"><DisputeResponseForm job={job} /></div>}
           {job.dispute.resolution && <p className="mt-4 rounded bg-tile-dim p-4">{job.dispute.resolution.note}<br />Refund to customer: {money(job.dispute.resolution.toCustomer)}. Your payout after fees: {money(job.payout?.net ?? 0)}.</p>}
         </Tile>}
-        {(job.status === "confirmed" || job.status === "closed") && <Tile className="p-5"><h2 className="mb-4 text-lg font-bold">Rate your customer</h2>{job.workerReview ? <><Stars value={job.workerReview.rating} /><p className="mt-2">{job.workerReview.text}</p></> : <ReviewForm who={customer.name} onSubmit={(rating, text) => run(() => leaveReview(job.id, "worker", rating, text), "Review saved.")} />}</Tile>}
+        {(job.status === "confirmed" || job.status === "closed") && <Tile flat className="p-5"><h2 className="mb-4 text-lg font-bold">Rate your customer</h2>{job.workerReview ? <><Stars value={job.workerReview.rating} /><p className="mt-2">{job.workerReview.text}</p></> : <ReviewForm who={customer.name} onSubmit={(rating, text) => run(() => leaveReview(job.id, "worker", rating, text), "Review saved.")} />}</Tile>}
         <JobDetails job={job} showAddress={!!job.payment} /><Timeline job={job} />
       </div>
       <aside className="flex min-w-0 flex-col gap-5">
-        <Tile className="p-5"><h2 className="font-bold">{customer.name}</h2><p className="text-ink-soft">{job.area}</p><MessageLink peerId={customer.id} perspective="worker" className="mt-3 w-full">Message customer</MessageLink>{job.payment ? <a className="mt-3 block font-bold text-brand" href={`tel:${customer.phone}`}>Call {phone(customer.phone)}</a> : <p className="mt-3 text-sm text-ink-soft">Contact details appear after payment.</p>}</Tile>
-        {!!amount && !job.payout && <Tile className="p-5"><h2 className="font-bold">Your expected payout</h2><p className="figure mt-2 text-2xl font-bold">{money(net)}</p><p className="mt-2 text-sm text-ink-soft">{money(amount)} less {money(commission)} commission ({jobCommissionPct(db, job)}%). Subject to any dispute decision.</p></Tile>}
+        <Tile flat className="p-5"><h2 className="font-bold">{customer.name}</h2><p className="text-ink-soft">{job.area}</p><MessageLink peerId={customer.id} perspective="worker" className="mt-3 w-full">Message customer</MessageLink>{job.payment ? <a className="mt-3 block font-bold text-brand" href={`tel:${customer.phone}`}>Call {phone(customer.phone)}</a> : <p className="mt-3 text-sm text-ink-soft">Contact details appear after payment.</p>}</Tile>
+        {!!amount && !job.payout && <Tile flat className="p-5"><h2 className="font-bold">Your expected payout</h2><p className="figure mt-2 text-2xl font-bold">{money(net)}</p><p className="mt-2 text-sm text-ink-soft">{money(amount)} less {money(commission)} commission ({jobCommissionPct(db, job)}%). Subject to any dispute decision.</p></Tile>}
         <Receipt job={job} perspective="worker" />
       </aside>
     </div>

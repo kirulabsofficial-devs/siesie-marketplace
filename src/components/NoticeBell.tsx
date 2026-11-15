@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { BellIcon } from "@phosphor-icons/react";
 import { markNoticesRead, useDb } from "../data/store";
 import { ago } from "../lib/format";
-import { cn } from "../lib/cn";
 import type { Notice } from "../data/types";
 
 /** Gap kept between the panel and every edge of the screen. */
@@ -82,10 +81,11 @@ export function NoticeBell({ userId, jobBase = "", linkFor, onBrand }: { userId:
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className={cn("relative grid size-11 place-items-center rounded-[var(--radius-tile)]", onBrand ? "text-white hover:bg-white/10" : "text-ink hover:bg-ink/5")}
+        className={onBrand ? "relative grid size-11 place-items-center rounded-[var(--radius-tile)] text-white hover:bg-white/10" : "header-icon"}
       >
-        <BellIcon className="size-5" />
-        {unread > 0 && <span className="figure absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-kiln px-1 text-[0.6875rem] font-bold leading-5 text-white">{unread}</span>}
+        <BellIcon size={20} />
+        {/* Small and tight to the bell's corner, cut out of the header by a 2px ring. */}
+        {unread > 0 && <span className="figure absolute left-[calc(50%+3px)] top-[7px] grid h-4 min-w-4 place-items-center rounded-full bg-kiln px-1 text-[10px] font-bold leading-none text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {/* Portalled: the scrolled header's backdrop blur would otherwise trap a fixed panel inside it. */}
       {open && place && createPortal(

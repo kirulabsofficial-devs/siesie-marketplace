@@ -59,7 +59,7 @@ export function WorkerJobs() {
             <JobGroup key={g.title} title={g.title} count={list.length}>
               {list.map((j, i) => (
                 <li key={j.id} data-reveal style={{ ["--i" as string]: Math.min(i, 6) }}>
-                  <JobRow job={j} href={`/work/jobs/${j.id}`} counterpart={customerName(j.customerId)} hint={hint(j)} urgent={g.urgent && !(j.status === "disputed" && j.dispute?.workerResponse)} />
+                  <JobRow job={j} href={`/work/jobs/${j.id}`} counterpart={customerName(j.customerId)} hint={hint(j)} urgent={g.urgent && !(j.status === "disputed" && j.dispute?.workerResponse)} flat />
                 </li>
               ))}
             </JobGroup>

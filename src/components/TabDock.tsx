@@ -1,4 +1,4 @@
-import { NavLink } from "react-router";
+import { Link } from "react-router";
 import type { Icon } from "@phosphor-icons/react";
 import { cn } from "../lib/cn";
 
@@ -7,63 +7,53 @@ export interface DockTab {
   label: string;
   /** A Phosphor icon: drawn filled when the tab is active, regular otherwise. */
   icon: Icon;
+  /** Active only on this exact path (the caller works out which tab is active). */
   end?: boolean;
   /** Count shown on the tab. Falsy values render nothing. */
   badge?: number;
   /** Badge means something is wrong or overdue rather than merely waiting. */
   urgent?: boolean;
+  /** Spoken after the count, e.g. "unread". */
+  badgeLabel?: string;
 }
 
 /**
- * Floating tab dock for the pro area. Same rules as the customer bar: at most five
- * destinations, labels always visible, crisp 2D icons (filled when active), one
- * highlight that slides between tabs, and enough bottom inset to clear the home indicator.
+ * The bottom tab bar, shared by customers and pros. At most five destinations,
+ * labels always visible, a full-width frosted bar on a warm hairline, and no pill:
+ * the active tab is a filled forest icon, a bold label and a 2px bar along the top
+ * edge that slides between tabs. Clears the home indicator on its own.
  */
 export function TabDock({ tabs, activeIndex, label, className }: { tabs: DockTab[]; activeIndex: number; label: string; className?: string }) {
   return (
-    <div className={cn("bottom-safe pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3", className)}>
-      <nav
-        aria-label={label}
-        className="glass-dock pointer-events-auto relative grid w-full max-w-[440px] rounded-[26px] p-1.5"
-        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-      >
+    <nav aria-label={label} className={cn("tab-bar", className)}>
+      <div className="tab-bar-row" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {activeIndex >= 0 && (
-          <span
-            aria-hidden
-            className="absolute inset-y-1.5 left-1.5 rounded-[20px] bg-brand-wash transition-transform duration-[var(--dur-move)] ease-[var(--ease-set)]"
-            style={{ width: `calc((100% - 0.75rem) / ${tabs.length})`, transform: `translateX(calc(${activeIndex} * 100%))` }}
-          />
+          <span aria-hidden className="tab-bar-indicator" style={{ width: `${100 / tabs.length}%`, transform: `translateX(${activeIndex * 100}%)` }} />
         )}
-
         {tabs.map((t, i) => {
           const active = i === activeIndex;
           const TabIcon = t.icon;
           return (
-            <NavLink
-              key={t.to}
+            <Link
+              key={t.label}
               to={t.to}
-              end={t.end}
               aria-current={active ? "page" : undefined}
-              className={cn("press relative z-10 flex min-h-14 flex-col items-center justify-center gap-1 rounded-[20px]", active ? "text-nav-active" : "text-nav-idle hover:text-ink")}
+              className={cn("tab-bar-link press", active && "is-active")}
             >
               <span className="relative">
-                <TabIcon size={24} weight={active ? "fill" : "regular"} aria-hidden />
+                <TabIcon size={22} weight={active ? "fill" : "regular"} />
                 {!!t.badge && (
-                  <span
-                    className={cn(
-                      "absolute -top-1.5 -right-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold leading-none ring-2 ring-tile",
-                      t.urgent ? "bg-kiln text-white" : "bg-brand-fill text-on-brand",
-                    )}
-                  >
+                  <span className={cn("tab-bar-badge", t.urgent && "is-urgent")}>
                     {t.badge > 9 ? "9+" : t.badge}
+                    {t.badgeLabel && <span className="sr-only"> {t.badgeLabel}</span>}
                   </span>
                 )}
               </span>
-              <span className={cn("text-xs leading-none", active ? "font-bold" : "font-semibold")}>{t.label}</span>
-            </NavLink>
+              <span>{t.label}</span>
+            </Link>
           );
         })}
-      </nav>
-    </div>
+      </div>
+    </nav>
   );
 }

@@ -9,14 +9,16 @@ import { ServiceIcon } from "./ServiceRail";
 import { money } from "../lib/format";
 import { cn } from "../lib/cn";
 
-export function JobRow({ job, href, counterpart, hint, urgent }: { job: Job; href: string; counterpart: string; hint?: string; urgent?: boolean }) {
+/** `flat` (the pro workspace): a hairline card that answers hover with its border, no shadow or lift. */
+export function JobRow({ job, href, counterpart, hint, urgent, flat }: { job: Job; href: string; counterpart: string; hint?: string; urgent?: boolean; flat?: boolean }) {
   const amount = job.payment?.amount ?? job.quote?.amount;
   return (
     <Link
       to={href}
       className={cn(
-        "card-press group relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-[var(--radius-card)] border bg-tile p-4 shadow-[var(--shadow-tile)] sm:grid-cols-[1fr_auto_auto] sm:p-5",
-        urgent ? "border-brand-edge" : "border-line hover:border-brand-edge",
+        "group relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2.5 overflow-hidden sm:grid-cols-[1fr_auto_auto]",
+        flat ? "surface-flat surface-flat-link p-4" : "card-press rounded-[var(--radius-card)] border bg-tile p-4 shadow-[var(--shadow-tile)] sm:p-5",
+        flat ? urgent && "border-brand-edge" : urgent ? "border-brand-edge" : "border-line hover:border-brand-edge",
       )}
     >
       {/* Urgent rows get an edge mark rather than a full ring, so a list of

@@ -28,9 +28,14 @@
 .public-nav-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--color-ink-soft); transition: color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
 .public-nav-link:hover { color: var(--color-ink); background: var(--color-grout); }
 .public-nav-link.is-active { color: var(--color-brand); background: var(--color-brand-wash); }
-.header-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: var(--color-ink-mid); transition: background-color var(--dur-quick) var(--ease-swift); }
-.header-icon:hover { background: var(--color-grout); color: var(--color-ink); }
-.header-count { position: absolute; top: 3px; right: 2px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--color-brand-fill); color: var(--color-on-brand); font-size: 11px; font-weight: 700; box-shadow: 0 0 0 2px var(--color-canvas); }
+/* Header icon buttons: a 20px Phosphor glyph on a 44px target, no ring; a soft square answers hover. */
+.header-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-tile); color: var(--color-ink-mid); transition: background-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
+.header-icon > svg { width: 20px; height: 20px; }
+.header-icon:hover, .header-icon[aria-expanded="true"] { background: color-mix(in srgb, var(--color-ink) 6%, transparent); color: var(--color-ink); }
+/* The same, with a word beside the icon from small screens up (Log out). */
+.header-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 10px; border-radius: var(--radius-tile); color: var(--color-ink-mid); font-size: 15px; font-weight: 650; white-space: nowrap; transition: background-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
+.header-action:hover { background: color-mix(in srgb, var(--color-ink) 6%, transparent); color: var(--color-ink); }
+.header-count { position: absolute; top: 7px; left: calc(50% + 3px); display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--color-brand-fill); color: var(--color-on-brand); font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--color-canvas); }
 .header-ghost, .header-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; transition: background-color var(--dur-quick) var(--ease-swift), border-color var(--dur-quick) var(--ease-swift), transform var(--dur-quick) var(--ease-swift); }
 .header-ghost { color: var(--color-ink); border: 1px solid var(--color-line-strong); background: var(--color-tile); }
 .header-ghost:hover { border-color: var(--color-ink-faint); }
@@ -71,8 +76,9 @@
 .home-hero { width: min(100% - 2 * var(--page-gutter), 1320px); margin-inline: auto; padding-top: 8px; }
 .hero-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 0 16px; padding: 26px 18px 18px; border-radius: 24px; overflow: hidden; }
 .hero-copy { min-width: 0; position: relative; z-index: 1; animation: rise var(--dur-sheet) var(--ease-set) backwards; }
-.hero-eyebrow { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b9d8c3; }
-.hero-eyebrow > span { width: 7px; height: 7px; border-radius: 50%; background: #e0b77f; flex-shrink: 0; }
+/* Tracked uppercase, nothing else: no dot. Where the column is narrow it breaks between the two sentences, never mid-phrase. */
+.hero-eyebrow { display: flex; flex-wrap: wrap; align-items: center; column-gap: .5em; row-gap: 3px; font-size: 12px; font-weight: 700; letter-spacing: .12em; line-height: 1.35; text-transform: uppercase; color: #b9d8c3; }
+.hero-eyebrow > span { white-space: nowrap; }
 .hero-copy h1 { margin-top: 14px; font-family: var(--font-display); font-size: clamp(38px, 11vw, 92px); font-weight: 750; line-height: .95; letter-spacing: -.045em; color: #f6f3ea; }
 .hero-copy h1 > span { color: #e0b77f; }
 .hero-intro { margin-top: 12px; max-width: 460px; font-size: 15px; line-height: 1.5; color: #d4e2d8; }
@@ -88,17 +94,19 @@
 .hero-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 14px 6px; border-radius: 14px; background: var(--color-tile-dim); border: 1px solid var(--color-line); transition: border-color var(--dur-quick) var(--ease-swift), box-shadow var(--dur-quick) var(--ease-swift); }
 .hero-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
 .hero-field-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--color-ink-soft); }
-.hero-field-control { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; }
-.hero-field-control > svg:first-child { color: var(--color-brand); flex-shrink: 0; }
+/* Icon, value and caret on one line; the icon starts on the label's left edge. */
+.hero-field-control { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.hero-field-control > svg:first-child { color: var(--color-ink-soft); flex-shrink: 0; margin-left: -1px; }
 .hero-field-control > svg:last-child { position: absolute; right: 0; color: var(--color-ink-faint); pointer-events: none; }
 .hero-field select { flex: 1; min-width: 0; appearance: none; background: transparent; border: 0; font-size: 16px; font-weight: 600; color: var(--color-ink); padding-right: 22px; min-height: 36px; }
 .hero-field select:focus-visible { outline: none; }
 .hero-field select option, .hero-field select optgroup { background: var(--color-tile); color: var(--color-ink); }
 .hero-field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.hero-locate { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; margin-right: -6px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--color-brand); background: var(--color-brand-wash); white-space: nowrap; transition: background-color var(--dur-quick) var(--ease-swift); }
-.hero-locate:hover { background: var(--color-brand-edge); }
+/* A quiet text control, not a pill: brand text and a 16px target glyph, underlined on hover. */
+.hero-locate { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--color-brand); white-space: nowrap; text-underline-offset: 3px; transition: color var(--dur-quick) var(--ease-swift); }
+.hero-locate:hover { color: var(--color-brand-hover); text-decoration: underline; }
 .hero-locate:disabled { opacity: .7; cursor: progress; }
-.hero-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 26px; border-radius: 14px; background: var(--color-brand-fill); color: var(--color-on-brand); font-size: 17px; font-weight: 700; box-shadow: var(--shadow-brand); transition: background-color var(--dur-quick) var(--ease-swift), transform var(--dur-quick) var(--ease-swift); }
+.hero-submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 26px; border-radius: 14px; background: var(--color-brand-fill); color: var(--color-on-brand); font-size: 17px; font-weight: 700; box-shadow: var(--shadow-brand); transition: background-color var(--dur-quick) var(--ease-swift), transform var(--dur-quick) var(--ease-swift); }
 .hero-submit:hover { background: var(--color-brand-hover); }
 @media (hover: hover) { .hero-submit:hover { transform: translateY(-1px); } }
 .hero-submit:active { transform: scale(.98); }
@@ -405,4 +413,4 @@
 .app-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-canvas) 88%, transparent); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); transition: box-shadow var(--dur-move) var(--ease-swift); }
 .app-header.is-scrolled { box-shadow: var(--shadow-flush); }
 .app-header-inner { display: flex; align-items: center; gap: 12px; max-width: 1280px; min-height: 64px; margin-inline: auto; padding: 6px var(--page-gutter); }
-@media (max-width: 380px) { .app-header .brand-wordmark { font-size: 20px; } .app-header .brand-lockup > .rounded-full { display: none; } }
+@media (max-width: 380px) { .app-header .brand-wordmark { font-size: 20px; } .app-header .brand-suffix { display: none; } }

@@ -96,7 +96,7 @@ export function PublicLayout() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <ThemeToggle className="hidden sm:block" tone="plain" />
             {signedInCustomer ? (
               <>
@@ -113,7 +113,7 @@ export function PublicLayout() {
                   <span className="hidden lg:inline">{name ? firstName(name) : "Account"}</span>
                   <span className="sr-only">Your account</span>
                 </Link>
-                <button onClick={signOut} className="header-ghost hidden lg:inline-flex">Log out</button>
+                <button type="button" onClick={signOut} className="header-action hidden lg:inline-flex"><SignOutIcon size={20} />Log out</button>
               </>
             ) : home ? (
               <Link to={home} className="header-cta">Dashboard</Link>

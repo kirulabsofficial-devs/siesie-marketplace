@@ -58,13 +58,12 @@ export function AdminOverview() {
             to={task.href}
             data-reveal="pop"
             style={{ ["--i" as string]: i }}
-            className="card-press group flex flex-col rounded-[var(--radius-card)] border border-line bg-tile p-5 shadow-[var(--shadow-tile)] hover:border-brand-edge"
+            className="surface-flat surface-flat-link group flex flex-col p-4 sm:p-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <span className={task.urgent && task.count ? "grid size-10 place-items-center rounded-xl bg-kiln-wash text-kiln-deep" : "grid size-10 place-items-center rounded-xl bg-brand-wash text-brand"}>
-                <task.icon className="size-5" aria-hidden />
-              </span>
-              <span className={task.urgent && task.count ? "figure rounded-full bg-kiln px-2.5 py-0.5 font-bold text-white" : "figure rounded-full bg-brand-wash px-2.5 py-0.5 font-bold text-brand"}>{task.count}</span>
+              {/* The icon carries the status colour itself; no tinted box. */}
+              <task.icon size={22} className={task.urgent && task.count ? "text-kiln-deep" : "text-icon-soft"} />
+              <span className={task.urgent && task.count ? "tag figure border-kiln/40 bg-kiln-wash text-kiln-deep" : "tag figure"}>{task.count}</span>
             </div>
             <h3 className="display-narrow mt-3 text-lg">{task.title}</h3>
             <p className="mt-1.5 flex-1 text-sm text-ink-soft">{task.body}</p>

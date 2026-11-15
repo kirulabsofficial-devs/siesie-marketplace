@@ -125,14 +125,16 @@ export function FavoriteButton({ id, className, size = "md" }: { id: string; cla
 
 // ── Surfaces ───────────────────────────────────────────────────────────────
 
+/** A raised card. `flat` swaps the soft shadow for a crisp 1px hairline and a tighter radius (the pro workspace). */
 export function Tile({
   className,
   children,
   as: As = "section",
+  flat,
   ...rest
-}: { className?: string; children: ReactNode; as?: "section" | "div" | "article" | "li" } & React.HTMLAttributes<HTMLElement>) {
+}: { className?: string; children: ReactNode; as?: "section" | "div" | "article" | "li"; flat?: boolean } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <As className={cn("rounded-[var(--radius-card)] bg-tile border border-line shadow-[var(--shadow-tile)]", className)} {...rest}>
+    <As className={cn(flat ? "surface-flat" : "rounded-[var(--radius-card)] bg-tile border border-line shadow-[var(--shadow-tile)]", className)} {...rest}>
       {children}
     </As>
   );
@@ -207,9 +209,10 @@ export function EmptyState({ title, body, action, icon }: { title: string; body?
 /**
  * One number and what it means. The workhorse of both dashboards.
  *
- * `tone` colours only the accent rail and the icon chip, never the figure
- * itself — a money amount has to stay readable, and the escrow palette already
- * carries meaning elsewhere.
+ * Flat: a hairline card, a small muted label and a bold tabular figure, so the
+ * typography leads. An optional 16px icon sits inline before the label with no
+ * box. `tone` colours only that icon (ochre for held money, celadon for paid out,
+ * kiln for problems), never the figure, which has to stay readable.
  */
 export function StatCard({
   label,
@@ -227,26 +230,27 @@ export function StatCard({
   className?: string;
 }) {
   const tones = {
-    neutral: "bg-grout text-ink-mid",
-    brand: "bg-brand-wash text-brand",
-    held: "bg-ochre-wash text-ochre-deep",
-    released: "bg-celadon-wash text-celadon-deep",
-    alert: "bg-kiln-wash text-kiln-deep",
+    neutral: "text-ink-faint",
+    brand: "text-icon-soft",
+    held: "text-ochre-deep",
+    released: "text-celadon-deep",
+    alert: "text-kiln-deep",
   };
   return (
     // h-full so a card with no note still matches its neighbours in a row.
-    <div className={cn("flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-tile p-4 shadow-[var(--shadow-tile)] sm:p-5", className)}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-xs font-bold break-words text-ink-soft sm:text-sm">{label}</p>
-        {icon && <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tones[tone])}>{icon}</span>}
-      </div>
+    <div className={cn("surface-flat flex h-full flex-col px-3.5 py-3 sm:px-4 sm:py-3.5", className)}>
+      {/* On phones labels wrap, so every label reserves two lines and the figures line up across a row. */}
+      <p className="flex min-w-0 items-start gap-1.5 text-xs font-semibold leading-snug text-ink-soft max-sm:min-h-[2lh] sm:text-[0.8125rem]">
+        {icon && <span className={cn("mt-px shrink-0 [&>svg]:size-4", tones[tone])} aria-hidden>{icon}</span>}
+        <span className="min-w-0 break-words">{label}</span>
+      </p>
       {/*
         Sans with tabular figures, not the mono face. Mono is right for
         references and inline amounts, but its very wide GH₵ pushes a headline
         figure onto two lines in a half-width card.
       */}
-      <p className="figure mt-2 text-xl font-bold tracking-tight text-ink min-[420px]:text-2xl sm:text-[1.75rem]">{value}</p>
-      {note && <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{note}</p>}
+      <p className="figure mt-2 text-xl font-bold tracking-tight text-ink tabular-nums min-[420px]:text-[1.375rem] sm:text-2xl">{value}</p>
+      {note && <p className="mt-1 text-xs leading-relaxed text-ink-soft">{note}</p>}
     </div>
   );
 }
@@ -440,7 +444,7 @@ const STATUS: Record<JobStatus, { label: string; cls: string; icon: PhosphorIcon
 export function StatusPill({ status, className }: { status: JobStatus; className?: string }) {
   const s = STATUS[status];
   const Icon = s.icon;
-  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold", s.cls, className)}><Icon className="size-3.5 shrink-0" weight="bold" aria-hidden />{s.label}</span>;
+  return <span className={cn("inline-flex min-h-[22px] items-center gap-1.5 rounded-md border px-2 text-xs font-bold", s.cls, className)}><Icon className="size-3.5 shrink-0" weight="bold" aria-hidden />{s.label}</span>;
 }
 
 export function statusLabel(status: JobStatus) {

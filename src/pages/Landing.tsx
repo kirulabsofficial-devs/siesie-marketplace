@@ -96,7 +96,7 @@ function HomeHero() {
     <section className="home-hero" aria-label="Find help for your home">
       <div className="hero-stage hero-brand on-brand">
         <div className="hero-copy">
-          <p className="hero-eyebrow"><span aria-hidden /> Local hands. Good work.</p>
+          <p className="hero-eyebrow"><span>Local hands.</span> <span>Good work.</span></p>
           <h1>Your home.<br /><span>Sorted.</span></h1>
           <p className="hero-intro">Ghana Card–verified cleaners, tilers, plumbers and electricians across Accra, Tema and Kumasi.</p>
         </div>
@@ -111,7 +111,7 @@ function HomeHero() {
           <label className="hero-field" htmlFor="home-service">
             <span className="hero-field-label">Service</span>
             <span className="hero-field-control">
-              <MagnifyingGlassIcon size={18} aria-hidden />
+              <MagnifyingGlassIcon size={20} aria-hidden />
               <select id="home-service" value={service} onChange={(e) => setService(e.target.value as ServiceId | "")}>
                 <option value="">Any service</option>
                 <optgroup label="Popular">{CATEGORIES.map((c) => <option key={c.service} value={c.service}>{SERVICES[c.service].label}</option>)}</optgroup>
@@ -124,12 +124,12 @@ function HomeHero() {
             <span className="hero-field-row">
               <label className="hero-field-label" htmlFor="home-area">Neighbourhood</label>
               <button type="button" className="hero-locate tap-target" onClick={locate} disabled={status === "locating"}>
-                <CrosshairIcon size={15} aria-hidden />
+                <CrosshairIcon size={16} aria-hidden />
                 {status === "locating" ? "Locating…" : location?.source === "gps" ? `Near ${location.area}` : "Use my location"}
               </button>
             </span>
             <span className="hero-field-control">
-              <MapPinIcon size={18} aria-hidden />
+              <MapPinIcon size={20} aria-hidden />
               <select id="home-area" value={area} onChange={(e) => { const val = e.target.value; setArea(val); if (val) setManualLocation(val); }}>
                 <option value="">Choose your area</option>
                 {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -137,7 +137,7 @@ function HomeHero() {
               <CaretDownIcon size={16} aria-hidden />
             </span>
           </div>
-          <button type="submit" className="hero-submit">Find a pro <ArrowRightIcon size={18} aria-hidden /></button>
+          <button type="submit" className="hero-submit">Find a pro <ArrowRightIcon size={20} aria-hidden /></button>
         </form>
         {geoError && <p role="status" className="hero-geo-error">{geoError}</p>}
 

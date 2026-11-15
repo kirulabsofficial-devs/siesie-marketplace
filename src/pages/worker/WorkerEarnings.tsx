@@ -25,9 +25,9 @@ export function WorkerEarnings() {
   const ref = useReveal<HTMLDivElement>([period, records.length]);
 
   const cards = [
-    { label: "Paid to you", value: sent.reduce((n, j) => n + j.payout!.net, 0), tone: "released" as const, icon: <ArrowLineDownIcon className="size-4.5" aria-hidden /> },
-    { label: "Queued for release · all time", value: queued.reduce((n, j) => n + j.payout!.net, 0), tone: "held" as const, icon: <ClockIcon className="size-4.5" aria-hidden /> },
-    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "brand" as const, icon: <WalletIcon className="size-4.5" aria-hidden /> },
+    { label: "Paid to you", value: sent.reduce((n, j) => n + j.payout!.net, 0), tone: "released" as const, icon: <ArrowLineDownIcon size={16} /> },
+    { label: "Queued for release · all time", value: queued.reduce((n, j) => n + j.payout!.net, 0), tone: "held" as const, icon: <ClockIcon size={16} /> },
+    { label: "Expected from ongoing jobs", value: pending.reduce((n, j) => n + commissionOn(j.payment!.amount, jobCommissionPct(db, j)).net, 0), tone: "brand" as const, icon: <WalletIcon size={16} /> },
   ];
 
   return (
@@ -44,7 +44,7 @@ export function WorkerEarnings() {
         )}
       </Field>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-3 sm:gap-3">
         {cards.map((c, i) => (
           <div key={c.label} data-reveal="pop" style={{ ["--i" as string]: i }} className="h-full">
             <StatCard label={c.label} value={money(c.value)} tone={c.tone} icon={c.icon} />
@@ -60,7 +60,7 @@ export function WorkerEarnings() {
         <ul className="flex flex-col gap-3">
           {records.map((j, i) => (
             <li key={j.id} data-reveal style={{ ["--i" as string]: Math.min(i, 8) }}>
-              <Tile className="card-press flex flex-wrap items-start justify-between gap-4 p-5">
+              <Tile flat className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
                 <div className="min-w-0">
                   <Link className="font-bold text-brand hover:underline" to={`/work/jobs/${j.id}`}>
                     {j.title}
@@ -94,6 +94,6 @@ const PAYOUT_LABELS: Record<Payout["status"], string> = { queued: "Queued", send
 
 function cnStatus(status: Payout["status"]) {
   return status === "sent"
-    ? "mt-1 inline-flex rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep"
-    : "mt-1 inline-flex rounded-full bg-ochre-wash px-2 py-0.5 text-xs font-bold text-ochre-deep";
+    ? "tag tag-released mt-1"
+    : "tag tag-held mt-1";
 }

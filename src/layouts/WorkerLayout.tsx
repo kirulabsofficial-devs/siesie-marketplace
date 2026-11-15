@@ -30,9 +30,9 @@ export function WorkerLayout() {
   }, [pathname]);
 
   const tabs: DockTab[] = [
-    { to: "/work", label: "Requests", icon: TrayIcon, end: true, badge: requests },
-    { to: "/work/jobs", label: "Jobs", icon: BriefcaseIcon, badge: disputes, urgent: true },
-    { to: "/work/messages", label: "Messages", icon: ChatCircleIcon, badge: unreadChats },
+    { to: "/work", label: "Requests", icon: TrayIcon, end: true, badge: requests, badgeLabel: "new" },
+    { to: "/work/jobs", label: "Jobs", icon: BriefcaseIcon, badge: disputes, urgent: true, badgeLabel: "disputed" },
+    { to: "/work/messages", label: "Messages", icon: ChatCircleIcon, badge: unreadChats, badgeLabel: "unread" },
     { to: "/work/earnings", label: "Earnings", icon: WalletIcon },
     { to: "/work/profile", label: "Profile", icon: UserIcon },
   ];
@@ -63,13 +63,14 @@ export function WorkerLayout() {
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* One icon language in the header: 20px regular glyphs on 44px targets, no rings. */}
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <ThemeToggle tone="plain" />
             <NoticeBell userId={session.userId} jobBase="/work/jobs" />
-            {worker && <Avatar name={worker.name} id={worker.id} size="sm" className="hidden sm:block" />}
-            <button onClick={signOut} className="header-ghost !px-3 sm:!px-4" aria-label={`Log out${worker ? ` ${firstName(worker.name)}` : ""}`}>
-              <SignOutIcon className="size-4" aria-hidden />
-              <span className="ml-1.5 hidden sm:inline">Log out</span>
+            {worker && <Avatar name={worker.name} id={worker.id} size="sm" className="mx-1 hidden sm:block" />}
+            <button type="button" onClick={signOut} className="header-action" aria-label={`Log out${worker ? ` ${firstName(worker.name)}` : ""}`}>
+              <SignOutIcon size={20} />
+              <span className="hidden sm:inline">Log out</span>
             </button>
           </div>
         </div>
@@ -81,7 +82,7 @@ export function WorkerLayout() {
 
       {!isMessages && <SiteFooter compact className="dock-clearance lg:pb-[22px]" columns={[]} />}
 
-      <TabDock tabs={tabs} activeIndex={activeIndex} label="Worker" className={cn("lg:hidden", inConversation && "hidden md:flex")} />
+      <TabDock tabs={tabs} activeIndex={activeIndex} label="Worker" className={cn("lg:hidden", inConversation && "hidden md:block")} />
     </div>
   );
 }

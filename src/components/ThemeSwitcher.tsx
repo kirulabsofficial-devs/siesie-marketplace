@@ -41,11 +41,12 @@ export function ThemeToggle({ className, tone = "surface" }: { className?: strin
         title="Appearance"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "press grid size-11 place-items-center rounded-full text-ink-mid hover:bg-grout hover:text-ink",
-          tone === "surface" && "border border-line-strong bg-tile",
+          "header-icon press",
+          // In a settings row it needs to read as a control, so it keeps a hairline square.
+          tone === "surface" && "border border-line bg-tile",
         )}
       >
-        <Icon className="size-[18px]" aria-hidden />
+        <Icon size={20} />
       </button>
       {open && (
         <div id={menuId} role="group" aria-label="Appearance" className="animate-drawer absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-2xl border border-line bg-tile p-1.5 text-ink shadow-[var(--shadow-lift)]">

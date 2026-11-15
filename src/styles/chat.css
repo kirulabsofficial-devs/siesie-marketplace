@@ -92,7 +92,7 @@
 .chat-no-results { font-size: 14px; padding: 24px 20px; color: var(--color-ink-soft); }
 .footer-toggle { display: none; }
 @media (max-width: 359px) {
-  .worker-header .brand-lockup > .rounded-full { display: none; }
+  .worker-header .brand-suffix { display: none; }
 }
 @media (max-width: 1023px) {
   .messages-main { padding: 14px 14px 104px; }
