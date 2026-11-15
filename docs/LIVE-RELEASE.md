@@ -1,5 +1,14 @@
 # Live release status
 
+## Siesie Assistant: deployed on 15 November 2026
+
+- **Database:** `202611160001_feedback_assistant` applied in one transaction after a read-only check that none of its objects existed. Verified afterwards: three new tables with RLS on, both job triggers, customers can read their thread, and only the service role can write to it.
+- **Function:** `siesie-assistant` deployed with `verify_jwt = true`. Without a login it answers 401; it only allows the origins in `SITE_ORIGINS`.
+- **Frontend:** pushed after the database and function.
+- **Still optional:** `ANTHROPIC_API_KEY` as an Edge Function secret, so Claude Haiku reads written answers. Until then keyword rules decide; nothing else changes.
+
+Details in [SUPABASE-LIVE.md section 9](SUPABASE-LIVE.md#9-siesie-assistant-customer-check-ins-and-support).
+
 ## Deployed on 14 November 2026
 
 The release below is live, except where marked.

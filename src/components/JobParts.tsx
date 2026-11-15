@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPinIcon } from "@phosphor-icons/react";
 import type { DisputeReason, Job, Photo } from "../data/types";
 import { BRAND, DISPUTE_REASONS, MOMO_NETWORKS, SERVICES } from "../config";
@@ -149,9 +149,13 @@ export function ReviewForm({ who, onSubmit }: { who: string; onSubmit: (rating: 
   );
 }
 
-export function DisputeDialog({ open, onClose, onSubmit, amount, workerName }: { open: boolean; onClose: () => void; onSubmit: (r: DisputeReason, details: string, evidence: Photo[]) => void; amount: number; workerName: string }) {
-  const [reason, setReason] = useState<DisputeReason | null>(null);
-  const [details, setDetails] = useState("");
+/** Report a problem and freeze the payment. Siesie Assistant opens it filled in from what the customer already told it. */
+export function DisputeDialog({ open, onClose, onSubmit, amount, workerName, initialReason, initialDetails }: { open: boolean; onClose: () => void; onSubmit: (r: DisputeReason, details: string, evidence: Photo[]) => void; amount: number; workerName: string; initialReason?: DisputeReason; initialDetails?: string }) {
+  const [reason, setReason] = useState<DisputeReason | null>(initialReason ?? null);
+  const [details, setDetails] = useState(initialDetails ?? "");
+  useEffect(() => {
+    if (open && (initialReason || initialDetails)) { setReason(initialReason ?? null); setDetails(initialDetails ?? ""); }
+  }, [open]);
   const [evidence, setEvidence] = useState<Photo[]>([]);
   const [tried, setTried] = useState(false);
   const errReason = tried && !reason ? "Choose what went wrong." : null;

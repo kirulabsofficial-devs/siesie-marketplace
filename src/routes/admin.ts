@@ -8,4 +8,5 @@ export { AdminDisputes } from "../pages/admin/AdminDisputes";
 export { AdminDispute } from "../pages/admin/AdminDispute";
 export { AdminTransactions } from "../pages/admin/AdminTransactions";
 export { AdminSettings } from "../pages/admin/AdminSettings";
+export { AdminInsights } from "../pages/admin/AdminInsights";
 export { AdminBookings, AdminProfessionals, AdminCustomers } from "../pages/admin/AdminRecords";

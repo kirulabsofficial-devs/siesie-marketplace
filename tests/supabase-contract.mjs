@@ -287,6 +287,117 @@ try {
   await as('customer', "delete from storage.objects where bucket_id='siesie-private' and name=$1", [avatarPath]);
   assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [avatarPath])).rows[0].n, 0, 'Owners can delete their old photo');
   pass('Customers edit their own name, phone, area and photo; the photo must be their own upload and its path stays private');
+
+  // Siesie Assistant: a job marked done opens a check-in while the payment is held; answers arrive through the service role.
+  const paidJob = (id, title) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'in_progress', JSON.stringify({
+    title, service: 'plumbing', area: 'East Legon', events: [], quote: { amount: 300, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 300 } })]);
+  const setStatus = (id, next, extra = {}) => db.query('update public.siesie_jobs set status=$2,data=data||$3::jsonb where id=$1', [id, next, JSON.stringify(extra)]);
+  await paidJob('SS-FEEDBK01-0001', 'Fix the kitchen tap'); await paidJob('SS-FEEDBK02-0001', 'Unblock the shower'); await paidJob('SS-FEEDBK03-0001', 'Replace the cistern');
+  await setStatus('SS-FEEDBK01-0001', 'completed', { confirmBy: new Date(Date.now() + 48 * 3600_000).toISOString() });
+  const thread = async (who = 'other') => (await as(who, "select public.siesie_assistant('thread') as result"))[0].result;
+  let t1 = await thread();
+  assert.equal(t1.messages.length, 1); assert.equal(t1.messages[0].sender, 'assistant');
+  assert.equal(t1.messages[0].body, 'Hi other! 👋 Real has finished “Fix the kitchen tap”. How well did Real do the job?', 'Word for word with openingMessages()');
+  assert.equal(t1.messages[0].prompt.kind, 'rating');
+  await setStatus('SS-FEEDBK02-0001', 'completed');
+  t1 = await thread();
+  assert.equal(t1.messages.length, 1, 'One conversation at a time: the second booking waits');
+  assert.deepEqual(t1.feedback.map((f) => f.status), ['open', 'queued']);
+  const [open, queued] = t1.feedback;
+  await assert.rejects(as('worker', "select public.siesie_assistant('thread')"), /Customer access/);
+  await assert.rejects(as('other', "select public.siesie_assistant_service('load',$1::jsonb)", [JSON.stringify({ customerId: ids.other, feedbackId: open.id })]), /permission denied/);
+  const svc = async (name, input) => (await service('select public.siesie_assistant_service($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result;
+  const loaded = await svc('load', { customerId: ids.other, feedbackId: open.id });
+  assert.deepEqual([loaded.state.step, loaded.ctx.workerFirst, loaded.ctx.customerFirst, loaded.ctx.jobTitle, loaded.ctx.existingRating, loaded.ctx.money, Number(loaded.ctx.amount)], ['rating', 'Real', 'other', 'Fix the kitchen tap', null, 'held', 300]);
+  await assert.rejects(svc('load', { customerId: ids.customer, feedbackId: open.id }), /unavailable/, "Someone else's conversation");
+  await assert.rejects(svc('load', { customerId: ids.worker, feedbackId: open.id }), /Customer access/, 'Only customers have a thread');
+  const rate = { customerId: ids.other, feedbackId: open.id, expectedStep: 'rating', clientId: 'answer-1', echo: '★★☆☆☆ 2 out of 5',
+    patch: { step: 'issue', status: 'open', rating: 2, sentiment: 'negative', answers: {} }, review: 2,
+    messages: [{ body: "I'm sorry it didn't go well." }, { body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [{ value: 'unfinished', label: 'Work left unfinished' }] } }] };
+  let applied = await svc('apply', rate);
+  assert.equal(applied.messages.length, 4);
+  assert.equal((await db.query("select data->'customerReview' as r from public.siesie_jobs where id='SS-FEEDBK01-0001'")).rows[0].r, null, 'While the payment is held, the stars wait for its release');
+  assert.equal((await svc('apply', rate)).messages.length, 4, 'A retry with the same key changes nothing');
+  await assert.rejects(svc('apply', { ...rate, clientId: 'answer-2' }), /already been answered/);
+  await assert.rejects(svc('apply', { ...rate, clientId: 'answer-2b', expectedStep: 'issue', patch: { step: 'teleport', status: 'open', answers: {} } }), /check constraint/, 'Only known steps');
+  // The customer holds the payment from the thread: the booking's own dispute action, and the thread hears about it.
+  await action('other', 'dispute', { jobId: 'SS-FEEDBK01-0001', reason: 'unfinished', details: 'The tap still drips after the visit.', evidence: [] });
+  t1 = await thread();
+  assert.match(t1.messages.at(-1).body, /^Payment on hold\. Our team will review “Fix the kitchen tap” before any money moves/);
+  await svc('apply', { ...rate, clientId: 'answer-3', expectedStep: 'issue', echo: 'Work left unfinished', review: undefined,
+    patch: { step: 'details', status: 'open', answers: { issue: 'unfinished' } }, messages: [{ body: 'Tell us what happened.', prompt: { step: 'details', kind: 'text', placeholder: '', required: true } }] });
+  applied = await svc('apply', { ...rate, clientId: 'answer-4', expectedStep: 'details', echo: 'The tap still drips.', review: undefined,
+    patch: { step: 'done', status: 'done', answers: { issue: 'unfinished', details: 'The tap still drips.', flagged: { category: 'unfinished', urgency: 'normal' } }, sentiment: 'negative' },
+    messages: [{ body: 'Thank you. This booking is already with our team for review.' }] });
+  assert.match(applied.messages.at(-1).body, /How well did Real do the job\?/, 'The waiting booking gets its turn');
+  assert.deepEqual(applied.feedback.map((f) => [f.id, f.status]), [[queued.id, 'open']]);
+  await assert.rejects(svc('apply', { ...rate, clientId: 'answer-5', expectedStep: 'done' }), /already been answered/, 'A finished conversation takes no more answers');
+  // The second booking: five stars while held, then the customer releases the payment and the stars go up with it.
+  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'rating', clientId: 'answer-6', echo: '★★★★★ 5 out of 5', review: 5,
+    patch: { step: 'tidiness', status: 'open', rating: 5, sentiment: 'positive', answers: {} }, messages: [{ body: 'Brilliant, thank you!' }] });
+  await action('other', 'confirm', { jobId: 'SS-FEEDBK02-0001' });
+  const releasedJob = (await db.query("select data from public.siesie_jobs where id='SS-FEEDBK02-0001'")).rows[0].data;
+  assert.equal(releasedJob.customerReview.rating, 5, 'Releasing the payment posts the stars');
+  assert.ok(releasedJob.events.some((e) => e.text === 'Review posted'));
+  assert.ok((await snapshot('worker')).notices.some((n) => n.text === 'Review posted' && n.jobId === 'SS-FEEDBK02-0001'));
+  assert.equal((await thread()).messages.at(-1).body, "Payment released: GH₵ 300.00 is on its way to Real. Your stars are on Real's profile.");
+  await assert.rejects(action('other', 'review', { jobId: 'SS-FEEDBK02-0001', rating: 1, text: 'again' }), /already reviewed/, 'One rating per booking');
+  // A job whose inspection window closes on its own.
+  await setStatus('SS-FEEDBK03-0001', 'completed');
+  await setStatus('SS-FEEDBK03-0001', 'confirmed', { autoConfirmed: true });
+  assert.equal((await svc('load_job', { customerId: ids.other, jobId: 'SS-FEEDBK03-0001' })).state.status, 'queued', 'Still waiting its turn: no lines in the thread yet');
+  // Payments and free text: the customer's line and the reply, saved once.
+  const inbox = await svc('inbox', { customerId: ids.other });
+  assert.equal(inbox.customerFirst, 'other');
+  assert.deepEqual(inbox.jobs.filter((j) => j.id.startsWith('SS-FEEDBK')).map((j) => [j.id, j.status, Number(j.amount), j.workerFirst]).sort(), [['SS-FEEDBK01-0001', 'disputed', 300, 'Real'], ['SS-FEEDBK02-0001', 'confirmed', 300, 'Real'], ['SS-FEEDBK03-0001', 'confirmed', 300, 'Real']]);
+  const say = { customerId: ids.other, clientId: 'say-1', echo: 'Check my escrow status', messages: [{ body: "Here's where your money is:" }] };
+  const before = (await thread()).messages.length;
+  await svc('say', say); await svc('say', say);
+  t1 = await thread();
+  assert.equal(t1.messages.length, before + 2, 'A retried question is saved once');
+  assert.deepEqual(t1.messages.slice(-2).map((m) => [m.sender, m.feedbackId ?? null]), [['customer', null], ['assistant', null]]);
+  await assert.rejects(svc('say', { ...say, clientId: 'say-2', messages: Array.from({ length: 7 }, () => ({ body: 'x' })) }), /Invalid answer/);
+  // Reporting a problem on a released booking reopens it; once the money has gone, the problem becomes a support case.
+  await assert.rejects(svc('load_job', { customerId: ids.customer, jobId: 'SS-FEEDBK02-0001' }), /paid bookings/, "Someone else's booking");
+  const report = { customerId: ids.other, jobId: 'SS-FEEDBK02-0001', clientId: 'report-1', echo: 'Report a problem with “Unblock the shower”',
+    patch: { step: 'issue', status: 'open', answers: { reported: true } }, messages: [{ body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [] } }] };
+  await assert.rejects(svc('report', report), /open question/, 'The second check-in is still open');
+  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'tidiness', clientId: 'answer-7', echo: 'Yes, spotless',
+    patch: { step: 'done', status: 'done', answers: { tidiness: 'spotless' } }, messages: [{ body: 'Thanks!' }] });
+  const third = (await thread()).feedback.find((f) => f.jobId === 'SS-FEEDBK03-0001');
+  await svc('apply', { customerId: ids.other, feedbackId: third.id, expectedStep: 'rating', clientId: 'answer-8', echo: '★★★★☆ 4 out of 5', review: 4,
+    patch: { step: 'done', status: 'done', rating: 4, answers: {} }, messages: [{ body: 'Thanks!' }] });
+  assert.equal((await db.query("select data->'customerReview'->>'rating' as r from public.siesie_jobs where id='SS-FEEDBK03-0001'")).rows[0].r, '4', 'Stars given after the release are posted straight away');
+  applied = await svc('report', report);
+  assert.equal((await svc('report', report)).messages.length, applied.messages.length, 'A retried report changes nothing');
+  assert.equal(applied.feedback.find((f) => f.id === queued.id)?.step, 'issue', 'The same conversation reopens at "what went wrong?"');
+  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'issue', clientId: 'answer-9', echo: 'Work left unfinished', patch: { step: 'details', status: 'open', answers: { issue: 'unfinished' } }, messages: [] });
+  applied = await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'details', clientId: 'answer-10', echo: 'The drain is blocked again.',
+    patch: { step: 'done', status: 'done', answers: { details: 'The drain is blocked again.' } }, messages: [{ body: "Thank you for telling us. We'll take it from here." }],
+    supportCase: { category: 'unfinished', summary: 'The drain is blocked again.', urgency: 'normal' } });
+  assert.ok(applied.messages.some((m) => /^I've opened support case SC-[A-Z0-9]{6}\. Our support team will contact you within one working day\.$/.test(m.body)));
+  const caseRow = (await snapshot('admin')).supportCases.find((s) => s.feedbackId === queued.id);
+  assert.equal(caseRow.status, 'open'); assert.equal(caseRow.category, 'unfinished'); assert.equal(caseRow.jobId, 'SS-FEEDBK02-0001');
+  assert.ok((await snapshot('admin')).notices.some((n) => n.link === '/admin/insights#cases' && n.text.includes(caseRow.reference)));
+  assert.deepEqual((await snapshot('worker')).feedback, [], 'Pros never see what customers wrote'); assert.deepEqual((await snapshot('worker')).supportCases, []);
+  assert.deepEqual((await snapshot('customer')).supportCases, [], 'Nor do other customers');
+  const own = await snapshot('other');
+  assert.equal(own.feedback.length, 3); assert.equal(own.supportCases.length, 1);
+  assert.equal(own.feedback.find((f) => f.id === open.id).answers.details, 'The tap still drips.');
+  const resolve = (who, input) => as(who, "select public.siesie_assistant('resolve_case',$1::jsonb) as result", [JSON.stringify(input)]);
+  await assert.rejects(resolve('other', { caseId: caseRow.id, resolution: 'Fixed by the customer themselves.' }), /Admin access/);
+  await assert.rejects(resolve('admin', { caseId: caseRow.id, resolution: 'ok' }), /10–1,000/);
+  await resolve('admin', { caseId: caseRow.id, resolution: 'Plumber returned on Tuesday and cleared the trap.' });
+  await assert.rejects(resolve('admin', { caseId: caseRow.id, resolution: 'Plumber returned on Tuesday and cleared the trap.' }), /already resolved/);
+  assert.ok((await snapshot('other')).notices.some((n) => n.text.startsWith(`Siesie support resolved your case ${caseRow.reference} about “Unblock the shower”: Plumber returned`)));
+  await svc('report', { ...report, clientId: 'report-2' });
+  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'issue', clientId: 'answer-11', echo: 'Something else', patch: { step: 'done', status: 'done', answers: {} }, messages: [],
+    supportCase: { category: 'other', summary: 'It happened a third time.', urgency: 'normal' } });
+  assert.equal((await snapshot('admin')).supportCases.filter((s) => s.feedbackId === queued.id).length, 2, 'After a case is resolved, a new report can open another');
+  await as('other', "select public.siesie_assistant('read')");
+  assert.ok((await thread()).messages.every((m) => m.readAt), 'Reading the thread marks it read');
+  await assert.rejects(as(null, "select public.siesie_assistant('thread')"), /permission denied/);
+  pass('Siesie Assistant checks in when a job is done (one at a time) while the payment is held; releasing posts the stars, holds and releases reach the thread, reports reopen a booking, answers go through the service role only, and only the customer and admins see them');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

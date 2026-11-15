@@ -249,6 +249,35 @@ It needs no login (visitors can open the map before they have an account) and on
 
 **Cost.** Each visit to the Map page that loads Google counts as one map load against the Google Maps Platform quota. Other pages never load it.
 
+## 9. Siesie Assistant (customer check-ins and support)
+
+Siesie Assistant is Siesie's own thread, pinned at the top of every customer's Messages and marked **Siesie Verified**. Pros never see it, and never see what customers tell it.
+
+**When it speaks.** When a pro marks a job done, the payment is still held: the assistant checks in then, so a problem is caught before any money moves. One conversation runs at a time; the next booking waits its turn. It asks for 1–5 stars, then one-tap questions that adapt to the answers:
+
+- 4–5 stars: on time and tidy? (Yes, spotless / Mostly / Needs improvement), was the price clear? (Yes, transparent / Slightly unclear / Issue with price), would you book the pro again? (Definitely / Maybe / No, match me with someone else), then optional tags and a note.
+- 1–3 stars: it says straight away that the payment is still held, then asks what went wrong, what happened, and whether they'd rebook.
+
+**The last message acts on the money.** While the payment is held it offers **Release payment & post review** or, if anything was wrong, **Hold payment & open a review** (the booking's existing dispute, filled in from the answers), **Release payment anyway** and **Message Siesie support** (WhatsApp). Both buttons call the same `confirm` and `dispute` actions as the booking page, and show what happened instead once the money has moved, wherever it was moved from. Once the money has gone, a problem that is still not put right opens a **support case** (`SC-…`) for the admin team instead.
+
+**Reviews.** The stars become the booking's public review when the payment is released (by the customer, from the thread or the booking page, or when the inspection window closes), or straight away if it already was. One rating per booking, however it is given. Everything else the customer answers or writes stays private to Siesie.
+
+**Outside a check-in** the customer can tap *Book [pro] again*, *Find another [service] pro*, *Check my escrow status* (every payment, in plain words) or *Report an issue* (choose a booking; the thread asks what went wrong), or just type. Replies are templates built from the customer's own bookings; nothing is invented.
+
+**Claude.** The `siesie-assistant` Edge Function uses Claude Haiku (`claude-haiku-5-5`) for two small jobs: reading what a customer writes (is a problem still unresolved? how urgent?) and working out what a typed message is asking for. It never decides money, never writes payment details and never promises outcomes. Without a key, or when Claude is unavailable, keyword rules make the same decisions, so the assistant always works.
+
+```powershell
+# Optional: lets Claude read written answers. Set from .env through a temporary file, never pasted into chat.
+supabase secrets set --env-file <temporary file containing ANTHROPIC_API_KEY=...>
+supabase functions deploy siesie-assistant
+```
+
+`ANTHROPIC_API_KEY` belongs in Edge Function secrets only: never in a `VITE_` variable, the repository or browser code.
+
+**Admins** get **Customer insights** (`/admin/insights`): check-in rating, repeat booking rate, rebook intent (Definitely vs No), how tidy and how clear the price was, the tags customers pick, **low ratings to follow up** (held payments first, with the hours left before they release, a call button and a link to the booking or its review), support cases to resolve (the customer is told the resolution), how each pro is doing, and which customers have gone quiet. Every figure comes from recorded bookings and answers.
+
+**Data.** `202611160001_feedback_assistant` adds `siesie_feedback` (one row per booking: rating, structured answers, status), `siesie_assistant_messages` and `siesie_support_cases`, all behind RLS with no direct browser access. Customers read their thread through `siesie_assistant('thread')`; only the Edge Function (service role) can write to it, through `siesie_assistant_service`, and each request carries a retry key so a resend after a dropped connection is saved once.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

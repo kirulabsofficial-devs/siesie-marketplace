@@ -41,6 +41,8 @@ import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
 import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
+import { analyzeWithRules, cedis, intentWithRules, nextTurn, openingMessages, paymentsSummary, replyTo, startReport, validateAnswer, writtenPart, type Answer as AssistantAnswer, type AssistantLine, type FeedbackContext, type FeedbackState, type Inbox } from "../../supabase/functions/_shared/assistant";
+import type { AssistantMessage, Feedback, SupportCase } from "./types";
 
 const KEY = "siesie.db";
 
@@ -328,6 +330,7 @@ export function sweepExpiredWindows() {
       queuePayout(d, job, job.payment!.amount);
       log(job, "system", "Inspection deadline passed with no dispute. Payout queued");
       notify(d, job.workerId, `The inspection window on “${job.title}” closed with no dispute. Your payout is queued.`, job.id);
+      feedbackOnJobStatus(d, job);
     }
   });
 }
@@ -500,6 +503,178 @@ export function updateCustomerLocation(customerId: string, input: { area: string
   });
 }
 
+// ── Siesie Assistant (prototype; live accounts go through src/data/assistant.ts) ──
+// Mirrors siesie_assistant_service and the job triggers in 202611160001_feedback_assistant.sql.
+
+const firstOf = (name: string | undefined) => (name?.trim().split(/\s+/)[0]) || "there";
+const PAID_STATUSES: Job["status"][] = ["in_progress", "completed", "disputed", "confirmed", "closed"];
+const moneyOf = (status: Job["status"]): FeedbackContext["money"] =>
+  status === "completed" ? "held" : status === "in_progress" ? "working" : status === "disputed" ? "on_hold" : "released";
+function jobContext(d: Db, job: Job): FeedbackContext {
+  return {
+    customerFirst: firstOf(findCustomer(d, job.customerId)?.name), workerFirst: firstOf(findWorker(d, job.workerId)?.name), workerId: job.workerId,
+    service: job.service, jobTitle: job.title, existingRating: job.customerReview?.rating ?? null,
+    amount: job.payment?.amount ?? job.quote?.amount ?? null, money: moneyOf(job.status),
+  };
+}
+const openCase = (d: Db, feedbackId: string) => !!d.supportCases?.some((s) => s.feedbackId === feedbackId && s.status === "open");
+function sayAssistant(d: Db, customerId: string, feedbackId: string | undefined, sender: AssistantMessage["sender"], line: AssistantLine | { body: string }) {
+  d.assistant ??= [];
+  const sequence = (d.assistant.at(-1)?.sequence ?? 0) + 1;
+  d.assistant.push({
+    id: uid("am"), sequence, customerId, ...(feedbackId ? { feedbackId } : {}), sender, body: line.body,
+    ...("prompt" in line && line.prompt ? { prompt: line.prompt } : {}), ...(sender === "customer" ? { readAt: now() } : {}), createdAt: now(),
+  });
+}
+function openFeedback(d: Db, f: Feedback) {
+  for (const line of openingMessages(jobContext(d, mustJob(d, f.jobId)))) sayAssistant(d, f.customerId, f.id, "assistant", line);
+}
+/** A job marked done starts a check-in (so does a confirmed one that never had one). One at a time: the next waits. */
+function startFeedback(d: Db, job: Job) {
+  d.feedback ??= [];
+  if (d.feedback.some((f) => f.jobId === job.id)) return;
+  const busy = d.feedback.some((f) => f.customerId === job.customerId && f.status === "open");
+  const f: Feedback = { id: uid("fb"), jobId: job.id, customerId: job.customerId, workerId: job.workerId, status: busy ? "queued" : "open", step: "rating", answers: {}, createdAt: now(), updatedAt: now() };
+  d.feedback.push(f);
+  if (!busy) openFeedback(d, f);
+}
+/**
+ * After a booking's status changes: a job marked done starts its check-in; releasing the
+ * payment posts the stars given to the assistant; the thread hears about releases and holds.
+ */
+function feedbackOnJobStatus(d: Db, job: Job) {
+  const f = d.feedback?.find((x) => x.jobId === job.id);
+  if (!f) { if (job.status === "completed" || job.status === "confirmed") startFeedback(d, job); return; }
+  let posted = false;
+  if (job.status === "confirmed" && !job.customerReview && f.rating) {
+    job.customerReview = { rating: f.rating, text: "", at: now() };
+    log(job, "customer", "Review posted");
+    notify(d, job.workerId, "Review posted", job.id);
+    posted = true;
+  }
+  if (f.status === "queued") return;
+  const w = firstOf(findWorker(d, job.workerId)?.name);
+  const amount = job.payment?.amount;
+  let body: string;
+  if (job.status === "confirmed") {
+    body = (job.autoConfirmed
+      ? `The inspection window on “${job.title}” has closed, so ${w}'s payment${amount ? ` of ${cedis(amount)}` : ""} was released.`
+      : `Payment released: ${amount ? cedis(amount) : "the payment"} is on its way to ${w}.`) + (posted ? ` Your stars are on ${w}'s profile.` : "");
+  } else if (job.status === "disputed") {
+    body = `Payment on hold. Our team will review “${job.title}” before any money moves, usually within one working day. You can add photos and follow the review on your booking page.`;
+  } else return;
+  sayAssistant(d, job.customerId, f.id, "assistant", { body });
+}
+const caseReference = () => `SC-${crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+function signedInCustomer(d: Db) {
+  if (d.session?.role !== "customer") throw new ActionError("Log in as a customer to continue.");
+  return d.session.userId;
+}
+
+/** One answer in the prototype's Siesie thread: the shared rules decide, the keyword reader reads text. */
+export function answerFeedbackLocally(feedbackId: string, answer: AssistantAnswer) {
+  commit((d) => {
+    const f = d.feedback?.find((x) => x.id === feedbackId);
+    if (!f || signedInCustomer(d) !== f.customerId) throw new ActionError("Conversation unavailable.");
+    const job = mustJob(d, f.jobId);
+    const ctx = jobContext(d, job);
+    const state: FeedbackState = { id: f.id, jobId: f.jobId, status: f.status, step: f.step, rating: f.rating ?? null, answers: f.answers, hasCase: openCase(d, f.id) };
+    const problem = validateAnswer(state, answer);
+    if (problem) throw new ActionError(problem);
+    const written = writtenPart(state, answer);
+    const turn = nextTurn(state, ctx, answer, written ? analyzeWithRules(written) : null);
+    sayAssistant(d, f.customerId, f.id, "customer", { body: turn.echo });
+    for (const line of turn.messages) sayAssistant(d, f.customerId, f.id, "assistant", line);
+    Object.assign(f, { step: turn.patch.step, status: turn.patch.status, answers: { ...f.answers, ...turn.patch.answers }, updatedAt: now(),
+      ...(turn.patch.rating ? { rating: turn.patch.rating } : {}), ...(turn.patch.sentiment ? { sentiment: turn.patch.sentiment } : {}) });
+    // Stars given after the payment was released are the review straight away; before then, releasing posts them.
+    if (turn.review && !job.customerReview && (job.status === "confirmed" || job.status === "closed")) {
+      job.customerReview = { rating: turn.review, text: "", at: now() };
+      log(job, "customer", "Review posted");
+      notify(d, job.workerId, "Review posted", job.id);
+    }
+    if (turn.supportCase && !state.hasCase) {
+      d.supportCases ??= [];
+      const sc: SupportCase = { id: uid("sc"), reference: caseReference(), customerId: f.customerId, workerId: f.workerId, jobId: f.jobId, feedbackId: f.id, ...turn.supportCase, status: "open", createdAt: now() };
+      d.supportCases.unshift(sc);
+      sayAssistant(d, f.customerId, f.id, "assistant", { body: `I've opened support case ${sc.reference}. Our support team will contact you within one working day.`,
+        prompt: { step: "done", kind: "actions", actions: [{ kind: "link", label: "View your booking", href: `/jobs/${f.jobId}` }] } });
+      for (const a of d.admins) d.notices.unshift({ id: uid("n"), to: a.id, text: `${sc.urgency === "high" ? "Urgent support case" : "New support case"} ${sc.reference} (${sc.category}) on “${job.title}”.`, jobId: f.jobId, link: "/admin/insights#cases", at: now(), read: false });
+    }
+    if (f.status === "done") {
+      const next = d.feedback?.filter((x) => x.customerId === f.customerId && x.status === "queued").sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+      if (next) { next.status = "open"; next.updatedAt = now(); openFeedback(d, next); }
+    }
+  });
+}
+
+/** "Report an issue": reopens (or starts) a paid booking's conversation at "what went wrong?". */
+export function reportProblemLocally(jobId: string) {
+  commit((d) => {
+    const me = signedInCustomer(d);
+    const job = findJob(d, jobId);
+    if (!job || job.customerId !== me || !PAID_STATUSES.includes(job.status)) throw new ActionError("Choose one of your paid bookings.");
+    if (d.feedback?.some((x) => x.customerId === me && x.status === "open")) throw new ActionError("Answer the open question in your Siesie thread first.");
+    d.feedback ??= [];
+    let f = d.feedback.find((x) => x.jobId === jobId);
+    const turn = startReport(f ? { answers: f.answers } : null, jobContext(d, job));
+    if (f) Object.assign(f, { status: "open", step: "issue", answers: { ...f.answers, ...turn.patch.answers }, updatedAt: now() });
+    else { f = { id: uid("fb"), jobId, customerId: me, workerId: job.workerId, status: "open", step: "issue", answers: turn.patch.answers, createdAt: now(), updatedAt: now() }; d.feedback.push(f); }
+    sayAssistant(d, me, f.id, "customer", { body: turn.echo });
+    for (const line of turn.messages) sayAssistant(d, me, f.id, "assistant", line);
+  });
+}
+function inboxOf(d: Db, customerId: string): Inbox {
+  return {
+    customerFirst: firstOf(findCustomer(d, customerId)?.name),
+    jobs: d.jobs.filter((j) => j.customerId === customerId && PAID_STATUSES.includes(j.status)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20).map((j) => ({
+      id: j.id, title: j.title, status: j.status, amount: j.payment?.amount ?? null, confirmBy: j.confirmBy ?? null,
+      workerFirst: firstOf(findWorker(d, j.workerId)?.name), workerId: j.workerId, service: j.service, createdAt: j.createdAt,
+    })),
+  };
+}
+/** "Check my escrow status": where each payment is. */
+export function askPaymentsLocally() {
+  commit((d) => {
+    const me = signedInCustomer(d);
+    sayAssistant(d, me, undefined, "customer", { body: "Check my escrow status" });
+    sayAssistant(d, me, undefined, "assistant", paymentsSummary(inboxOf(d, me)));
+  });
+}
+/** A free-text message: the keyword rules read what it asks for, and a template replies. */
+export function messageAssistantLocally(text: string) {
+  const body = text.trim();
+  if (!body || body.length > 1000) throw new ActionError("Write a message (up to 1000 characters).");
+  commit((d) => {
+    const me = signedInCustomer(d);
+    sayAssistant(d, me, undefined, "customer", { body });
+    for (const line of replyTo(intentWithRules(body), inboxOf(d, me))) sayAssistant(d, me, undefined, "assistant", line);
+  });
+}
+export function markFeedbackReadLocally(customerId: string) {
+  const mine = (m: AssistantMessage) => m.sender === "assistant" && !m.readAt && m.customerId === customerId;
+  if (!db.assistant?.some(mine)) return;
+  commit((d) => {
+    if (d.session?.userId !== customerId) return;
+    for (const m of d.assistant ?? []) if (mine(m)) m.readAt = now();
+  });
+}
+
+/** Admins close a support case; the customer is told how it was resolved. */
+export async function resolveSupportCase(caseId: string, resolution: string) {
+  const text = resolution.trim();
+  if (text.length < 10 || text.length > 1000) throw new ActionError("Say how the case was resolved (10–1,000 characters).");
+  if (LIVE_BACKEND) { await rpc("siesie_assistant", { action: "resolve_case", input: { caseId, resolution: text } }); await refreshSession(); return; }
+  commit((d) => {
+    requireActor(d, "admin");
+    const sc = d.supportCases?.find((s) => s.id === caseId);
+    if (!sc || sc.status !== "open") throw new ActionError("This case is already resolved or does not exist.");
+    Object.assign(sc, { status: "resolved", resolution: text, resolvedAt: now() });
+    const title = sc.jobId ? findJob(d, sc.jobId)?.title : undefined;
+    d.notices.unshift({ id: uid("n"), to: sc.customerId, text: `Siesie support resolved your case ${sc.reference}${title ? ` about “${title}”` : ""}: ${text.slice(0, 300)}`, jobId: sc.jobId, link: "/messages/siesie", at: now(), read: false });
+  });
+}
+
 // ── Account ────────────────────────────────────────────────────────────────
 
 /** Any field left out keeps its current value. */
@@ -647,6 +822,7 @@ export function confirmCompletion(jobId: string) {
     queuePayout(d, job, job.payment!.amount);
     log(job, "customer", "Confirmed the work. Payout queued");
     notify(d, job.workerId, `The customer confirmed “${job.title}”. Your payout of ${money(job.payout!.net)} is queued.`, jobId);
+    feedbackOnJobStatus(d, job);
   });
 }
 
@@ -662,6 +838,7 @@ export function openDispute(jobId: string, reason: DisputeReason, details: strin
     job.dispute = { reason, details, evidence, openedAt: now() };
     log(job, "customer", `Raised a dispute: ${DISPUTE_REASONS[reason].toLowerCase()}`);
     notify(d, job.workerId, `The customer raised a dispute on “${job.title}”. Funds are frozen until it's resolved. Add your side.`, jobId);
+    feedbackOnJobStatus(d, job);
   });
 }
 
@@ -735,6 +912,7 @@ export function markComplete(jobId: string, note: string, photos: Photo[]) {
     job.confirmBy = new Date(Date.now() + d.settings.confirmWindowHours * 3600_000).toISOString();
     log(job, "worker", "Marked the job complete");
     notify(d, job.customerId, `“${job.title}” is marked complete. Check the work within ${d.settings.confirmWindowHours} hours.`, jobId);
+    feedbackOnJobStatus(d, job);
   });
 }
 
@@ -1023,4 +1201,13 @@ async function remoteAction<T = void>(action: string, input: Record<string, unkn
   await refreshSession();
   if (sessionState.error) window.dispatchEvent(new CustomEvent("siesie:error", { detail: "Your change was saved, but the latest details could not be loaded. Refresh to see them." }));
   return result;
+}
+
+// Prototype data written before the assistant existed: bookings waiting for the customer's
+// check, and confirmed ones never rated, get their check-in. Runs last, once every helper
+// above is defined.
+if (!LIVE_BACKEND) {
+  db.feedback ??= []; db.supportCases ??= []; db.assistant ??= [];
+  const due = db.jobs.filter((j) => j.status === "completed" || (j.status === "confirmed" && !j.customerReview));
+  for (const job of due.sort((a, b) => (a.completedAt ?? a.createdAt).localeCompare(b.completedAt ?? b.createdAt))) startFeedback(db, job);
 }

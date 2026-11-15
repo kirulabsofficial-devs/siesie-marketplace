@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test:api": "node --test tests/api.test.mjs",
     "test:consistency": "node --test tests/consistency.test.mjs",
+    "test:assistant": "node --test tests/assistant.test.mjs",
     "test:supabase": "node tests/supabase-contract.mjs",
     "test:payments": "node tests/paystack-flow.mjs",
     "test:live": "node tests/live-browser.mjs",
@@ -23,7 +24,7 @@
     "test:e2e": "npm run build && node tests/e2e.mjs",
     "test:vercel": "npm run build:vercel && node tests/vercel-prototype.mjs",
     "test": "npm run test:consistency && npm run test:api && npm run test:e2e",
-    "test:fast": "npm run typecheck && npm run test:consistency && npm run test:api && npm run test:supabase && npm run test:payments",
+    "test:fast": "npm run typecheck && npm run test:consistency && npm run test:assistant && npm run test:api && npm run test:supabase && npm run test:payments",
     "db:seed-fixture": "node scripts/seed-fixture.mjs",
     "test:marketplace": "node tests/marketplace-regression.mjs",
     "email:assets": "node scripts/build-email-assets.mjs",
@@ -42,6 +43,7 @@
     "react-router": "7.18.3"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.3.0",
     "@electric-sql/pglite": "^0.5.8",
     "@tailwindcss/vite": "4.3.3",
     "@types/google.maps": "^3.66.10",

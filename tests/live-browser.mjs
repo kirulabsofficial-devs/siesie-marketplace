@@ -4,6 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
+import { handleRequest } from '../supabase/functions/_shared/assistant.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
 // WebRTC; mocked Supabase HTTP auth/storage and local ICE instead of paid TURN.
@@ -34,6 +35,17 @@ const payments = {
   paystack,
   rpc: async (name, input) => db.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query('select public.siesie_payments($1,$2::jsonb) as result', [name, JSON.stringify(input)])).rows[0].result; }),
 };
+// Siesie Assistant's Edge Function: the real shared rules over the service-role door; keyword rules stand in for Claude.
+const assistantService = async (action, input) => db.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query('select public.siesie_assistant_service($1,$2::jsonb) as result', [action, JSON.stringify(input)])).rows[0].result; });
+const assistantDeps = {
+  load: (customerId, feedbackId) => assistantService('load', { customerId, feedbackId }),
+  loadJob: (customerId, jobId) => assistantService('load_job', { customerId, jobId }),
+  inbox: (customerId) => assistantService('inbox', { customerId }),
+  apply: (input) => assistantService('apply', input),
+  report: (input) => assistantService('report', input),
+  say: (input) => assistantService('say', input),
+  log: () => {},
+};
 const errors=[];
 async function as(id, sql, params=[]) {
   return db.transaction(async tx => {
@@ -54,6 +66,7 @@ const rpc = async (id,name,body) => {
     siesie_chat:['select public.siesie_chat($1,$2::jsonb,$3,$4) as result',[body.route,body.input == null ? null : JSON.stringify(body.input),body.after_sequence ?? 0,body.page_limit ?? 100]],
     siesie_action:['select public.siesie_action($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input)]],
     siesie_call:['select public.siesie_call($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input)]],
+    siesie_assistant:['select public.siesie_assistant($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name],`Unexpected RPC: ${name}`);
   return (await as(id,...routes[name]))[0].result;
@@ -99,6 +112,10 @@ async function context() {
       if(url.pathname==='/functions/v1/paystack-payouts') {
         if(body.action==='record') { await recordPayout(payments,{jobId:body.jobId,adminId:id,reference:body.reference}); return respond({ok:true}); }
         await processPayouts(payments); return respond({ok:true});
+      }
+      if(url.pathname==='/functions/v1/siesie-assistant') {
+        if(!users.has(id)) return respond({error:'Log in to continue.'},401);
+        return respond(await handleRequest(assistantDeps,id,body));
       }
       if(url.pathname==='/functions/v1/call-ice') {
         await rpc(id,'siesie_call',{action:'relay',input:body});
@@ -294,7 +311,33 @@ try {
   await db.query("update public.siesie_profiles set role='admin' where id=$1",[admin]);
   await db.query(`update public.siesie_worker_private set payout='{"type":"momo","network":"mtn","number":"0241234567","name":"Test Pro"}' where id=$1`,[worker]);
   await rpc(worker,'siesie_action',{action:'complete',input:{jobId,note:'Bathroom floor finished',photos:[]}});
-  await rpc(customer,'siesie_action',{action:'confirm',input:{jobId}});
+  // Siesie Assistant checks in while the payment is held; the customer rates the job and releases the payment from the thread.
+  const helpPage=await (await context()).newPage();
+  helpPage.on('pageerror',error=>errors.push(error.message));
+  lastPage=helpPage;
+  await helpPage.goto(base+'/login?as=customer&next='+encodeURIComponent('/messages/siesie'));
+  await helpPage.getByLabel('Email address',{exact:true}).fill('customer@example.test');
+  await helpPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await helpPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await helpPage.waitForURL(base+'/messages/siesie');
+  const helpLog=helpPage.getByRole('log',{name:'Messages from Siesie Assistant'});
+  await helpLog.getByText('Hi Test! 👋 Test has finished “Retile our bathroom”. How well did Test do the job?',{exact:true}).waitFor();
+  await helpPage.locator('.assistant-star').nth(4).click();
+  await helpPage.getByRole('button',{name:'Send rating',exact:true}).click();
+  await helpLog.getByText('Did Test arrive on time and leave your space tidy?',{exact:true}).waitFor();
+  for(const answer of ['Yes, spotless','Yes, transparent','Definitely']) { await helpPage.getByRole('button',{name:answer,exact:true}).click(); await helpLog.getByText(answer,{exact:true}).waitFor(); }
+  await helpPage.getByRole('button',{name:'Great communication',exact:true}).click();
+  await helpPage.getByRole('button',{name:'Send',exact:true}).click();
+  await helpLog.getByRole('button',{name:'Release payment & post review',exact:true}).click();
+  await helpPage.getByRole('dialog').getByRole('button',{name:'Yes, release GH₵ 350.00',exact:true}).click();
+  await helpLog.getByText("Payment released: GH₵ 350.00 is on its way to Test. Your stars are on Test's profile.",{exact:true}).waitFor();
+  const rated=(await db.query('select f.answers,j.status,j.data from public.siesie_feedback f join public.siesie_jobs j on j.id=f.job_id where j.id=$1',[jobId])).rows[0];
+  assert.equal(rated.status,'confirmed'); assert.equal(rated.data.customerReview.rating,5);
+  assert.deepEqual(rated.answers,{tidiness:'spotless',priceClarity:'clear',rebook:'yes',tags:['communication']});
+  await helpPage.getByRole('button',{name:'Check my escrow status',exact:true}).click();
+  await helpLog.getByText(/^Here's where your money is:/).waitFor();
+  await helpPage.screenshot({path:'test-results/live-siesie-assistant.png'});
+  console.log('PASS Siesie Assistant checks in when the job is done, takes one-tap answers through its Edge Function, and releases the payment with the stars');
   assert.equal((await processPayouts(payments)).claimed,0);
   const adminPage=await (await context()).newPage();
   adminPage.on('pageerror',error=>errors.push(error.message));

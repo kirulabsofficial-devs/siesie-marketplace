@@ -107,7 +107,7 @@ export function NoticeBell({ userId, jobBase = "", messageBase, linkFor, onBrand
             <ul className="min-h-0 flex-1 divide-y divide-grout overflow-y-auto overscroll-contain">
               {notices.map((n) => (
                 <li key={n.id}>
-                  <Link to={linkFor ? linkFor(n) : n.conversationId && messageBase ? `${messageBase}/${n.conversationId}` : n.jobId ? `${jobBase}/${n.jobId}` : jobBase} onClick={() => close()} className="block px-4 py-3 hover:bg-tile-dim">
+                  <Link to={n.link ?? (linkFor ? linkFor(n) : n.conversationId && messageBase ? `${messageBase}/${n.conversationId}` : n.jobId ? `${jobBase}/${n.jobId}` : jobBase)} onClick={() => close()} className="block px-4 py-3 hover:bg-tile-dim">
                     <p className="text-[0.9375rem] leading-snug">{n.text}</p>
                     <p className="mt-1 text-xs text-ink-soft">{ago(n.at)}</p>
                   </Link>

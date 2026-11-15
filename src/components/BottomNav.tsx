@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 import { CalendarCheckIcon, ChatCircleIcon, HouseIcon, MagnifyingGlassIcon, UserIcon } from "@phosphor-icons/react";
 import { useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
+import { useAssistantUnread } from "../data/assistant";
 import { cn } from "../lib/cn";
 import { TabDock, type DockTab } from "./TabDock";
 
@@ -14,7 +15,8 @@ import { TabDock, type DockTab } from "./TabDock";
  */
 export function BottomNav() {
   const session = useDb((d) => d.session);
-  const unreadChats = useUnreadChats();
+  // Messages counts both chats with pros and anything new from Siesie.
+  const unreadChats = useUnreadChats() + useAssistantUnread();
   const activeJobs = useDb((d) => {
     if (!session) return 0;
     if (session.role === "customer") return d.jobs.filter((j) => j.customerId === session.userId && !["closed", "cancelled", "declined"].includes(j.status)).length;

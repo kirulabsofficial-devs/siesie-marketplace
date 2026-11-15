@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { ArrowSquareOutIcon, CalendarCheckIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -32,6 +32,11 @@ export function AdminLayout() {
     // Includes payouts from dispute decisions, whose jobs are already closed.
     payouts: d.jobs.filter((j) => j.payout && j.payout.status !== "sent").length,
     disputes: d.jobs.filter((j) => j.status === "disputed").length,
+    // Open support cases, and low check-ins whose payment is still held (someone should call before it releases).
+    cases: (d.supportCases ?? []).filter((c) => c.status === "open").length
+      + (d.feedback ?? []).filter((f) => f.rating !== undefined && f.rating <= 3 && d.jobs.some((j) => j.id === f.jobId && j.status === "completed")).length,
+    urgentCases: (d.supportCases ?? []).some((c) => c.status === "open" && c.urgency === "high")
+      || (d.feedback ?? []).some((f) => f.rating !== undefined && f.rating <= 3 && d.jobs.some((j) => j.id === f.jobId && j.status === "completed")),
   }));
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -49,6 +54,7 @@ export function AdminLayout() {
         { to: "/admin/verifications", label: "Verifications", icon: SealCheckIcon, count: counts.verify },
         { to: "/admin/payouts", label: "Payouts to release", icon: PaperPlaneTiltIcon, count: counts.payouts },
         { to: "/admin/disputes", label: "Disputes", icon: ScalesIcon, count: counts.disputes, urgent: true },
+        { to: "/admin/insights", label: "Customer insights", icon: ChartBarIcon, count: counts.cases, urgent: counts.urgentCases },
       ],
     },
     {

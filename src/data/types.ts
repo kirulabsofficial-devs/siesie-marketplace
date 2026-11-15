@@ -1,3 +1,6 @@
+import type { Action as AssistantAction, Answers as FeedbackAnswers, IssueCategory, Prompt as AssistantPrompt, Sentiment, Step as FeedbackStep, Tag as FeedbackTag } from "../../supabase/functions/_shared/assistant";
+export type { AssistantAction, AssistantPrompt, FeedbackAnswers, FeedbackStep, FeedbackTag, IssueCategory };
+
 export type ServiceId =
   | "tiling"
   | "cleaning"
@@ -223,8 +226,58 @@ export interface Notice {
   jobId?: string;
   /** Set on missed calls: the notice opens this conversation to call back. */
   conversationId?: string;
+  /** Anywhere else in the app the notice should open (the Siesie thread, the insights page). */
+  link?: string;
   at: string;
   read: boolean;
+}
+
+/** Siesie Assistant's check-in about one booking, from the moment the pro marks it done. The customer and admins see it; pros never do. */
+export interface Feedback {
+  id: string;
+  jobId: string;
+  customerId: string;
+  workerId: string;
+  /** One conversation at a time: the next waits as "queued" until the open one is done. */
+  status: "queued" | "open" | "done";
+  step: FeedbackStep;
+  rating?: number;
+  answers: FeedbackAnswers;
+  sentiment?: Sentiment;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A problem the assistant passed to the support team. */
+export interface SupportCase {
+  id: string;
+  reference: string;
+  customerId: string;
+  workerId?: string;
+  jobId?: string;
+  feedbackId?: string;
+  category: IssueCategory;
+  summary: string;
+  urgency: "normal" | "high";
+  status: "open" | "resolved";
+  resolution?: string;
+  resolvedAt?: string;
+  createdAt: string;
+}
+
+/** A line in a customer's Siesie thread. An assistant question carries the prompt to answer it with. */
+export interface AssistantMessage {
+  id: string;
+  sequence: number;
+  /** Prototype only: whose thread it is. Live threads are fetched per customer. */
+  customerId?: string;
+  /** Set on messages about a booking's check-in; absent on payment questions and free text. */
+  feedbackId?: string;
+  sender: "assistant" | "customer";
+  body: string;
+  prompt?: AssistantPrompt;
+  readAt?: string;
+  createdAt: string;
 }
 
 export interface Db {
@@ -236,4 +289,9 @@ export interface Db {
   notices: Notice[];
   settings: Settings;
   session: Session | null;
+  /** The customer's own (or, for admins, everyone's) feedback and support cases. */
+  feedback?: Feedback[];
+  supportCases?: SupportCase[];
+  /** Prototype only: the Siesie thread. Live accounts fetch it with siesie_assistant('thread'). */
+  assistant?: AssistantMessage[];
 }

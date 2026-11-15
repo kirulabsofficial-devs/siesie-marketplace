@@ -11,6 +11,7 @@ import { explainDbError } from "./errors.ts";
 //   SITE_ORIGINS         comma-separated origins allowed to call from a browser
 //   SIESIE_CRON_SECRET   shared with the pg_cron job in supabase/cron.sql
 //   Admin alerts (optional): RESEND_API_KEY, ALERT_EMAIL_FROM, ARKESEL_API_KEY, ARKESEL_SENDER_ID
+//   Feedback assistant (optional): ANTHROPIC_API_KEY. Without it, keyword rules read written answers.
 
 export class ConfigError extends Error {}
 export class DbError extends Error {
@@ -28,13 +29,14 @@ export class DbError extends Error {
  * Only messages our SQL functions raise on purpose reach the browser. Anything else (a
  * constraint, a cast, a timeout) is logged here and replaced with wording a person can act on.
  */
-function dbError(error: { message: string; code?: string }): DbError {
+export function dbError(error: { message: string; code?: string }): DbError {
   const explained = explainDbError(error);
   if (explained.internal) console.error("Database error:", error.code, error.message);
   return new DbError(explained.message, explained.forbidden, explained.internal);
 }
 
-const service = () =>
+/** A Supabase client with the service role key, for Edge Functions only. */
+export const service = () =>
   createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 
 export function paymentDeps(): Deps {

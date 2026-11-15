@@ -10,6 +10,8 @@ import { markConversationRead, MESSAGE_LIMIT, refreshChat, sendMessage, startCon
 import { cn } from "../lib/cn";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
 import { callDuration, callHistory, onCallEnded, startCall, useCallState, type CallRecord } from "../data/calls";
+import { useAssistantThread } from "../data/assistant";
+import { AssistantThreadView, SiesieAvatar, SiesieVerified } from "../components/AssistantThread";
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const date = (value: string) => new Date(value).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
@@ -20,7 +22,12 @@ export function Messages() {
   const customer = session.role === "customer";
   const base = customer ? "/messages" : "/work/messages";
   const { id } = useParams();
-  useActiveConversation(id);
+  // Customers have one more thread: Siesie checking in after their bookings.
+  const assistantOpen = customer && id === "siesie";
+  useActiveConversation(assistantOpen ? undefined : id);
+  const { thread: assistant } = useAssistantThread();
+  const assistantLast = assistant.messages.at(-1);
+  const assistantUnread = assistant.messages.filter((m) => m.sender === "assistant" && !m.readAt).length;
   const { contacts, loading, error: connectionError } = useChatState();
   const [params] = useSearchParams();
   const target = params.get("to");
@@ -72,6 +79,13 @@ export function Messages() {
       {connectionError && <p className="chat-error" role="alert">{connectionError} <button className="underline" onClick={() => void refreshChat(true)}>Try again</button></p>}
       {loading && <p className="chat-no-results" role="status">Opening your inbox…</p>}
       <div className="chat-list">
+        {customer && "siesie assistant".includes(search.toLowerCase().trim()) && (
+          <Link to={`${base}/siesie`} className={cn("chat-list-item is-siesie", assistantOpen && "selected")} aria-current={assistantOpen ? "page" : undefined}>
+            <SiesieAvatar />
+            <span className="chat-list-copy"><span className="chat-list-name">Siesie Assistant <SiesieVerified iconOnly /><span className="assistant-pin">Pinned</span></span><span className="chat-preview">{assistantLast ? `${assistantLast.sender === "customer" ? "You: " : ""}${assistantLast.body}` : "Checks in after each job · payments · problems"}</span></span>
+            <span className="chat-list-meta"><time dateTime={assistantLast?.createdAt}>{assistantLast ? new Date(assistantLast.createdAt).toLocaleDateString([], { month: "short", day: "numeric" }) : ""}</time>{assistantUnread > 0 && <span className="chat-unread">{assistantUnread}<span className="sr-only"> unread messages</span></span>}</span>
+          </Link>
+        )}
         {conversations.filter((c) => peerFor(c)?.name.toLowerCase().includes(search.toLowerCase())).map((c) => {
           const person = peerFor(c);
           const last = c.lastMessage;
@@ -88,7 +102,7 @@ export function Messages() {
       <div className="chat-local-note"><span className="prototype-dot" />{connectionError ? "Reconnecting…" : STATIC_PROTOTYPE ? "Demo messages · saved in this browser" : "Private conversation · shared across sessions"}</div>
     </aside>
 
-    {conversation && peer ? <ConversationView key={`${session.userId}:${conversation.id}`} conversation={conversation} peer={peer} base={base} customer={customer} userId={session.userId} /> :
+    {assistantOpen ? <AssistantThreadView base={base} /> : conversation && peer ? <ConversationView key={`${session.userId}:${conversation.id}`} conversation={conversation} peer={peer} base={base} customer={customer} userId={session.userId} /> :
       <section className="chat-welcome" aria-label="Message workspace">
         {id && <Link to={base} className="message-link"><ArrowLeftIcon size={17} />All messages</Link>}
         <ChatsCircleIcon size={56} weight="duotone" className="chat-welcome-icon" />

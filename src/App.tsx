@@ -7,6 +7,7 @@ import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
 import { CallOverlay } from "./components/CallOverlay";
 import { startChatSync } from "./data/chat";
+import { startAssistantSync } from "./data/assistant";
 import { isStaleCode, reloadForUpdate } from "./lib/updates";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { Landing } from "./pages/Landing";
@@ -157,6 +158,7 @@ const router = createRouter([{
       { path: "disputes/:id", ...page(adminArea, "AdminDispute") },
       { path: "transactions", ...page(adminArea, "AdminTransactions") },
       { path: "settings", ...page(adminArea, "AdminSettings") },
+      { path: "insights", ...page(adminArea, "AdminInsights") },
     ],
   },
   ],
@@ -170,6 +172,7 @@ export function App() {
       setTimeout(() => void refreshSession(), 0);
     });
     const stopChat = startChatSync();
+    const stopAssistant = startAssistantSync();
     void refreshSession();
     const refresh = () => { if (document.visibilityState === "visible") void refreshSession(); };
     const logout = () => { void router.navigate("/", { replace: true, flushSync: true }); };
@@ -178,7 +181,7 @@ export function App() {
     const sessionTimer = setInterval(refresh, 20_000);
     sweepExpiredWindows();
     const t = setInterval(sweepExpiredWindows, 60_000);
-    return () => { auth?.data.subscription.unsubscribe(); stopChat(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
+    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
   }, []);
 
   return (

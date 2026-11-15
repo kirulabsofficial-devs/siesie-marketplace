@@ -10,6 +10,7 @@ import { ThemeToggle } from "../components/ThemeSwitcher";
 import { Avatar, Dialog } from "../components/ui";
 import { currentUserName, findCustomer, signOut, useDb } from "../data/store";
 import { useUnreadChats } from "../data/chat";
+import { useAssistantUnread } from "../data/assistant";
 import { AREAS, SERVICES } from "../config";
 import type { ServiceId } from "../data/types";
 import { cn } from "../lib/cn";
@@ -65,7 +66,7 @@ export function PublicLayout() {
   ];
 
   const signedInCustomer = session?.role === "customer";
-  const unreadChats = useUnreadChats();
+  const unreadChats = useUnreadChats() + useAssistantUnread();
   const isMessages = pathname.startsWith("/messages");
   const home = session?.role === "worker" ? "/work" : session?.role === "admin" ? "/admin" : null;
 
