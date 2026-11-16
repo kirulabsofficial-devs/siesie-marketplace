@@ -293,6 +293,30 @@ The reasons to come back cost nothing: no discounts, points or money.
 
 **Data.** `202611170001_home_care` adds `siesie_saved_pros`, `siesie_home_todos` and `siesie_care_reminders` (RLS on, no direct browser access), the customer-only `siesie_home` function (save, to-do, reminders, and delivering due reminders), and the reminder question in check-ins. The snapshot gains the customer's own saved pros, to-dos and reminders, and each visible customer's finished-booking count.
 
+## 11. Waitlist mode and live mode
+
+One site, two operating modes, switched by an admin at **Admin → Application availability** without a release.
+
+- **Waitlist mode** (the default for a new database): the public sees the waitlist page at `/` and can join it. Every other address goes to the waitlist. The team signs in from the footer link "Already part of the Siesie team? Sign in." (`/login`). Only admins and accounts given early access can use the app.
+- **Live mode**: the marketplace is open to everyone, as before.
+
+**Enforced by the database, not the browser.** The mode is a row in `siesie_platform_config` (RLS on, no write grants). Anyone can read it through `siesie_mode()`. Only `siesie_platform('set_mode')` can change it, and it checks the caller is an admin and writes the change to `siesie_admin_audit`. While in waitlist mode:
+- `siesie_snapshot()` gives guests and accounts without early access the mode and nothing else;
+- new accounts are refused unless an admin invited the email (the account trigger);
+- accounts without early access can't create bookings, conversations, messages or calls (triggers on those tables).
+
+The browser draws nothing until it knows the mode, and treats any error or unexpected answer as waitlist.
+
+**Who can use the app during the waitlist:** admins always; existing accounts an admin gives early access; and new team members an admin invites by email, who then create their account from the team sign-in. An account without access that signs in is signed straight out with "Siesie is currently in private preview. Join the waitlist for early access."
+
+**The waitlist form** saves to `siesie_waitlist` through `siesie_join_waitlist()`, which validates the details, recognises a resent form, says "already on the list" for a repeated email or phone number without saying whose it is, and limits each address to one sign-up every few seconds. Only admins can read the list: totals, homeowner/provider split, services, places, the latest sign-ups and a CSV download are on the Application availability page.
+
+Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`https://formsubmit.co/ajax/support@siesie.app`). Nothing secret is sent. The database is the record: if the email can't be sent the sign-up still counts, and if the database can't be reached but the email goes through, it still counts, so a lead is only lost if both fail, and then the person is asked to try again.
+
+> **Activate FormSubmit once.** The first submission makes FormSubmit send an activation email to support@siesie.app. Click its link; until then sign-ups are saved in the database but not emailed. FormSubmit then offers a random alias to use in place of the address, which keeps it out of the page's code.
+
+`/waitlist` shows the waitlist page in either mode, so admins can preview it while Siesie is live.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

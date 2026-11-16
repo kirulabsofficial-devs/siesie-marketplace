@@ -323,3 +323,26 @@ a.account-row:hover { background: var(--color-tile-dim); }
 .search-match-clear:hover { background: var(--color-tile); color: var(--color-ink); }
 .profile-quote-need { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--color-brand-wash); color: var(--color-ink); font-size: 14px; font-weight: 700; }
 .profile-quote-need span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-brand); }
+
+/* Application availability: the mode as words and a dot, no tinted pill. */
+.availability-status { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; padding: 20px 22px; }
+.availability-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-ink-soft); }
+.availability-mode { display: flex; align-items: center; gap: 12px; margin-top: 6px; font-family: var(--font-display); font-size: clamp(26px, 4vw, 34px); font-weight: 750; letter-spacing: -.02em; text-transform: uppercase; color: var(--color-ink); }
+.availability-mode span { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
+.availability-mode.is-live span { background: #2f8f5b; box-shadow: 0 0 0 5px color-mix(in srgb, #2f8f5b 22%, transparent); }
+.availability-mode.is-waitlist span { background: #b07d3c; box-shadow: 0 0 0 5px color-mix(in srgb, #b07d3c 22%, transparent); }
+.availability-explain { margin-top: 8px; max-width: 60ch; color: var(--color-ink-mid); }
+.availability-meta { margin-top: 6px; font-size: 13px; color: var(--color-ink-faint); }
+.availability-team, .availability-invites { display: grid; border: 1px solid var(--color-line); border-radius: 14px; overflow: hidden; background: var(--color-tile); }
+.availability-team li, .availability-invites li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px; }
+.availability-team li + li, .availability-invites li + li { border-top: 1px solid var(--color-line); }
+.availability-invites { margin-top: 10px; }
+.availability-forms { display: grid; gap: 10px; margin-top: 12px; }
+@media (min-width: 900px) { .availability-forms { grid-template-columns: 1fr 1fr; } }
+.availability-row { display: flex; gap: 8px; }
+.availability-row .field { flex: 1; min-width: 0; }
+.availability-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: var(--color-ink-soft); }
+.availability-icon:hover { background: var(--color-grout); color: var(--color-ink); }
+.availability-audit { display: grid; gap: 2px; }
+.availability-audit li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line); font-size: 14px; }
+@media (min-width: 900px) { .admin-cols-waitlist { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) 7rem; } }

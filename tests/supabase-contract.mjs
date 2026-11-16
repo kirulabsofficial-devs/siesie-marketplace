@@ -40,6 +40,9 @@ try {
   `);
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
   pass('All migrations apply to an empty PostgreSQL database');
+  // A fresh database starts in waitlist mode. These groups exercise the open marketplace; the waitlist group switches back.
+  assert.equal((await db.query('select public.siesie_mode() as m')).rows[0].m, 'waitlist', 'Waitlist is the default');
+  await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
   for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [id, JSON.stringify({ role: who.includes('Worker') || who === 'worker' ? 'worker' : who === 'admin' ? 'admin' : 'customer', name: who, phone: '0241234567', area: 'East Legon' })]);
   assert.equal((await snapshot('admin')).session.role, 'customer', 'User metadata cannot grant admin access');
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
@@ -444,6 +447,79 @@ try {
   const known = (await snapshot('worker')).customers.find((c) => c.id === ids.other);
   assert.ok(known.completedBookings >= 2, 'A pro sees how many bookings their customer has finished (their tier)');
   pass('Customers keep their own trusted pros, to-do list and reminders; check-in answers become reminders; due reminders arrive once in the Siesie thread; pros see a customer\'s tier but none of the rest');
+  // Waitlist mode: anyone can read the mode; only an admin switches it (audited); guests and
+  // accounts without early access get no data and can't book; sign-ups need an invite; and
+  // anyone can join the waitlist, which only admins can read.
+  const platform = async (who, name, input = {}) => (await as(who, 'select public.siesie_platform($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result;
+  const mode = async () => (await as(null, 'select public.siesie_mode() as m'))[0].m;
+  assert.equal(await mode(), 'live');
+  await assert.rejects(platform('customer', 'set_mode', { mode: 'waitlist' }), /Admin access/);
+  await assert.rejects(platform('worker', 'overview'), /Admin access/);
+  await assert.rejects(as(null, 'select public.siesie_platform($1,$2::jsonb)', ['set_mode', JSON.stringify({ mode: 'live' })]), /permission denied/);
+  await assert.rejects(as('admin', "update public.siesie_platform_config set value='live'"), /permission denied/, 'Not even an admin writes the table directly');
+  await assert.rejects(as(null, 'select * from public.siesie_platform_config'), /permission denied/);
+  await assert.rejects(platform('admin', 'set_mode', { mode: 'open' }), /waitlist or live/);
+  assert.deepEqual(await platform('admin', 'set_mode', { mode: 'waitlist' }), { mode: 'waitlist' });
+  assert.equal(await mode(), 'waitlist');
+  let overview = await platform('admin', 'overview');
+  assert.equal(overview.mode, 'waitlist'); assert.equal(overview.updatedBy, 'admin');
+  assert.deepEqual([overview.audit[0].action, overview.audit[0].details, overview.audit[0].actor], ['application_mode', { from: 'live', to: 'waitlist' }, 'admin']);
+  const guestView = await snapshot(null);
+  assert.equal(guestView.mode, 'waitlist'); assert.deepEqual(guestView.workers, []); assert.equal(guestView.session, null);
+  const outsiderView = await snapshot('customer');
+  assert.equal(outsiderView.session.access, false); assert.deepEqual(outsiderView.jobs, []); assert.deepEqual(outsiderView.notices, []);
+  const adminView = await snapshot('admin');
+  assert.equal(adminView.session.access, true); assert.equal(adminView.mode, 'waitlist'); assert.ok(adminView.jobs.length > 0, 'Admins keep the whole app');
+  await assert.rejects(action('customer', 'request_booking', { ...booking, id: 'SS-WAITLIST01-0001' }), /private preview/, 'No booking without early access');
+  await platform('admin', 'set_access', { userId: ids.customer, access: true });
+  assert.equal((await snapshot('customer')).session.access, true, 'Early access opens the app');
+  assert.ok((await snapshot('customer')).jobs.length > 0);
+  await assert.rejects(platform('admin', 'set_access', { userId: ids.admin, access: false }), /Admins always/);
+  await platform('admin', 'set_access', { userId: ids.customer, access: false });
+  // Sign-ups: refused during the waitlist unless an admin invited the email.
+  await db.exec('alter table auth.users add column if not exists email text');
+  await assert.rejects(db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000001', 'stranger@example.com', JSON.stringify({ name: 'Stranger' })]), /private preview/);
+  await assert.rejects(platform('admin', 'invite', { email: 'not-an-email' }), /valid email/);
+  await platform('admin', 'invite', { email: 'New.Tester@Example.com' });
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000002', 'new.tester@example.com', JSON.stringify({ name: 'New Tester', role: 'worker' })]);
+  assert.deepEqual((await db.query("select role,early_access from public.siesie_profiles where id='40000000-0000-4000-8000-000000000002'")).rows[0], { role: 'worker', early_access: true }, 'An invited account is part of the team');
+  overview = await platform('admin', 'overview');
+  assert.ok(overview.invites.find((i) => i.email === 'new.tester@example.com').usedAt);
+  assert.ok(overview.team.some((m) => m.name === 'New Tester'));
+  // Joining the waitlist: open to anyone, checked by the database, read only by admins.
+  const join = (input, ip) => db.transaction(async (tx) => {
+    await tx.exec('set local role anon');
+    await tx.query("select set_config('request.headers',$1,true)", [JSON.stringify({ 'x-forwarded-for': ip })]);
+    return (await tx.query('select public.siesie_join_waitlist($1::jsonb) as r', [JSON.stringify(input)])).rows[0].r;
+  });
+  const entry = { name: 'Akosua Mensah', email: 'Akosua@Example.com', phone: '+233 24 123 4567', city: 'Accra', area: 'Osu', role: 'customer', services: ['plumbing', 'cleaning'], answer: 'A leaking kitchen tap', clientId: 'wl-1' };
+  assert.deepEqual(await join(entry, '10.0.0.1'), { status: 'joined' });
+  assert.deepEqual(await join(entry, '10.0.0.2'), { status: 'joined' }, 'A retried submission is recognised, not doubled');
+  assert.deepEqual(await join({ ...entry, clientId: 'wl-2', email: 'someone.else@example.com' }, '10.0.0.3'), { status: 'already' }, 'Same phone: already on the list, without saying whose');
+  assert.deepEqual(await join({ ...entry, clientId: 'wl-3', phone: '0209998887' }, '10.0.0.4'), { status: 'already' }, 'Same email');
+  await assert.rejects(join({ ...entry, clientId: 'wl-4', email: 'bad', phone: '0241111111' }, '10.0.0.5'), /valid email/);
+  await assert.rejects(join({ ...entry, clientId: 'wl-5', email: 'x@example.com', phone: '12345' }, '10.0.0.6'), /Ghana phone/);
+  await assert.rejects(join({ ...entry, clientId: 'wl-6', email: 'p@example.com', phone: '0201112223', role: 'provider', services: [] }, '10.0.0.7'), /services you offer/);
+  await assert.rejects(join({ ...entry, clientId: 'wl-7', email: 'q@example.com', phone: '0201112224', services: ['rocket_science'] }, '10.0.0.8'), /from the list/);
+  await assert.rejects(join({ ...entry, clientId: 'wl-8', email: 'r@example.com', phone: '0201112225', city: 'Lagos' }, '10.0.0.9'), /where you are/);
+  assert.deepEqual(await join({ ...entry, clientId: 'wl-9', name: 'Kojo Mensah', email: 'kojo@example.com', phone: '0551234567', role: 'provider', services: ['tiling'], experienceYears: '7', answer: '' }, '10.0.0.10'), { status: 'joined' });
+  await assert.rejects(join({ ...entry, clientId: 'wl-10', email: 's@example.com', phone: '0201112226' }, '10.0.0.10'), /One moment/, 'One sign-up every few seconds from one address');
+  await assert.rejects(as('customer', 'select * from public.siesie_waitlist'), /permission denied/);
+  await assert.rejects(as(null, 'select * from public.siesie_waitlist'), /permission denied/);
+  await assert.rejects(platform('customer', 'waitlist'), /Admin access/);
+  const list = await platform('admin', 'waitlist');
+  assert.deepEqual(list.map((w) => [w.email, w.phone, w.role]), [['kojo@example.com', '0551234567', 'provider'], ['akosua@example.com', '0241234567', 'customer']], 'Stored tidy: lower-case email, local phone format');
+  assert.equal(list[0].experienceYears, 7);
+  overview = await platform('admin', 'overview');
+  assert.deepEqual([overview.waitlist.total, overview.waitlist.customers, overview.waitlist.providers], [2, 1, 1]);
+  assert.ok(overview.waitlist.services.some((s) => s.service === 'plumbing' && s.count === 1));
+  // Back to live: everyone's app returns, and the switch is in the audit trail.
+  await platform('admin', 'set_mode', { mode: 'live' });
+  assert.equal(await mode(), 'live');
+  assert.ok((await snapshot('customer')).jobs.length > 0);
+  assert.ok((await snapshot(null)).workers.length > 0, 'Guests see verified pros again');
+  assert.deepEqual((await platform('admin', 'overview')).audit.filter((a) => a.action === 'application_mode').map((a) => a.details.to), ['live', 'waitlist']);
+  pass('Waitlist mode: the mode is public and only admins switch it (audited); guests and accounts without early access get no data and cannot book; sign-ups need an invite; anyone can join the waitlist and only admins can read it');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

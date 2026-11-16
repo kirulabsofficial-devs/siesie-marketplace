@@ -1,5 +1,14 @@
 # Live release status
 
+## Waitlist mode: deployed on 16 November 2026
+
+- **Mode:** siesie.app starts in **waitlist mode**. Only the 2 admin accounts can use the app; the other 13 accounts get early access when an admin grants it (Admin → Application availability).
+- **Database:** `202611180001_waitlist_mode` applied in one transaction after a read-only check that none of its objects existed. Verified afterwards: the four new tables with RLS on; anyone can read the mode and join the waitlist, but not read it or call the admin function; browsers can't write the mode; the four write guards, the gated snapshot and the gated sign-up are in place.
+- **Frontend:** pushed straight after.
+- **Still to do:** activate FormSubmit from the email it sends to support@siesie.app after the first sign-up; mention waitlist sign-ups and FormSubmit in the privacy policy.
+
+Details in [SUPABASE-LIVE.md section 11](SUPABASE-LIVE.md#11-waitlist-mode-and-live-mode).
+
 ## Problem-based search: deployed on 16 November 2026
 
 Frontend only: no database or function changes; deployed by pushing to main. Customers can describe the problem on Home, Explore and the Map ("leaking pipes", "sparking socket", "overgrown edges", "cracked bathroom floor") and see pros in the matching trade. The rules are in `src/lib/serviceSearch.ts` (word stems, synonyms and phrases for all 20 services, weighted scores, small typos forgiven); `npm run test:search` covers them. A clear match shows only that trade; a close call ("leak": plumbing or roofing) offers both; the matched trade and the customer's words carry on to the pro's profile and into the request.

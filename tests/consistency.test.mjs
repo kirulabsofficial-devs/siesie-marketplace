@@ -153,3 +153,16 @@ test('the maps function can only ever hand out a Google Maps key', () => {
   assert.equal(findMapsKey({ GOOGLE_MAPS_API_KEY: '' }), null);
   assert.equal(findMapsKey({}), null);
 });
+
+test('the snapshot stays behind the waitlist gate', async () => {
+  // public.siesie_snapshot() must be the gate defined in 202611180001; data changes go into siesie_private.siesie_full_snapshot().
+  const migrations = (await files('supabase/migrations', /\.sql$/)).sort();
+  let latest = null;
+  for (const file of migrations) {
+    const sql = await read(file);
+    const defs = [...sql.matchAll(/create (or replace )?function public.siesie_snapshot()/g)];
+    if (defs.length) { const at = defs.at(-1).index; latest = { file, body: sql.slice(at, sql.indexOf('$;', at)) }; }
+  }
+  assert.ok(latest, 'siesie_snapshot is defined');
+  assert.match(latest.body, /siesie_private\.app_mode\(\)='live' or siesie_private\.has_access\(auth\.uid\(\)\)/, `${latest.file} defines public.siesie_snapshot() without the waitlist gate`);
+});

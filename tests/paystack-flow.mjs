@@ -114,6 +114,8 @@ try {
     grant select,insert,update,delete on storage.objects to anon,authenticated;
   `);
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
+  // A fresh database starts in waitlist mode; this test exercises the open marketplace.
+  await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
   for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$3,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: '0241234567', area: 'East Legon' }), `${who}@example.com`]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
   for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);

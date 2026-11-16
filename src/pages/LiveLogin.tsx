@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
-import { getDb, refreshSession } from "../data/store";
+import { getDb, refreshSession, signOut } from "../data/store";
+import { PRIVATE_PREVIEW_MESSAGE, setPlatformNotice, useAppMode } from "../data/platform";
 import { Button, Field, Tile } from "../components/ui";
 import { KenteBand } from "../components/Kente";
 import { detectLocation, useGeoState } from "../lib/geo";
@@ -90,6 +91,8 @@ export function LiveLogin() {
   const asParam = params.get("as");
   const nextParam = params.get("next");
   const isReset = params.get("reset") === "1";
+  // Waitlist mode: this is the team's way in. No account-type picker, no open sign-up.
+  const team = useAppMode().mode === "waitlist";
 
   const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset;
   const role: "customer" | "worker" =
@@ -123,7 +126,7 @@ export function LiveLogin() {
     setNotice("");
   }
 
-  if (!hasExplicitRole) {
+  if (!hasExplicitRole && !team) {
     return <RoleSelectionScreen onSelect={selectRole} />;
   }
 
@@ -147,7 +150,8 @@ export function LiveLogin() {
           emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
           data: { name: name.trim(), phone: phone.replace(/\D/g, ""), area, role },
         } });
-        if (result.error) throw result.error;
+        // During the waitlist the database refuses sign-ups it wasn't told to expect.
+        if (result.error) throw team && /database error saving new user/i.test(result.error.message) ? new Error(PRIVATE_PREVIEW_MESSAGE) : result.error;
         if (!result.data.session) { setNotice("Check your email to confirm your account, then return here to log in."); setMode("login"); setPassword(""); return; }
       } else {
         const result = await client.auth.signInWithPassword({ email: email.trim(), password });
@@ -156,6 +160,8 @@ export function LiveLogin() {
       await refreshSession();
       const account = getDb().session;
       if (!account) throw new Error("Your account could not be loaded. Please try again.");
+      // Signed in, but not part of the preview: back out, with the waitlist to join instead.
+      if (account.access === false) { setPlatformNotice(PRIVATE_PREVIEW_MESSAGE); await signOut(); return; }
       const requested = params.get("next");
       const safeNext = requested?.startsWith("/") && !requested.startsWith("//") && !requested.includes("\\") && !requested.startsWith("/login") ? requested : null;
       const worker = getDb().workers.find((item) => item.id === account.userId);
@@ -167,14 +173,14 @@ export function LiveLogin() {
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
       <Link to="/" className="font-bold text-brand">← Back to Siesie</Link>
-      <button type="button" onClick={clearRoleSelection} className="text-xs font-bold text-ink-soft hover:text-brand">
+      {(!team || mode === "signup") && <button type="button" onClick={clearRoleSelection} className="text-xs font-bold text-ink-soft hover:text-brand">
         Change account type
-      </button>
+      </button>}
     </div>
     <Tile className="overflow-hidden p-0">
       <KenteBand className="h-5 w-full" />
       <div className="p-6 sm:p-8">
-        <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-grout p-1" role="group" aria-label="Account type">
+        {(!team || mode === "signup") && <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-grout p-1" role="group" aria-label="Account type">
           <button
             type="button"
             onClick={() => selectRole("customer")}
@@ -199,11 +205,11 @@ export function LiveLogin() {
             <BriefcaseIcon className="size-3.5" aria-hidden />
             Professional
           </button>
-        </div>
+        </div>}
 
-        <p className="eyebrow text-brand">{role === "worker" ? "Professional portal" : "Customer account"}</p>
+        <p className="eyebrow text-brand">{team ? "Siesie team" : role === "worker" ? "Professional portal" : "Customer account"}</p>
         <h1 className="display mt-1 text-3xl">
-          {mode === "signup"
+          {team && mode === "login" ? "Team sign-in" : team && mode === "signup" ? "Create your team account" : mode === "signup"
             ? role === "worker" ? "Create pro account" : "Create your account"
             : mode === "forgot"
               ? "Reset your password"
@@ -211,7 +217,9 @@ export function LiveLogin() {
                 ? "Choose a new password"
                 : role === "worker" ? "Professional login" : "Customer login"}
         </h1>
-        <p className="mt-2 text-ink-soft">{role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
+        <p className="mt-2 text-ink-soft">{team
+          ? mode === "signup" ? "For people a Siesie admin has invited. Use the email address the invitation went to." : "Siesie is in private preview. Sign in with the account you use on the Siesie team."
+          : role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
         <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
           {mode !== "reset" && <Field label="Email address">{(p) => <input {...p} className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
           {mode !== "forgot" && <Field label="Password" hint={mode !== "login" ? "Use at least 10 characters." : undefined}>{(p) => <input {...p} className="field" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 10} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
@@ -241,9 +249,10 @@ export function LiveLogin() {
           <Button type="submit" size="lg" busy={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Log in"}</Button>
         </form>
         <div className="mt-5 flex flex-col items-start gap-3 text-sm font-bold text-brand">
-          <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>{mode === "signup" ? "Already have an account? Log in" : "New to Siesie? Create an account"}</button>
+          <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>{mode === "signup" ? "Already have an account? Log in" : team ? "Invited to the team? Create your account" : "New to Siesie? Create an account"}</button>
           {mode === "login" && <button onClick={() => { setMode("forgot"); setError(""); setNotice(""); }}>Forgot your password?</button>}
-          <Link to={role === "worker" ? "/login?as=customer" : "/login?as=worker&next=/join"}>{role === "worker" ? "Looking to hire? Customer accounts" : "Offering a service? Professional accounts"}</Link>
+          {team ? <Link to="/#join">Not on the team? Join the waitlist</Link>
+            : <Link to={role === "worker" ? "/login?as=customer" : "/login?as=worker&next=/join"}>{role === "worker" ? "Looking to hire? Customer accounts" : "Offering a service? Professional accounts"}</Link>}
         </div>
         <p className="mt-6 border-t border-grout pt-4 text-center text-xs text-ink-faint">
           By continuing, you agree to our{" "}

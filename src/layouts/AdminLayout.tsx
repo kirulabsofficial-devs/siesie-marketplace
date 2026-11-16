@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { ArrowSquareOutIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, BroadcastIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
@@ -66,7 +66,7 @@ export function AdminLayout() {
         { to: "/admin/transactions", label: "Escrow & payments", icon: ReceiptIcon },
       ],
     },
-    { title: "Settings", items: [{ to: "/admin/settings", label: "Commission and rules", icon: GearIcon }] },
+    { title: "Settings", items: [{ to: "/admin/availability", label: "Application availability", icon: BroadcastIcon }, { to: "/admin/settings", label: "Commission and rules", icon: GearIcon }] },
   ];
 
   const nav = (

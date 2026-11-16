@@ -129,6 +129,8 @@ try {
     alter table storage.objects enable row level security; grant usage on schema storage to anon,authenticated;
     grant select,insert,update,delete on storage.objects to anon,authenticated;`);
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
+  // A fresh database starts in waitlist mode; this test exercises the open marketplace.
+  await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
   for (const user of [account(customer, 'customer@example.test', 'Test Customer', 'customer'), account(worker, 'pro@example.test', 'Test Pro', 'worker')]) {
     await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [user.id, JSON.stringify(user.user_metadata)]);
   }

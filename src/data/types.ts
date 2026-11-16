@@ -219,6 +219,8 @@ export interface Settings {
 export interface Session {
   role: Role;
   userId: string;
+  /** Live: whether this account may use the app while Siesie is in waitlist mode (admins and early access). */
+  access?: boolean;
 }
 
 export interface Notice {
@@ -292,6 +294,8 @@ export interface CareReminder { id: string; customerId?: string; service: Servic
 
 export interface Db {
   version: number;
+  /** Live: the operating mode the server reported with this snapshot. */
+  mode?: "waitlist" | "live";
   customers: Customer[];
   workers: Worker[];
   admins: Admin[];

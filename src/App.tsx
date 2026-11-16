@@ -2,13 +2,16 @@ import { useEffect, type ComponentType, type ReactNode } from "react";
 import { createBrowserRouter, createHashRouter, Navigate, Outlet, useLocation, useRouteError } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Role } from "./data/types";
-import { clearLiveState, getDb, refreshSession, sweepExpiredWindows, useDb, useSessionState } from "./data/store";
+import { clearLiveState, getDb, refreshSession, signOut, sweepExpiredWindows, useDb, useSessionState } from "./data/store";
+import { LIVE_BACKEND } from "./data/runtime";
 import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
 import { CallOverlay } from "./components/CallOverlay";
 import { startChatSync } from "./data/chat";
 import { startAssistantSync } from "./data/assistant";
 import { startHomeCare } from "./data/home";
+import { PRIVATE_PREVIEW_MESSAGE, setPlatformNotice, startModeSync, useAppMode } from "./data/platform";
+import { Waitlist } from "./pages/Waitlist";
 import { isStaleCode, reloadForUpdate } from "./lib/updates";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { Landing } from "./pages/Landing";
@@ -33,6 +36,33 @@ function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
     return <Navigate to={`/login?as=${role}&next=${encodeURIComponent(pathname + search)}`} replace />;
   }
   return <>{children}</>;
+}
+
+/**
+ * Waitlist mode: the gate in front of every page. Until the server has said which mode
+ * Siesie is in (and who is signed in), nothing but a neutral splash is drawn, so no one
+ * glimpses the app. In waitlist mode the public gets the waitlist page, the team sign-in
+ * and the legal pages; everything else goes to the waitlist. Admins and accounts with early
+ * access use the app as normal. An account without access is signed out with a note.
+ * The server enforces the same rules (siesie_snapshot, sign-up and write triggers).
+ */
+function ModeGate({ children }: { children: ReactNode }) {
+  const { mode } = useAppMode();
+  const session = useDb((d) => d.session);
+  const { ready } = useSessionState();
+  const { pathname } = useLocation();
+  const turnedAway = LIVE_BACKEND && mode === "waitlist" && session?.access === false;
+  useEffect(() => {
+    if (!turnedAway) return;
+    setPlatformNotice(PRIVATE_PREVIEW_MESSAGE);
+    void signOut();
+  }, [turnedAway]);
+  if (!LIVE_BACKEND || mode === "live") return <>{children}</>;
+  if (mode === null || !ready) return <h1 className="session-loading" role="status">Opening Siesie…</h1>;
+  if (session && session.access !== false) return <>{children}</>;
+  if (pathname === "/") return <Waitlist />;
+  if (pathname === "/login" || pathname === "/terms" || pathname === "/privacy" || pathname === "/waitlist") return <>{children}</>;
+  return <Navigate to="/" replace />;
 }
 
 /** Shown in place of a page that failed to render or load, instead of a blank screen. */
@@ -77,9 +107,11 @@ const createRouter = import.meta.env.VITE_HASH_ROUTER === "1" ? createHashRouter
 
 const router = createRouter([{
   // The call overlay lives in the root route: it never unmounts between pages and can use links.
-  element: <><Outlet /><CallOverlay /></>,
+  element: <><ModeGate><Outlet /></ModeGate><CallOverlay /></>,
   errorElement: <RouteError />,
   children: [
+  // The waitlist page on its own address, so admins can preview it while Siesie is live.
+  { path: "/waitlist", element: <Waitlist /> },
   {
     element: <PublicLayout />,
     children: [
@@ -160,6 +192,7 @@ const router = createRouter([{
       { path: "transactions", ...page(adminArea, "AdminTransactions") },
       { path: "settings", ...page(adminArea, "AdminSettings") },
       { path: "insights", ...page(adminArea, "AdminInsights") },
+      { path: "availability", ...page(adminArea, "AdminAvailability") },
     ],
   },
   ],
@@ -175,6 +208,7 @@ export function App() {
     const stopChat = startChatSync();
     const stopAssistant = startAssistantSync();
     const stopHomeCare = startHomeCare();
+    const stopMode = startModeSync();
     void refreshSession();
     const refresh = () => { if (document.visibilityState === "visible") void refreshSession(); };
     const logout = () => { void router.navigate("/", { replace: true, flushSync: true }); };
@@ -183,7 +217,7 @@ export function App() {
     const sessionTimer = setInterval(refresh, 20_000);
     sweepExpiredWindows();
     const t = setInterval(sweepExpiredWindows, 60_000);
-    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
+    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
   }, []);
 
   return (

@@ -47,6 +47,7 @@ const assistantDeps = {
   log: () => {},
 };
 const errors=[];
+const formSubmissions=[];
 async function as(id, sql, params=[]) {
   return db.transaction(async tx => {
     await tx.exec(`set local role ${id ? 'authenticated':'anon'}`);
@@ -67,6 +68,9 @@ const rpc = async (id,name,body) => {
     siesie_action:['select public.siesie_action($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input)]],
     siesie_call:['select public.siesie_call($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input)]],
     siesie_assistant:['select public.siesie_assistant($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input ?? {})]],
+    siesie_mode:['select public.siesie_mode() as result',[]],
+    siesie_join_waitlist:['select public.siesie_join_waitlist($1::jsonb) as result',[JSON.stringify(body.input)]],
+    siesie_platform:['select public.siesie_platform($1,$2::jsonb) as result',[body.action,JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name],`Unexpected RPC: ${name}`);
   return (await as(id,...routes[name]))[0].result;
@@ -98,7 +102,7 @@ async function context() {
       }
       if(url.pathname==='/auth/v1/signup') {
         const uid=crypto.randomUUID(); const user=account(uid,body.email,body.data.name,body.data.role);
-        await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[uid,JSON.stringify(body.data)]);
+        await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[uid,body.email,JSON.stringify(body.data)]);
         return respond(session(user));
       }
       if(url.pathname==='/auth/v1/user') return users.has(id) ? respond(users.get(id)) : respond({msg:'Invalid token'},401);
@@ -124,6 +128,8 @@ async function context() {
       throw new Error('Unexpected API route '+url.pathname);
     } catch(error) { if(process.env.DEBUG_TEST) console.error('API test error',url.pathname,error.message); return respond({message:error.message,error:error.message,code:error.code || 'TEST'},400); }
   });
+  // FormSubmit: record what would be emailed to support@siesie.app; nothing leaves the test.
+  await ctx.route('https://formsubmit.co/**',async route => { formSubmissions.push(route.request().postDataJSON()); return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify({success:'true'})}); });
   // Paying on Paystack's page: mark it paid and send the browser back, as Paystack does.
   await ctx.route('https://checkout.paystack.com/**',async route => {
     const checkout=paidCheckouts.get(new URL(route.request().url()).pathname.slice(1));
@@ -137,7 +143,7 @@ const stopped=async page=>page.waitForFunction(()=>window.__media.every(s=>s.get
 try {
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema storage;
-    create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -145,8 +151,10 @@ try {
     alter table storage.objects enable row level security; grant usage on schema storage to anon,authenticated;
     grant select,insert,update,delete on storage.objects to anon,authenticated;`);
   for(const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/'+file,'utf8'));
+  // A fresh database starts in waitlist mode; the marketplace flows run live, and the waitlist scenario switches back.
+  await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
   for(const user of [account(customer,'customer@example.test','Test Customer','customer'),account(worker,'pro@example.test','Test Pro','worker')]) {
-    await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[user.id,JSON.stringify(user.user_metadata)]);
+    await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[user.id,user.email,JSON.stringify(user.user_metadata)]);
   }
   await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2",[JSON.stringify({services:['tiling'],areas:['East Legon'],baseArea:'East Legon',bio:'Experienced professional for bathroom tiling projects.',yearsExperience:4,pricing:{mode:'quote',from:100,to:500,unit:'per job'},availability:{days:[1,2,3],note:''},portfolio:[]}),worker]);
   const conversation=(await rpc(customer,'siesie_chat',{route:'/conversations',input:{peerId:worker}})).conversation.id;
@@ -324,7 +332,7 @@ try {
   // Manual payouts (the default until Paystack Transfers are enabled): an admin sends the money and records it.
   const admin='30000000-0000-4000-8000-000000000001';
   const adminUser=account(admin,'admin@example.test','Test Admin','customer');
-  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[admin,JSON.stringify(adminUser.user_metadata)]);
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[admin,adminUser.email,JSON.stringify(adminUser.user_metadata)]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1",[admin]);
   await db.query(`update public.siesie_worker_private set payout='{"type":"momo","network":"mtn","number":"0241234567","name":"Test Pro"}' where id=$1`,[worker]);
   await rpc(worker,'siesie_action',{action:'complete',input:{jobId,note:'Bathroom floor finished',photos:[]}});
@@ -383,6 +391,94 @@ try {
   assert.equal(settled.status,'closed'); assert.equal(settled.data.payout.manual,true);
   assert.equal(settled.data.payout.reference,'MP261106.1200.B00001'); assert.equal(settled.data.payout.net,315);
   console.log('PASS Manual payouts show admins the full payout details and record the transaction ID, closing the job');
+  // Waitlist mode, end to end on the real migrations and the live build.
+  lastPage=adminPage;
+  await adminPage.goto(base+'/admin/availability');
+  await adminPage.getByRole('heading',{name:'Live mode'}).waitFor();
+  await adminPage.getByRole('button',{name:'Switch to waitlist mode',exact:true}).click();
+  await adminPage.getByRole('dialog').getByRole('button',{name:'Yes, switch to waitlist',exact:true}).click();
+  await adminPage.getByRole('heading',{name:'Waitlist mode'}).waitFor();
+  assert.equal((await db.query('select public.siesie_mode() as m')).rows[0].m,'waitlist');
+  assert.equal((await db.query("select details->>'to' as t from public.siesie_admin_audit where action='application_mode' order by created_at desc limit 1")).rows[0].t,'waitlist','The switch is audited');
+  await adminPage.screenshot({path:'test-results/live-availability-waitlist.png'});
+  const guestCtx=await context();
+  const guestPage=await guestCtx.newPage();
+  guestPage.on('pageerror',error=>errors.push(error.message));
+  lastPage=guestPage;
+  for(const path of ['/search','/admin','/work','/jobs','/messages','/account','/map','/book/'+worker,'/join']) {
+    await guestPage.goto(base+path);
+    await guestPage.waitForURL(base+'/');
+    await guestPage.getByRole('heading',{level:1,name:/Your home\.\s*Sorted\./}).waitFor();
+    assert.equal(await guestPage.locator('.pro-card, .public-header').count(),0,`No app chrome or pros at ${path}`);
+  }
+  const waitlistForm=guestPage.locator('form.waitlist-form');
+  await guestPage.getByRole('button',{name:'Join the waitlist'}).first().click();
+  await waitlistForm.getByRole('button',{name:'Join the waitlist',exact:true}).click();
+  await waitlistForm.getByText('Add your full name.').waitFor();
+  await waitlistForm.getByLabel('Full name').fill('Akosua Mensah');
+  await waitlistForm.getByLabel('Email address').fill('akosua@example.test');
+  await waitlistForm.getByLabel('Phone number').fill('024 123 4567');
+  await waitlistForm.getByLabel(/Neighbourhood/).fill('Osu');
+  await waitlistForm.getByRole('button',{name:'Plumbing',exact:true}).click();
+  await waitlistForm.getByLabel(/What home job/).fill('A leaking kitchen tap');
+  await guestPage.screenshot({path:'test-results/live-waitlist-form.png',fullPage:true});
+  await waitlistForm.getByRole('button',{name:'Join the waitlist',exact:true}).click();
+  await guestPage.getByText("You're on the list, Akosua!").waitFor();
+  const saved=(await db.query("select name,phone,city,area,role,services from public.siesie_waitlist where email='akosua@example.test'")).rows[0];
+  assert.deepEqual(saved,{name:'Akosua Mensah',phone:'0241234567',city:'Accra',area:'Osu',role:'customer',services:['plumbing']});
+  assert.equal(formSubmissions.length,1,'Emailed once through FormSubmit');
+  assert.equal(formSubmissions[0].Name,'Akosua Mensah'); assert.equal(formSubmissions[0].Services,'Plumbing'); assert.equal(formSubmissions[0]._replyto,'akosua@example.test');
+  assert.ok(!JSON.stringify(formSubmissions[0]).match(/password|token/i),'Nothing secret goes to FormSubmit');
+  await guestPage.reload();
+  await waitlistForm.getByLabel('Full name').fill('Akosua M');
+  await waitlistForm.getByLabel('Email address').fill('AKOSUA@example.test');
+  await waitlistForm.getByLabel('Phone number').fill('0551112223');
+  await waitlistForm.getByRole('button',{name:'Join the waitlist',exact:true}).click();
+  await guestPage.getByText("You're already on the list, Akosua.").waitFor();
+  assert.equal(formSubmissions.length,1,'No second email for someone already on the list');
+  console.log('PASS Waitlist mode: an admin switches it with confirmation (audited); every app URL shows the waitlist; the form validates, saves to the database and emails support once');
+  // The team's way in: an account without early access is turned away; an uninvited sign-up is refused.
+  await guestPage.getByRole('link',{name:'Sign in.',exact:true}).click();
+  await guestPage.waitForURL(base+'/login');
+  await guestPage.getByRole('heading',{name:'Team sign-in'}).waitFor();
+  await guestPage.getByLabel('Email address',{exact:true}).fill('customer@example.test');
+  await guestPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await guestPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await guestPage.waitForURL(base+'/');
+  await guestPage.getByText('Siesie is currently in private preview. Join the waitlist for early access.').waitFor();
+  await guestPage.goto(base+'/jobs'); await guestPage.waitForURL(base+'/');
+  await guestPage.goto(base+'/login');
+  await guestPage.getByRole('button',{name:'Invited to the team? Create your account',exact:true}).click();
+  await guestPage.getByLabel('Email address',{exact:true}).fill('stranger@example.test');
+  await guestPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await guestPage.getByLabel('Your name',{exact:true}).fill('Random Stranger');
+  await guestPage.getByLabel('Phone number',{exact:true}).fill('0241234500');
+  await guestPage.getByLabel('Your area',{exact:true}).selectOption('Osu');
+  await guestPage.getByRole('button',{name:'Create account',exact:true}).click();
+  await guestPage.getByRole('alert').filter({hasText:'private preview'}).waitFor();
+  assert.equal((await db.query("select count(*)::int as n from auth.users where email='stranger@example.test'")).rows[0].n,0,'No account was created');
+  // Early access lets the same customer in.
+  await adminPage.reload();
+  await adminPage.getByLabel('An existing account').selectOption({label:'Test Customer · Customer'});
+  await adminPage.getByRole('button',{name:'Give early access',exact:true}).click();
+  await adminPage.locator('.availability-team').getByText('Test Customer').waitFor();
+  await guestPage.goto(base+'/login');
+  await guestPage.getByLabel('Email address',{exact:true}).fill('customer@example.test');
+  await guestPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await guestPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await guestPage.waitForURL(base+'/jobs');
+  await guestPage.getByRole('heading',{name:'My bookings'}).waitFor();
+  console.log('PASS Team sign-in: an account without early access is signed out with the private-preview message, an uninvited sign-up is refused, and early access opens the real app');
+  // Back to live: the public marketplace returns without a release.
+  await adminPage.getByRole('button',{name:'Switch to live mode',exact:true}).click();
+  await adminPage.getByRole('dialog').getByRole('button',{name:'Yes, go live',exact:true}).click();
+  await adminPage.getByRole('heading',{name:'Live mode'}).waitFor();
+  const publicPage=await (await context()).newPage();
+  publicPage.on('pageerror',error=>errors.push(error.message));
+  await publicPage.goto(base+'/search');
+  await publicPage.locator('.pro-card').first().waitFor();
+  assert.equal(new URL(publicPage.url()).pathname,'/search');
+  console.log('PASS Live mode: switching back opens the marketplace to the public again, with no redeploy');
   assert.deepEqual(errors,[]);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch(error) { console.error(error); if(lastPage) { await lastPage.screenshot({path:'test-results/live-failure.png'}).catch(()=>{}); console.error('Page at failure: '+lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e=>'(could not read the page: '+e.message+')')); } process.exitCode=1; }

@@ -17,6 +17,8 @@ import { cn } from "../lib/cn";
 import { firstName } from "../lib/format";
 import { useScrolled } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
+import { useAppMode } from "../data/platform";
+import "../styles/waitlist.css";
 
 const FOOTER_SERVICES: ServiceId[] = ["cleaning", "tiling", "plumbing", "electrical", "carpentry", "maintenance"];
 
@@ -69,6 +71,20 @@ export function PublicLayout() {
   const unreadChats = useUnreadChats() + useAssistantUnread();
   const isMessages = pathname.startsWith("/messages");
   const home = session?.role === "worker" ? "/work" : session?.role === "admin" ? "/admin" : null;
+
+  // Waitlist mode, someone without access (the team sign-in or a legal page): no app chrome to wander into.
+  const preview = useAppMode().mode === "waitlist" && LIVE_BACKEND && !(session && session.access !== false);
+  if (preview) {
+    return (
+      <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
+        <header className="waitlist-header">
+          <Brand to="/" />
+          <Link to="/#join" className="waitlist-header-cta">Join the waitlist</Link>
+        </header>
+        <main id="main" className="animate-page flex-1"><Outlet /></main>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("public-shell flex min-h-dvh flex-col bg-canvas text-ink", isMessages && "messages-shell")}>
