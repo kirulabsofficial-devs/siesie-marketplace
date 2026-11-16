@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { BellIcon } from "@phosphor-icons/react";
+import { BellIcon, SpeakerHighIcon, SpeakerSlashIcon } from "@phosphor-icons/react";
 import { markNoticesRead, useDb } from "../data/store";
 import { ago } from "../lib/format";
+import { setNotificationSound, useNotificationSound } from "../lib/sounds";
 import type { Notice } from "../data/types";
 
 /** Gap kept between the panel and every edge of the screen. */
@@ -35,6 +36,7 @@ export function NoticeBell({ userId, jobBase = "", messageBase, linkFor, onBrand
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  const sound = useNotificationSound();
 
   const close = useCallback((restoreFocus = false) => {
     setOpen(false);
@@ -100,7 +102,15 @@ export function NoticeBell({ userId, jobBase = "", messageBase, linkFor, onBrand
           className="animate-rise fixed z-50 flex flex-col overflow-hidden rounded-[var(--radius-tile)] bg-tile text-ink shadow-2xl ring-1 ring-grout-deep"
           style={{ top: place.top, left: place.left, width: place.width, maxHeight: place.maxHeight }}
         >
-          <p className="shrink-0 border-b border-grout px-4 py-2.5 font-bold">Notifications</p>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-grout py-1 pl-4 pr-1.5">
+            <p className="font-bold">Notifications</p>
+            {/* A switch for the chime; calls always ring. Turning it on plays the chime once, as a sample. */}
+            <button type="button" role="switch" aria-checked={sound} onClick={() => setNotificationSound(!sound)} title={sound ? "Notification sound is on" : "Notification sound is off"}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-ink-soft hover:bg-tile-dim hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+              {sound ? <SpeakerHighIcon size={17} aria-hidden /> : <SpeakerSlashIcon size={17} aria-hidden />}
+              Sound
+            </button>
+          </div>
           {notices.length === 0 ? (
             <p className="px-4 py-6 text-ink-soft">{linkFor ? "Nothing yet. Payouts, disputes and verifications that need you show up here." : "Nothing yet. Updates about your jobs show up here."}</p>
           ) : (

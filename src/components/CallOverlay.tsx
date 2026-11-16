@@ -12,6 +12,7 @@ import { LIVE_BACKEND } from "../data/runtime";
 import { useDb } from "../data/store";
 import { SERVICES } from "../config";
 import { cn } from "../lib/cn";
+import { startRingback, startRingtone, stopRingback, stopRingtone } from "../lib/sounds";
 import { Avatar } from "./ui";
 import "../styles/calls.css";
 
@@ -265,6 +266,11 @@ export function CallOverlay() {
   useEffect(() => {
     if (LIVE_BACKEND && session && session.role !== "admin") return startCallSync(session.userId);
   }, [session?.userId, session?.role]);
+  // The ringtone while a call comes in; the caller hears a soft ringback once the other phone rings.
+  const incoming = !busy && (state.phase === "incoming" || (call?.state === "ringing" && call.calleeId === session?.userId && state.phase !== "accepting"));
+  const ringback = state.phase === "ringing";
+  useEffect(() => { if (incoming) { startRingtone(); return stopRingtone; } }, [incoming]);
+  useEffect(() => { if (ringback) { startRingback(); return stopRingback; } }, [ringback]);
   if (!LIVE_BACKEND) return null;
   const open = !!call || busy;
   return <>

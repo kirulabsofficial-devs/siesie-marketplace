@@ -79,6 +79,10 @@ async function context() {
   const ctx=await browser.newContext({viewport:{width:390,height:844},permissions:['microphone','camera']});
   await ctx.addInitScript(() => {
     window.__media=[]; window.__pcs=[];
+    // Every note of a ringtone or chime starts oscillators: counting them tells us what is sounding.
+    window.__notes=0;
+    const startNote=OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start=function(...args) { window.__notes++; return startNote.apply(this,args); };
     const media=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia=async constraints => { const stream=await media(constraints); window.__media.push(stream); return stream; };
     const Peer=window.RTCPeerConnection;
@@ -218,13 +222,23 @@ try {
   console.log('PASS Paying on Paystack returns to the job, which shows as paid only after the server verifies it; the address is then shared');
   await customerPage.goto(base+`/messages/${conversation}`);
   await proPage.goto(base+'/work/jobs');
+  // Browsers only play sound once the page has been touched, as a pro's open page would have been.
+  await proPage.getByRole('heading',{level:1}).first().click();
   await customerPage.getByRole('button',{name:'Voice call Test Pro',exact:true}).click();
   await customerPage.getByRole('status').filter({hasText:/^Ringing…$/}).waitFor();
   await proPage.getByRole('status').filter({hasText:/^Incoming voice call$/}).waitFor();
+  const notes=p=>p.evaluate(()=>window.__notes);
+  const [ringAt,backAt]=[await notes(proPage),await notes(customerPage)];
+  await proPage.waitForTimeout(4500);
+  assert.ok(await notes(proPage)-ringAt>=39,'The ringtone comes round again while the call rings');
+  assert.ok(await notes(customerPage)>backAt,'The caller hears a ringback while the other phone rings');
   await proPage.screenshot({path:'test-results/live-call-incoming.png'});
   await customerPage.screenshot({path:'test-results/live-call-ringing.png'});
   await proPage.getByRole('button',{name:'Accept',exact:true}).click();
   await Promise.all([customerPage,proPage].map(p=>p.getByRole('status').filter({hasText:/^Connected$/}).waitFor()));
+  const answered=[await notes(proPage),await notes(customerPage)];
+  await proPage.waitForTimeout(4500);
+  assert.deepEqual([await notes(proPage),await notes(customerPage)],answered,'Answering stops the ringtone and the ringback');
   await customerPage.getByLabel(/^Call time \d+:\d\d$/).waitFor();
   await customerPage.getByRole('button',{name:'Mute microphone',exact:true}).click();
   assert.equal(await customerPage.evaluate(()=>window.__media.at(-1).getAudioTracks()[0].enabled),false);
@@ -250,7 +264,7 @@ try {
   await customerPage.locator('.call-notice-meta').filter({hasText:/^\d+:\d\d$/}).waitFor();
   await stopped(customerPage); await stopped(proPage);
   await customerPage.locator('.chat-call-row').filter({hasText:/Outgoing voice call\s*\d+:\d\d/}).waitFor();
-  console.log('PASS Customer-to-pro audio: Calling → Ringing on delivery, Connected with a timer and quality, mute, minimise keeps the sound, restore, hang-up summary and history row');
+  console.log('PASS Customer-to-pro audio: Calling → Ringing on delivery, the ringtone and a ringback until answered, Connected with a timer and quality, mute, minimise keeps the sound, restore, hang-up summary and history row');
   await proPage.goto(base+`/work/messages/${conversation}`);
   await proPage.getByRole('button',{name:'Video call Test Customer',exact:true}).click();
   await customerPage.getByRole('button',{name:'Accept',exact:true}).click();

@@ -7,6 +7,8 @@ import { LIVE_BACKEND } from "./data/runtime";
 import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
 import { CallOverlay } from "./components/CallOverlay";
+import { NotificationSounds } from "./components/NotificationSounds";
+import { installSoundUnlock } from "./lib/sounds";
 import { startChatSync } from "./data/chat";
 import { startAssistantSync } from "./data/assistant";
 import { startHomeCare } from "./data/home";
@@ -107,7 +109,7 @@ const createRouter = import.meta.env.VITE_HASH_ROUTER === "1" ? createHashRouter
 
 const router = createRouter([{
   // The call overlay lives in the root route: it never unmounts between pages and can use links.
-  element: <><ModeGate><Outlet /></ModeGate><CallOverlay /></>,
+  element: <><ModeGate><Outlet /></ModeGate><CallOverlay /><NotificationSounds /></>,
   errorElement: <RouteError />,
   children: [
   // The waitlist page on its own address, so admins can preview it while Siesie is live.
@@ -209,6 +211,7 @@ export function App() {
     const stopAssistant = startAssistantSync();
     const stopHomeCare = startHomeCare();
     const stopMode = startModeSync();
+    const stopUnlock = installSoundUnlock();
     void refreshSession();
     const refresh = () => { if (document.visibilityState === "visible") void refreshSession(); };
     const logout = () => { void router.navigate("/", { replace: true, flushSync: true }); };
@@ -217,7 +220,7 @@ export function App() {
     const sessionTimer = setInterval(refresh, 20_000);
     sweepExpiredWindows();
     const t = setInterval(sweepExpiredWindows, 60_000);
-    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
+    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); stopUnlock(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
   }, []);
 
   return (
