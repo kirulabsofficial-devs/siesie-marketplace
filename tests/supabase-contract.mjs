@@ -520,6 +520,28 @@ try {
   assert.ok((await snapshot(null)).workers.length > 0, 'Guests see verified pros again');
   assert.deepEqual((await platform('admin', 'overview')).audit.filter((a) => a.action === 'application_mode').map((a) => a.details.to), ['live', 'waitlist']);
   pass('Waitlist mode: the mode is public and only admins switch it (audited); guests and accounts without early access get no data and cannot book; sign-ups need an invite; anyone can join the waitlist and only admins can read it');
+  // Search telemetry: anyone adds an anonymous search; nothing personal is kept; only admins read the totals.
+  const logSearch = async (who, input) => (await as(who, 'select public.siesie_log_search($1::jsonb) as ok', [JSON.stringify(input)]))[0].ok;
+  assert.equal(await logSearch(null, { query: 'Leaking pipes call 024 123 4567 ama@example.com', service: 'plumbing', area: 'Osu', results: 3 }), true);
+  assert.equal(await logSearch('customer', { query: 'overgrown edges', service: 'gardening', area: 'East Legon', results: 0 }), true);
+  assert.equal(await logSearch(null, { query: 'Overgrown   edges', service: 'gardening', area: 'East Legon', results: 0 }), true);
+  assert.equal(await logSearch(null, { query: 'socket sparking', service: 'rocket_science', area: '0241234567', results: 0 }), true, 'An unknown service or a number for a place is dropped, not the search');
+  assert.equal(await logSearch(null, { query: '   ', results: 1 }), false, 'Nothing to keep');
+  assert.equal(await logSearch(null, { query: 'tap', results: 'many' }), false);
+  await assert.rejects(as(null, 'select * from public.siesie_search_logs'), /permission denied/);
+  await assert.rejects(as('customer', 'insert into public.siesie_search_logs(query,results_count) values($1,1)', ['x']), /permission denied/);
+  const searchRows = (await db.query('select query,matched_service,area,results_count from public.siesie_search_logs order by id')).rows;
+  assert.deepEqual(searchRows[0], { query: 'leaking pipes call', matched_service: 'plumbing', area: 'Osu', results_count: 3 }, 'No phone number or email is kept');
+  assert.deepEqual(searchRows.at(-1), { query: 'socket sparking', matched_service: null, area: null, results_count: 0 });
+  await assert.rejects(as('customer', 'select public.siesie_search_insights(30)'), /Admin access/);
+  await assert.rejects(as(null, 'select public.siesie_search_insights(30)'), /permission denied/);
+  const demand = (await as('admin', 'select public.siesie_search_insights(30) as r'))[0].r;
+  assert.deepEqual([demand.days, demand.total, demand.zero], [30, 4, 3]);
+  assert.deepEqual(demand.queries[0], { query: 'overgrown edges', count: 2, zero: 2, service: 'gardening' }, 'Spacing and case do not split a search');
+  assert.deepEqual(demand.unmet[0], { query: 'overgrown edges', service: 'gardening', area: 'East Legon', count: 2 });
+  assert.deepEqual(demand.areas, [{ area: 'East Legon', count: 2 }]);
+  assert.deepEqual(demand.services, [{ service: 'gardening', count: 2, zero: 2 }, { service: 'plumbing', count: 1, zero: 0 }]);
+  pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where pros are missing');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch(error) { console.error(error.message); process.exitCode=1; }
 finally { await db.close(); }

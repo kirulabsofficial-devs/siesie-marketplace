@@ -1,5 +1,12 @@
 # Live release status
 
+## Search suggestions and search demand: deployed on 16 November 2026
+
+- **Database:** `202611190001_search_logs` applied in one transaction after a read-only check that none of its objects existed. Verified afterwards: RLS on, no direct table access for guests or accounts, `siesie_log_search` callable by anyone, `siesie_search_insights` closed to guests (and admin-only inside), the private cleaner not callable, the mode still waitlist.
+- **Frontend** (pushed straight after): instant suggestions on Home and Explore (the trade, verified pros, problems to try), a full-screen search sheet on phones, "Best match" ordered by fit, neighbourhood, trust and availability, a one-line context ("Showing gardeners for “overgrown edges” in East Legon"), and a way forward when nothing matches.
+
+Details in [SUPABASE-LIVE.md section 12](SUPABASE-LIVE.md#12-search-suggestions-and-search-demand).
+
 ## Waitlist mode: deployed on 16 November 2026
 
 - **Mode:** siesie.app starts in **waitlist mode**. Only the 2 admin accounts can use the app; the other 13 accounts get early access when an admin grants it (Admin → Application availability).

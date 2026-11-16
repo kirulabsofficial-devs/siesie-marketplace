@@ -2,7 +2,7 @@
 // match, and close calls are offered as a choice. Pure functions; no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankWorkers, readQuery, stem, titleFrom } from '../src/lib/serviceSearch.ts';
+import { anonymizeQuery, cityOf, compareRelevance, localness, rankWorkers, readAsTyped, readQuery, stem, titleFrom, trustScore } from '../src/lib/serviceSearch.ts';
 
 const service = (q) => readQuery(q).service;
 
@@ -101,4 +101,70 @@ test('ranking: only the matched trade, specialists first, the problem in the pro
 test('a booking title from what the customer typed', () => {
   assert.equal(titleFrom('  leaking   pipes '), 'Leaking pipes');
   assert.equal(titleFrom(''), '');
+});
+
+test('everyday problems from the search brief, in Ghanaian phrasing, typos included', () => {
+  const cases = {
+    plumbing: ['leaking pipes', 'burst pipe', 'dripping tap', 'blocked sink', 'choked drain', 'WC fault', 'toilet not flushing', 'low water pressure', 'water heater', 'polytank', 'borehole pump', 'bathroom leak', 'pumping machine', 'plumer', 'leking pipe'],
+    gardening: ['overgrown edges', 'tall grass', 'weeding', 'hedge trimming', 'compound cleanup', 'lawn mowing', 'tree pruning', 'garden maintenance', 'gardner'],
+    electrical: ['socket sparking', 'lights flickering', 'breaker tripping', 'ECG meter', 'changeover switch', 'wiring', 'ceiling fan', 'no power in room', 'short circuit', 'electrcian'],
+    air_conditioning: ['AC not cooling', 'aircon leaking water', 'gas refill', 'split unit', 'AC servicing', 'noisy AC', 'aircon'],
+    tiling: ['cracked tiles', 'bathroom floor', 'kitchen backsplash', 'grouting', 'porcelain', 'floor finish', 'tilling'],
+    cleaning: ['deep clean', 'move-in cleaning', 'post-construction clean', 'dusty', 'stained sofa', 'sofa stain', 'kitchen grease', 'bathroom scrub'],
+    carpentry: ['kitchen cabinet', 'wooden door', 'wardrobe hinge', 'squeaky bed'],
+    painting: ['peeling paint', 'damp wall', 'water stain', 'repaint bedroom', 'exterior wall', 'skimming'],
+    maintenance: ['handyman', 'hinge', 'small fixes', 'broken door lock'],
+    handyman: ['curtain rod', 'TV mounting', 'assemble wardrobe'],
+    appliance_repair: ['fridge not cold', 'washing machine', 'microwave', 'freezer', 'oven', 'pressing iron'],
+  };
+  for (const [expected, queries] of Object.entries(cases)) {
+    for (const q of queries) assert.equal(service(q), expected, `"${q}" should find ${expected}, got ${service(q)} (${readQuery(q).candidates.map((c) => c.service).join(', ')})`);
+  }
+  assert.equal(readQuery('short circuit').candidates.some((c) => c.service === 'photography'), false, '"short" is not a typo of "shoot"');
+});
+
+test('suggestions keep up with unfinished words, and leave finished ones alone', () => {
+  assert.deepEqual(readAsTyped('leaki').candidates.map((c) => c.service), ['plumbing', 'roofing'], '"leaking" alone: a pipe or a roof, offered as a choice');
+  assert.equal(readAsTyped('leaking pip').service, 'plumbing');
+  assert.equal(readAsTyped('leaking pi').service, null, 'two letters are too few to guess from');
+  assert.equal(readAsTyped('overg').service, 'gardening');
+  assert.equal(readAsTyped('electri').service, 'electrical');
+  assert.equal(readAsTyped('socket spar').service, 'electrical');
+  assert.equal(readAsTyped('leaki').text, 'leaki', 'the words shown are the words typed');
+  assert.equal(readAsTyped('tap ').service, 'plumbing', 'a finished word is read as it is');
+  assert.equal(readAsTyped('Kofi').service, null, 'names are not completed into trades');
+  assert.equal(readAsTyped('xq').candidates.length, 0);
+});
+
+test('best match: intent first, then the neighbourhood, then trust from real records, then who is free', () => {
+  const base = { tier: 2, mentions: 0, score: 10, local: 0, trust: 4.2, availability: 0, distanceKm: null };
+  const order = (...items) => items.slice().sort(compareRelevance).map((x) => x.id);
+  assert.deepEqual(order({ ...base, id: 'side', tier: 1, local: 2, trust: 5 }, { ...base, id: 'lead' }), ['lead', 'side'], 'the right trade beats a nearby side line');
+  assert.deepEqual(order({ ...base, id: 'far', trust: 4.9 }, { ...base, id: 'local', local: 2 }), ['local', 'far'], 'in the neighbourhood beats better rated elsewhere');
+  assert.deepEqual(order({ ...base, id: 'new' }, { ...base, id: 'proven', trust: trustScore(4.8, 20, 25) }), ['proven', 'new']);
+  assert.deepEqual(order({ ...base, id: 'busy' }, { ...base, id: 'free', availability: 2 }), ['free', 'busy']);
+  assert.ok(trustScore(4.8, 30, 30) > trustScore(5, 1, 1), 'forty good reviews outweigh one perfect one');
+  assert.equal(trustScore(null, 0, 0), 4.2, 'no reviews yet: the neutral middle, never an invented rating');
+  assert.equal(localness(true, 3, true), 2);
+  assert.equal(localness(false, 6, true), 1);
+  assert.equal(localness(false, 25, true), 0);
+  assert.equal(localness(true, null, false), 0, 'no place chosen: no one is local');
+  const pros = [
+    { id: 'lead', name: 'Ama', bio: 'Plumber', services: ['plumbing'], baseArea: 'Osu', areas: ['Osu'] },
+    { id: 'side', name: 'Yaw', bio: 'Handyman', services: ['maintenance', 'plumbing'], baseArea: 'Osu', areas: ['Osu'] },
+  ];
+  assert.deepEqual(rankWorkers(pros, readQuery('leaking pipes')).map((r) => [r.worker.id, r.tier]), [['lead', 2], ['side', 1]]);
+  assert.equal(rankWorkers(pros, readQuery('Ama')).find((r) => r.worker.id === 'lead').tier, 3, 'named pros come first');
+});
+
+test('searches are kept without personal details', () => {
+  assert.equal(anonymizeQuery('  Leaking PIPE call me 024 123 4567 '), 'leaking pipe call me');
+  assert.equal(anonymizeQuery('plumber ama@example.com'), 'plumber');
+  assert.equal(anonymizeQuery('+233241234567 tiler'), 'tiler');
+  assert.equal(anonymizeQuery('2 bedroom deep clean'), '2 bedroom deep clean', 'small numbers stay');
+  assert.equal(anonymizeQuery('x'.repeat(200)).length, 120);
+  assert.equal(cityOf('Kumasi – Ahodwo'), 'Kumasi');
+  assert.equal(cityOf('Tema Comm. 25'), 'Tema');
+  assert.equal(cityOf('Ashaiman'), 'Tema');
+  assert.equal(cityOf('East Legon'), 'Accra');
 });

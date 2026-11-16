@@ -122,6 +122,43 @@ try {
   await page.waitForURL(/\/book\/w_kwame\?service=tiling/);
   console.log('PASS Standalone Map navigation, 2 km radius enforcement, circular profile markers, map search, details card and booking flow');
 
+  // Search: suggestions as you type, chosen with the keyboard; the context line; never a dead end;
+  // the full-screen sheet on phones; and the searches admins see, kept without personal details.
+  await visit('/');
+  const need = page.locator('#home-need');
+  await need.click();
+  const suggestions = page.getByRole('listbox');
+  await suggestions.getByRole('option', { name: /Leaking pipes/ }).waitFor();
+  await need.fill('overgrown edges');
+  await suggestions.getByRole('option', { name: /^Gardening and landscaping/ }).waitFor();
+  assert.ok(await suggestions.getByRole('group', { name: 'Verified pros' }).getByRole('option').count() >= 1, 'Verified pros are suggested');
+  await need.press('ArrowDown');
+  assert.equal(await need.getAttribute('aria-activedescendant'), 'home-need-suggestions-0');
+  await need.press('Enter');
+  await page.waitForURL(/\/search\?q=overgrown\+edges&service=gardening/);
+  await page.locator('.search-match-title').getByText(/^Showing gardeners for “overgrown edges”/).waitFor();
+  await visit('/search?q=skimming&area=Kumasi+%E2%80%93+Asokwa');
+  await page.getByRole('heading', { name: 'No painters in Kumasi – Asokwa yet.' }).waitFor();
+  await page.waitForTimeout(1500); // the search settles and is counted
+  await page.getByRole('button', { name: 'Expand to nearby areas in Kumasi' }).click();
+  await page.locator('.pro-grid .pro-card').first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit('/search');
+  await page.locator('#search-input').click();
+  const sheet = page.getByRole('dialog', { name: /Describe the job/ });
+  await sheet.waitFor();
+  await page.locator('#search-input-sheet').fill('socket sparking');
+  await sheet.getByRole('option', { name: /^Electrical services/ }).click();
+  await page.waitForURL(/service=electrical/);
+  assert.equal(await sheet.count(), 0, 'The sheet closes once a service is chosen');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await role('admin');
+  await visit('/admin/insights');
+  const demand = page.locator('#searches');
+  await demand.getByRole('heading', { name: 'Where more pros are needed' }).waitFor();
+  assert.ok(await demand.getByRole('list', { name: 'Searches with no pros' }).getByText('skimming', { exact: true }).isVisible(), 'The empty search shows where pros are needed');
+  console.log('PASS Search suggestions by keyboard, the context line, recovery from no results, the phone sheet, and search demand for admins');
+
   const routes = {
     pro: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
     admin: ['/admin', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],

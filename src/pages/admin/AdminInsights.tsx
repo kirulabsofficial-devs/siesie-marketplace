@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { ArrowsClockwiseIcon, BellRingingIcon, LifebuoyIcon, PhoneIcon, StarIcon, ThumbsUpIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, BellRingingIcon, LifebuoyIcon, MagnifyingGlassIcon, PhoneIcon, StarIcon, ThumbsUpIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { TAGS } from "../../../supabase/functions/_shared/assistant";
 import { BRAND, SERVICES } from "../../config";
 import { findCustomer, findJob, findWorker, resolveSupportCase, useDb } from "../../data/store";
 import type { FeedbackTag, SupportCase } from "../../data/types";
 import { Button, Dialog, EmptyState, Field, PageHeader, StatCard } from "../../components/ui";
 import { useAction } from "../../components/Toast";
+import { searchInsights, type SearchInsights } from "../../data/searchLog";
 import { computeInsights, INACTIVE_DAYS, type FollowUp, type Likelihood } from "../../lib/insights";
 import { ago, money } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
@@ -208,8 +209,76 @@ export function AdminInsights() {
         )}
       </section>
 
+      <SearchDemand />
+
       <ResolveDialog supportCase={resolving} onClose={() => setResolving(null)} />
     </div>
+  );
+}
+
+/**
+ * What customers search for, kept without names or accounts: the commonest searches, the ones no
+ * verified pro answered (where to recruit), demand by trade, and neighbourhoods that came up empty.
+ */
+function SearchDemand() {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<SearchInsights | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let current = true;
+    setError("");
+    searchInsights(days).then((d) => { if (current) setData(d); }, (e) => { if (current) setError(e instanceof Error ? e.message : "Searches couldn't be loaded."); });
+    return () => { current = false; };
+  }, [days]);
+  const bars = <T,>(list: T[], name: (x: T) => string, value: (x: T) => number, detail: (x: T) => string, key: (x: T) => string = name) => {
+    const max = Math.max(1, ...list.map(value));
+    return list.map((x) => ({ key: key(x), name: name(x), value: value(x), max, detail: detail(x) }));
+  };
+  const share = data && data.total ? Math.round((data.zero / data.total) * 100) : 0;
+  return (
+    <section id="searches" className="mt-8 scroll-mt-24" aria-labelledby="searches-h">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="searches-h" className="display-narrow mb-1 text-xl">What customers search for</h2>
+          <p className="text-sm text-ink-soft">
+            {data ? `${data.total} search${data.total === 1 ? "" : "es"} in the last ${data.days} days${data.total ? ` · ${share}% found no verified pro` : ""}. ` : ""}
+            Kept without names, accounts or phone numbers.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-bold text-ink">Period
+          <select className="field !min-h-10 !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {[7, 30, 90].map((d) => <option key={d} value={d}>Last {d} days</option>)}
+          </select>
+        </label>
+      </div>
+      {error ? <p role="alert" className="rounded-xl bg-kiln-wash px-4 py-3 text-sm font-semibold text-kiln-deep">{error}</p>
+        : !data ? <p className="text-sm text-ink-soft" role="status">Loading searches…</p>
+        : data.total === 0 ? <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No searches yet." body="When customers search from the home page or Explore, the commonest searches and the ones no pro answered show here." />
+        : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="surface-flat p-4 sm:p-5" aria-labelledby="top-searches-h">
+              <h3 id="top-searches-h" className="display-narrow text-lg">Top searches</h3>
+              <p className="mt-1 text-sm text-ink-soft">The words customers typed most, and the trade they matched.</p>
+              <BarList label="Top searches" rows={bars(data.queries, (q) => q.query, (q) => q.count, (q) => [q.service ? SERVICES[q.service].label : "", q.zero ? `${q.zero} found none` : ""].filter(Boolean).join(" · "))} />
+            </section>
+            <section className="surface-flat p-4 sm:p-5" aria-labelledby="unmet-h">
+              <h3 id="unmet-h" className="display-narrow text-lg">Where more pros are needed</h3>
+              <p className="mt-1 text-sm text-ink-soft">Searches that found no verified pro, with the trade and neighbourhood.</p>
+              {data.unmet.length === 0 ? <p className="mt-3 text-sm text-ink-soft">Every search found at least one pro.</p>
+                : <BarList label="Searches with no pros" rows={bars(data.unmet, (u) => u.query ?? (u.service ? SERVICES[u.service].label : "Browsing"), (u) => u.count, (u) => [u.service ? SERVICES[u.service].label : "", u.area ?? ""].filter(Boolean).join(" · "), (u) => JSON.stringify([u.query, u.service, u.area]))} />}
+            </section>
+            <section className="surface-flat p-4 sm:p-5" aria-labelledby="demand-h">
+              <h3 id="demand-h" className="display-narrow text-lg">Demand by trade</h3>
+              <BarList label="Searches by trade" rows={bars(data.services, (s) => SERVICES[s.service]?.label ?? s.service, (s) => s.count, (s) => (s.zero ? `${s.zero} found none` : ""))} />
+            </section>
+            <section className="surface-flat p-4 sm:p-5" aria-labelledby="empty-areas-h">
+              <h3 id="empty-areas-h" className="display-narrow text-lg">Neighbourhoods with no pros found</h3>
+              {data.areas.length === 0 ? <p className="mt-3 text-sm text-ink-soft">No neighbourhood came up empty.</p>
+                : <BarList label="Neighbourhoods where searches found no pros" rows={bars(data.areas, (a) => a.area, (a) => a.count, () => "")} />}
+            </section>
+          </div>
+        )}
+    </section>
   );
 }
 

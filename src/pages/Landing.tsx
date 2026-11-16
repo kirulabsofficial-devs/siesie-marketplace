@@ -14,6 +14,7 @@ import { detectLocation, setManualLocation, useGeoState, workerCoversLocation, w
 import { useTitle } from "../lib/hooks";
 import { readQuery } from "../lib/serviceSearch";
 import { pluralWorker } from "../components/SearchMatch";
+import { SearchCombobox } from "../components/SearchCombobox";
 import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 
@@ -84,13 +85,14 @@ function HomeHero() {
     if (location?.area && !area) setArea(location.area);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location?.area]);
-  const search = (event: React.FormEvent) => {
-    event.preventDefault();
+  const go = (text: string, service: ServiceId | null = null) => {
     const params = new URLSearchParams();
-    if (need.trim()) params.set("q", need.trim());
+    if (text.trim()) params.set("q", text.trim());
+    if (service) params.set("service", service);
     if (area) params.set("area", area);
     navigate(`/search${params.size ? `?${params}` : ""}`);
   };
+  const search = (event: React.FormEvent) => { event.preventDefault(); go(need); };
   const locate = async () => {
     const loc = await detectLocation();
     if (loc) setArea(loc.area);
@@ -111,20 +113,23 @@ function HomeHero() {
         </div>
 
         <form className="hero-search" onSubmit={search} role="search" aria-label="Find a pro">
-          <div className="hero-field">
-            <span className="hero-field-row">
-              <label className="hero-field-label" htmlFor="home-need">What needs doing?</label>
-              {/* The trade the words point to, as they're typed. */}
-              <span className="hero-match" aria-live="polite">
-                {hint ? <><ServiceIcon service={hint} size={18} />{pluralWorker(hint)}</> : reading.ambiguous ? `${reading.candidates.length} trades fit` : ""}
-              </span>
-            </span>
-            <span className="hero-field-control">
-              <MagnifyingGlassIcon size={20} aria-hidden />
-              <input id="home-need" type="text" inputMode="search" enterKeyHint="search" autoComplete="off" maxLength={120} value={need} onChange={(e) => setNeed(e.target.value)}
-                placeholder="Leaking pipe, sparking socket, overgrown grass…" />
-            </span>
-          </div>
+          <SearchCombobox id="home-need" label="What needs doing?" value={need} onChange={setNeed} area={area || null}
+            placeholder="Leaking pipe, sparking socket, overgrown grass…" onSearch={(text) => go(text)} onService={(s, text) => go(text, s)}
+            field={(input) => (
+              <div className="hero-field">
+                <span className="hero-field-row">
+                  <label className="hero-field-label" htmlFor="home-need">What needs doing?</label>
+                  {/* The trade the words point to, as they're typed. */}
+                  <span className="hero-match" aria-hidden>
+                    {hint ? <><ServiceIcon service={hint} size={18} />{pluralWorker(hint)}</> : reading.ambiguous ? `${reading.candidates.length} trades fit` : ""}
+                  </span>
+                </span>
+                <span className="hero-field-control">
+                  <MagnifyingGlassIcon size={20} aria-hidden />
+                  {input}
+                </span>
+              </div>
+            )} />
           <div className="hero-field">
             <span className="hero-field-row">
               <label className="hero-field-label" htmlFor="home-area">Neighbourhood</label>

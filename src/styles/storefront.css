@@ -91,6 +91,7 @@
 .hero-proof small { display: block; font-size: 12px; color: #4a524c; }
 
 .hero-search { grid-column: 1 / -1; position: relative; z-index: 1; display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 18px; padding: 8px; border-radius: 20px; background: var(--color-tile); color: var(--color-ink); box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.5); animation: rise var(--dur-sheet) var(--ease-set) 140ms backwards; }
+.hero-search > .sx { display: grid; }
 .hero-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 14px 6px; border-radius: 14px; background: var(--color-tile-dim); border: 1px solid var(--color-line); transition: border-color var(--dur-quick) var(--ease-swift), box-shadow var(--dur-quick) var(--ease-swift); }
 .hero-field:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
 .hero-field-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--color-ink-soft); }
@@ -382,6 +383,8 @@
 .discovery-map-link svg { color: var(--color-brand); }
 .discovery-controls { position: sticky; top: calc(64px + 8px); z-index: 20; display: flex; gap: 8px; padding: 8px; margin-inline: -8px; border-radius: 22px; transition: background-color var(--dur-quick) var(--ease-swift), box-shadow var(--dur-quick) var(--ease-swift); }
 .discovery-controls.is-stuck { background: color-mix(in srgb, var(--color-canvas) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--color-line); }
+.discovery-search-wrap { flex: 1; min-width: 0; }
+.discovery-search-wrap .discovery-search { width: 100%; }
 .discovery-search { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; padding: 4px 4px 4px 16px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile); transition: border-color var(--dur-quick) var(--ease-swift), box-shadow var(--dur-quick) var(--ease-swift); }
 .discovery-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
 .discovery-search > svg { color: var(--color-ink-faint); flex-shrink: 0; }

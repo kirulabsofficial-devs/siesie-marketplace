@@ -306,21 +306,63 @@ a.account-row:hover { background: var(--color-tile-dim); }
 .book-again-note { display: flex; align-items: flex-start; gap: 8px; max-width: 40rem; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--color-brand-wash); color: var(--color-ink-mid); font-size: 15px; }
 .book-again-note svg { flex-shrink: 0; margin-top: 2px; color: var(--color-brand); }
 
-/* What a typed search was read as: the matched trade, why, and the other trades it could mean. */
-.search-match { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 14px; border: 1px solid var(--color-brand-edge); border-radius: 18px; background: var(--color-brand-wash); }
-.search-match.is-choice { border-color: var(--color-ochre); background: var(--color-ochre-wash); }
-.search-match.is-plain { border-color: var(--color-line); background: var(--color-tile); }
-.search-match-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: var(--color-tile); }
+/* What a typed search was read as: one editorial line, the matched trade, why, and the
+   other trades it could mean as plain text links. No boxes, no pills. */
+.search-match { display: flex; align-items: flex-start; gap: 12px; padding: 2px 0 14px; border-bottom: 1px solid var(--color-line); }
+.search-match-icon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; }
 .search-match-text { flex: 1; min-width: 0; }
-.search-match-title { font-weight: 700; color: var(--color-ink); overflow-wrap: anywhere; }
-.search-match-why { margin-top: 2px; font-size: 13px; color: var(--color-ink-mid); overflow-wrap: anywhere; }
-.search-match-alt { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--color-ink-soft); }
-.search-match-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.search-match.is-choice .search-match-options { margin-top: 10px; }
-.search-match-option { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 8px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile); color: var(--color-ink); font-size: 13px; font-weight: 700; transition: border-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
-.search-match-option:hover { border-color: var(--color-brand); color: var(--color-brand); }
-.search-match-clear { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; margin: -4px -4px 0 0; border-radius: 999px; color: var(--color-ink-soft); }
-.search-match-clear:hover { background: var(--color-tile); color: var(--color-ink); }
+.search-match-title { font-family: var(--font-display); font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; color: var(--color-ink); overflow-wrap: anywhere; }
+.search-match-why { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; font-size: 14px; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.search-match-why .dot { width: 3px; height: 3px; border-radius: 999px; background: currentColor; opacity: .6; }
+.search-match-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 8px; font-size: 14px; color: var(--color-ink-soft); }
+.search-match-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 700; color: var(--color-brand); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.search-match-link:hover { text-decoration-color: currentColor; }
+.search-match-clear { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-height: 36px; padding: 0 2px; font-size: 14px; font-weight: 700; color: var(--color-ink-soft); }
+.search-match-clear:hover { color: var(--color-ink); text-decoration: underline; }
+
+/* Search suggestions: a dropdown on wide screens, a full-screen sheet on phones. */
+.sx { position: relative; min-width: 0; }
+.sx-pop { position: fixed; z-index: 55; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-tile); color: var(--color-ink); box-shadow: var(--shadow-lift); }
+.sx-group + .sx-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--color-line); }
+.sx-group-label { padding: 8px 10px 4px; font-size: 12px; font-weight: 700; letter-spacing: .03em; color: var(--color-ink-faint); }
+.sx-option { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border-radius: 10px; cursor: pointer; color: var(--color-ink); }
+.sx-option.is-active { background: var(--color-tile-dim); box-shadow: inset 3px 0 0 var(--color-brand); }
+.sx-icon, .sx-glyph { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; }
+.sx-glyph { color: var(--color-ink-faint); }
+.sx-text { display: grid; flex: 1; min-width: 0; }
+.sx-text strong { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.sx-text strong svg { flex-shrink: 0; color: var(--color-brand); }
+.sx-text small { overflow: hidden; font-size: 13px; line-height: 1.35; color: var(--color-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.sx-meta { flex-shrink: 0; font-size: 12px; line-height: 1.3; color: var(--color-ink-faint); text-align: right; }
+.sx-meta small { display: block; font-size: 12px; }
+.sx-meta .figure { display: block; font-size: 14px; font-weight: 700; color: var(--color-ink); }
+.sx-meta.is-link { font-size: 13px; font-weight: 700; color: var(--color-brand); }
+@media (max-width: 400px) { .sx-meta.is-link { display: none; } }
+
+.sx-sheet { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; height: 100dvh; background: var(--color-canvas); color: var(--color-ink); }
+/* The sheet is opaque from its first frame; only the suggestions ease in. */
+.sx-sheet-body { animation: sx-in var(--dur-quick) var(--ease-swift); }
+@keyframes sx-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .sx-sheet-body { animation: none; } }
+.sx-sheet-bar { display: flex; align-items: center; gap: 4px; padding: max(10px, env(safe-area-inset-top)) 12px 10px 4px; border-bottom: 1px solid var(--color-line); background: var(--color-canvas); }
+.sx-sheet-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 999px; color: var(--color-ink); }
+.sx-sheet-back:focus-visible, .sx-sheet-clear:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.sx-sheet-field { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; padding: 0 4px 0 14px; border: 1px solid var(--color-brand); border-radius: 12px; background: var(--color-tile); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent); }
+.sx-sheet-field > svg { flex-shrink: 0; color: var(--color-ink-faint); }
+.sx-sheet-field input { flex: 1; min-width: 0; min-height: 46px; background: transparent; font-size: 16px; color: var(--color-ink); }
+.sx-sheet-field input:focus-visible { outline: none; }
+.sx-sheet-clear { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 999px; color: var(--color-ink-soft); }
+.sx-sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px max(16px, env(safe-area-inset-bottom)); }
+.sx-sheet .sx-option { min-height: 56px; }
+
+/* No pros for a search: never a dead end. */
+.search-recovery { display: grid; justify-items: start; gap: 10px; padding: 28px 0 8px; }
+.search-recovery > svg { color: var(--color-ink-faint); }
+.search-recovery h3 { font-family: var(--font-display); font-size: 22px; font-weight: 650; line-height: 1.2; letter-spacing: -.015em; color: var(--color-ink); }
+.search-recovery p { max-width: 46ch; font-size: 15px; line-height: 1.55; color: var(--color-ink-mid); }
+.search-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 6px; }
+.search-recovery-try { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 14px; color: var(--color-ink-soft); }
+
 .profile-quote-need { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--color-brand-wash); color: var(--color-ink); font-size: 14px; font-weight: 700; }
 .profile-quote-need span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-brand); }
 

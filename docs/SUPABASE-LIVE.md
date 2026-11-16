@@ -317,6 +317,12 @@ Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`
 
 `/waitlist` shows the waitlist page in either mode, so admins can preview it while Siesie is live.
 
+## 12. Search suggestions and search demand
+
+**Matching happens in the browser.** The snapshot already holds every verified pro, so `src/lib/serviceSearch.ts` reads the words (stems, synonyms and Ghanaian terms for all 20 services, common misspellings, unfinished words completed as they're typed) and ranks pros with no round trip: suggestions keep up with typing on a slow connection. Order for "Best match": how well the pro fits the words (named, leads with the trade, offers it on the side, profile mentions it), then the neighbourhood, then trust from real reviews and finished jobs, then who is free today. No rating is ever invented: a pro without reviews sits at a neutral middle for ordering only. A server-side search (`pg_trgm`, full-text, embeddings) is only worth adding once the snapshot stops carrying every pro.
+
+**Search demand** (`202611190001_search_logs`). Each settled search on Explore, and each pro chosen from the suggestions, adds one anonymous row to `siesie_search_logs` through `siesie_log_search()`: the words in lower case with email addresses and phone or account numbers removed (by the browser and again by the database), the matched service, the neighbourhood and how many pros were shown. No account, IP address or device is kept. The table has RLS on and no grants; anyone may call the function, which drops anything malformed, accepts at most 240 rows a minute in total, and deletes rows older than 180 days. Only admins can read the totals, through `siesie_search_insights(days)`, shown under **Admin → Customer insights → What customers search for**: top searches, searches no pro answered (where to recruit), demand by trade, and neighbourhoods that came up empty.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

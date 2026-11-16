@@ -34,6 +34,12 @@ export function workerCoverPhoto(worker: Worker): string | undefined {
  * A pro in search results. `service` is the trade the search matched (shown instead of their
  * main one) and `need` the customer's words: both travel to the profile and on into the request.
  */
+/** A pro's profile, carrying the matched service and the customer's words on into the request. */
+export function proProfileHref(worker: Pick<Worker, "id" | "services">, service: ServiceId, need?: string) {
+  const context = new URLSearchParams({ ...(service !== worker.services[0] || need ? { service } : {}), ...(need ? { need } : {}) });
+  return `/workers/${worker.id}${context.size ? `?${context}` : ""}`;
+}
+
 export function ProCard({ worker, rating, reviews, distanceKm, service: matched, need }: { worker: Worker; rating: number | null; reviews: number; distanceKm?: number | null; service?: ServiceId | null; need?: string }) {
   const { location } = useGeoState();
   const service = matched && worker.services.includes(matched) ? matched : worker.services[0];
@@ -41,8 +47,7 @@ export function ProCard({ worker, rating, reviews, distanceKm, service: matched,
   const photo = photoFailed ? undefined : workerCoverPhoto(worker);
   const resolvedDistance = distanceKm !== undefined ? distanceKm : location ? workerDistanceKm(worker, location) : null;
   const distText = formatDistance(resolvedDistance);
-  const context = new URLSearchParams({ ...(service !== worker.services[0] || need ? { service } : {}), ...(need ? { need } : {}) });
-  const profile = `/workers/${worker.id}${context.size ? `?${context}` : ""}`;
+  const profile = proProfileHref(worker, service, need);
   return (
     <article className="pro-card">
       <div className="pro-card-photo">
