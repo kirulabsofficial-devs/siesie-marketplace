@@ -4,7 +4,7 @@
 
 - **Database:** `202611200001_profile_photos_signup` applied in one transaction after a read-only check that its new objects didn't exist. Verified afterwards: the photo-visibility helper (not callable directly), the three avatar storage policies, the updated file-read check, profile update, pro view and snapshot, the sign-up phone check with the waitlist gate kept, the existing customer photo untouched, the mode still waitlist.
 - **Frontend:** pushed straight after, with the security headers in `vercel.json`.
-- **Still to do, Supabase Auth settings:** run `npm run supabase:auth` (dry run) then `npm run supabase:auth -- --apply` once `SUPABASE_ACCESS_TOKEN` is in `.env`; or set them by hand (SUPABASE-LIVE.md section 13).
+- **Supabase Auth settings:** password rules set on 16 November 2026 (10+ characters, lower and upper case, a digit) with `npm run supabase:auth -- --apply`; email confirmation, secure email change and refresh-token rotation were already on. CAPTCHA, leaked-password checks and per-account lockouts are not set up (see SUPABASE-LIVE.md section 13).
 
 Details in [SUPABASE-LIVE.md section 13](SUPABASE-LIVE.md#13-profile-photos-and-sign-in-security).
 
