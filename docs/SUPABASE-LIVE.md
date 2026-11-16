@@ -323,6 +323,36 @@ Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`
 
 **Search demand** (`202611190001_search_logs`). Each settled search on Explore, and each pro chosen from the suggestions, adds one anonymous row to `siesie_search_logs` through `siesie_log_search()`: the words in lower case with email addresses and phone or account numbers removed (by the browser and again by the database), the matched service, the neighbourhood and how many pros were shown. No account, IP address or device is kept. The table has RLS on and no grants; anyone may call the function, which drops anything malformed, accepts at most 240 rows a minute in total, and deletes rows older than 180 days. Only admins can read the totals, through `siesie_search_insights(days)`, shown under **Admin → Customer insights → What customers search for**: top searches, searches no pro answered (where to recruit), demand by trade, and neighbourhoods that came up empty.
 
+## 13. Profile photos, and sign-in security
+
+**Profile photos** (`202611200001_profile_photos_signup`). Customers set theirs on Account and professionals on Your profile, with the same control (`src/components/ProfilePhoto.tsx`). Only JPEG, PNG or WebP under 5 MB is accepted; the browser re-draws the photo as a small square JPEG, which also drops EXIF data such as location, and both storage buckets enforce the same types and size. The old file is deleted when a photo is replaced or removed.
+
+- A customer's photo lives in the private bucket (`<id>/avatar/`) and is seen only by them, admins, and the pros they have a booking or a conversation with (`siesie_private.can_see_avatar`, used by the snapshot and the storage read policy).
+- A professional's photo lives in the public bucket (`<id>/avatar/`), like their portfolio, because their profile is public.
+- `siesie_update_profile` accepts a photo only if it is the person's own upload in the right bucket; pros can change only their photo there.
+- Chat shows the photos in the conversation list, the thread header and the new-message picker; anyone without one shows initials.
+
+**Sign-in security.** Signing in, signing up and password resets go from the browser straight to Supabase Auth, so the guards that stop a determined script are Supabase Auth settings, not app code:
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| Password rules | 10+ characters, lower and upper case, a digit | `npm run supabase:auth -- --apply`, or Authentication → Providers → Email |
+| Confirm email | On (sign-up then answers the same whether or not an address is registered) | same |
+| Secure email change | On | same |
+| Refresh token rotation | On, 10-second reuse window | same |
+| Per-address rate limits | Supabase defaults (sign-in and sign-up: 30 per 5 minutes per address). Mobile networks in Ghana put many people behind one address, so tighter limits would lock out real customers. | Authentication → Rate limits |
+| CAPTCHA (Cloudflare Turnstile) | Off until a site key and secret exist; then add the site key to the app and the secret in Authentication → Attack protection | not set up yet |
+| Leaked-password check | Recommended; needs a paid Supabase plan | Authentication → Attack protection |
+| Per-account lockout | Needs the Password Verification hook (Teams plan and above) | not available on the current plan |
+
+`npm run supabase:auth` reads the current values and shows what it would change; `-- --apply` changes them. It needs `SUPABASE_ACCESS_TOKEN` in `.env` (dashboard → Account → Access tokens) and prints no secrets.
+
+In the app (`src/lib/authSecurity.ts`, `src/pages/LiveLogin.tsx`): the same password rules before anything is sent, emails normalised and checked, names stripped of control characters and angle brackets, a failed login always says "Invalid email or password", a failed sign-up never says an address is taken, a wait that grows after three failed logins in a browser (15 seconds, doubling, up to 5 minutes), a hidden honeypot field (filled in only by bots, which then get a normal-looking answer and nothing is sent), and a minimum time to fill the form. These slow people and simple bots; the Supabase settings above stop scripts that skip the page.
+
+The database checks every new account whatever sent it (`siesie_private.new_account`): the name and area are cleaned, a phone number must be a Ghana mobile number, and nobody can sign up as an admin.
+
+**Sessions.** Supabase keeps the session in the browser and sends the access token in an `Authorization` header, never in a cookie, so cross-site request forgery doesn't apply. Access tokens last an hour and refresh tokens rotate. Keeping tokens in HttpOnly cookies would need a server of our own in front of Supabase; the site is static. The response headers (`vercel.json`) forbid framing the site, MIME sniffing and cross-site referrers, and limit camera, microphone and location to Siesie itself; Vercel adds HSTS.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.

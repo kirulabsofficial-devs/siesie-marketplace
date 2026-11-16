@@ -337,6 +337,11 @@ try {
   await customerPage.getByLabel('Your name',{exact:true}).fill('New Customer');
   await customerPage.getByLabel('Phone number',{exact:true}).fill('0241234567');
   await customerPage.getByLabel('Your area',{exact:true}).selectOption('East Legon');
+  // A guessable password is turned down before anything is sent; a strong one goes through.
+  await customerPage.getByRole('button',{name:'Create account',exact:true}).click();
+  await customerPage.getByRole('alert').filter({hasText:'That password is easy to guess.'}).waitFor();
+  await customerPage.screenshot({path:'test-results/live-signup-password.png',fullPage:true});
+  await customerPage.getByLabel('Password',{exact:true}).fill('Kente-Sunrise-2026');
   await customerPage.getByRole('button',{name:'Create account',exact:true}).click();
   await customerPage.waitForURL(base+'/jobs');
   await customerPage.getByText('No bookings yet.',{exact:true}).waitFor();
@@ -469,7 +474,7 @@ try {
   await guestPage.goto(base+'/login');
   await guestPage.getByRole('button',{name:'Invited to the team? Create your account',exact:true}).click();
   await guestPage.getByLabel('Email address',{exact:true}).fill('stranger@example.test');
-  await guestPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
+  await guestPage.getByLabel('Password',{exact:true}).fill('Kente-Sunrise-2026');
   await guestPage.getByLabel('Your name',{exact:true}).fill('Random Stranger');
   await guestPage.getByLabel('Phone number',{exact:true}).fill('0241234500');
   await guestPage.getByLabel('Your area',{exact:true}).selectOption('Osu');
@@ -482,6 +487,14 @@ try {
   await adminPage.getByRole('button',{name:'Give early access',exact:true}).click();
   await adminPage.locator('.availability-team').getByText('Test Customer').waitFor();
   await guestPage.goto(base+'/login');
+  await guestPage.getByLabel('Email address',{exact:true}).fill('customer@example.test');
+  // A wrong password and an unknown address get the same answer.
+  await guestPage.getByLabel('Password',{exact:true}).fill('Not-The-Password-1');
+  await guestPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await guestPage.getByRole('alert').filter({hasText:/^Invalid email or password\.$/}).waitFor();
+  await guestPage.getByLabel('Email address',{exact:true}).fill('nobody@example.test');
+  await guestPage.getByRole('button',{name:'Log in',exact:true}).click();
+  await guestPage.getByRole('alert').filter({hasText:/^Invalid email or password\.$/}).waitFor();
   await guestPage.getByLabel('Email address',{exact:true}).fill('customer@example.test');
   await guestPage.getByLabel('Password',{exact:true}).fill('TestPassword123!');
   await guestPage.getByRole('button',{name:'Log in',exact:true}).click();

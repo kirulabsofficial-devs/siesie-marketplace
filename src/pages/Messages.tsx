@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, ChecksIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PhoneIcon, PhoneIncomingIcon, PhoneOutgoingIcon, PhoneXIcon, PlusIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { Avatar, Dialog, StatusPill } from "../components/ui";
-import { escrowState, useDb } from "../data/store";
+import { escrowState, findCustomer, findWorker, useDb } from "../data/store";
+import type { Db } from "../data/types";
 import type { Job } from "../data/types";
 import { ESCROW_LABEL } from "../components/MoneyTrack";
 import { money, date as shortDate } from "../lib/format";
@@ -15,6 +16,9 @@ import { AssistantThreadView, SiesieAvatar, SiesieVerified } from "../components
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const date = (value: string) => new Date(value).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+
+/** Someone's profile photo, if they have one and you may see it; the Avatar shows their initials otherwise. */
+const photoIn = (d: Db, id?: string) => (id ? findWorker(d, id)?.avatar ?? findCustomer(d, id)?.avatar : undefined);
 
 export function Messages() {
   const db = useDb((d) => d);
@@ -52,6 +56,7 @@ export function Messages() {
     };
   }, []);
   const peerFor = (c: Conversation) => c.peer;
+  const photoOf = useDb((d) => (id?: string) => photoIn(d, id));
   const peer = conversation && peerFor(conversation);
   const [opening, setOpening] = useState(false);
   const open = async (peerId: string) => {
@@ -91,7 +96,7 @@ export function Messages() {
           const last = c.lastMessage;
           const unread = unreadIn(c, session.userId);
           return <Link key={c.id} to={`${base}/${c.id}`} className={cn("chat-list-item", c.id === id && "selected")} aria-current={c.id === id ? "page" : undefined}>
-            <Avatar name={person?.name || "Member"} size="sm" />
+            <Avatar name={person?.name || "Member"} src={photoOf(person?.id)} size="sm" />
             <span className="chat-list-copy"><span className="chat-list-name">{person?.name || "Member"}</span><span className="chat-preview">{last ? `${last.senderId === session.userId ? "You: " : ""}${last.body}` : "Say hello and discuss the details"}</span></span>
             <span className="chat-list-meta"><time dateTime={last?.createdAt || c.createdAt}>{last ? new Date(last.createdAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "New"}</time>{unread > 0 && <span className="chat-unread">{unread}<span className="sr-only"> unread messages</span></span>}</span>
           </Link>;
@@ -118,7 +123,7 @@ export function Messages() {
       {error && <p role="alert" className="chat-error">{error}</p>}
       <div className="chat-contacts">
         {contacts.filter((p) => p.name.toLowerCase().includes(contactSearch.toLowerCase())).map((p) => <button key={p.id} disabled={opening} onClick={() => void open(p.id)}>
-          <Avatar name={p.name} size="sm" /><span><strong>{p.name}</strong><small>{p.services.length ? p.services.join(" · ") : p.area}</small></span><ArrowUpRightIcon size={17} aria-hidden />
+          <Avatar name={p.name} src={photoOf(p.id)} size="sm" /><span><strong>{p.name}</strong><small>{p.services.length ? p.services.join(" · ") : p.area}</small></span><ArrowUpRightIcon size={17} aria-hidden />
         </button>)}
         {!contacts.some((p) => p.name.toLowerCase().includes(contactSearch.toLowerCase())) && <p className="chat-no-results">{contacts.length ? "No matching contacts." : "Your customers will appear here when you receive a job request."}</p>}
       </div>
@@ -131,6 +136,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
 }) {
   const callState = useCallState();
   const calls = useCallHistory(conversation.id);
+  const peerPhoto = useDb((d) => photoIn(d, peer.id));
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const log = useRef<HTMLDivElement>(null);
@@ -174,7 +180,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   return <section className="chat-thread" aria-label={`Conversation with ${peer.name}`}>
     <header className="chat-thread-header">
       <Link to={base} className="chat-icon-button chat-back" aria-label="Back to messages"><ArrowLeftIcon size={20} /></Link>
-      <Avatar name={peer.name} size="sm" /><div className="chat-peer"><h2>{peer.name}</h2><p>{customer ? "Your service pro" : "Your customer"}</p></div>
+      <Avatar name={peer.name} src={peerPhoto} size="sm" /><div className="chat-peer"><h2>{peer.name}</h2><p>{customer ? "Your service pro" : "Your customer"}</p></div>
       {LIVE_BACKEND && <div className="chat-call-buttons" aria-label="Call this person">
         <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "voice")} aria-label={`Voice call ${peer.name}`} title="Voice call"><PhoneIcon size={20} /></button>
         <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "video")} aria-label={`Video call ${peer.name}`} title="Video call"><VideoCameraIcon size={21} /></button>

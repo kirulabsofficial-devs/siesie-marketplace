@@ -1,17 +1,17 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { CalendarCheckIcon, CameraIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { CalendarCheckIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { findCustomer, liveAccountEmail, refreshSession, signOut, updateAccount, useDb, useSessionState } from "../data/store";
 import { LIVE_BACKEND } from "../data/runtime";
-import { Avatar, Button, EmptyState, Field, LinkButton, PageHeader, Tile } from "../components/ui";
+import { Button, EmptyState, Field, LinkButton, PageHeader, Tile } from "../components/ui";
 import { ThemeToggle } from "../components/ThemeSwitcher";
 import { CareScheduleSection, HomeTodoSection, TierCard, TrustedProsSection } from "../components/HomeCare";
 import { useToast } from "../components/Toast";
-import { squareAvatar } from "../lib/avatarImage";
+import { ProfilePhoto } from "../components/ProfilePhoto";
 import { date, phone as formatPhone } from "../lib/format";
 import { useTitle } from "../lib/hooks";
-import { AVATAR_MAX_BYTES, AVATAR_TYPES, validateAccount, type AccountErrors } from "../lib/validation";
+import { validateAccount, type AccountErrors } from "../lib/validation";
 import type { Customer } from "../data/types";
 
 /**
@@ -124,7 +124,9 @@ function CustomerAccount({ customer }: { customer: Customer }) {
     <div className="app-page max-w-2xl">
       <PageHeader title="Your account" lead="Your pros, your home to-do list, reminders and your details." />
 
-      <ProfilePhoto customer={customer} />
+      <ProfilePhoto person={customer} subtitle={customer.area || "Neighbourhood not set"}
+        note="Only you, the pros you book or message, and the Siesie team can see it; everyone else sees your initials."
+        save={(avatar) => updateAccount(customer.id, { avatar })} />
       <HomeSections />
 
       <Tile as="section" aria-labelledby="details-title" className="mt-4 p-5 sm:p-6">
@@ -209,89 +211,6 @@ function HomeSections() {
       <HomeTodoSection />
       <CareScheduleSection />
     </div>
-  );
-}
-
-/** The avatar saves as soon as it's chosen; the details form below has its own Save. */
-function ProfilePhoto({ customer }: { customer: Customer }) {
-  const toast = useToast();
-  const inputId = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"upload" | "remove" | null>(null);
-  const [error, setError] = useState("");
-  const shown = preview ?? customer.avatar;
-
-  // Only the photo is sent, so a half-typed form below never sneaks in with it.
-  const persist = (avatar: string | null) => updateAccount(customer.id, { avatar });
-
-  async function choose(file: File | undefined) {
-    setError("");
-    if (input.current) input.current.value = "";
-    if (!file) return;
-    if (!(AVATAR_TYPES as readonly string[]).includes(file.type)) { setError("Choose a JPG, PNG or WebP photo."); return; }
-    if (file.size > AVATAR_MAX_BYTES) { setError(`That photo is ${(file.size / 1024 / 1024).toFixed(1)} MB. Choose one under 5 MB.`); return; }
-    let next: string;
-    try { next = await squareAvatar(file); }
-    catch { setError("That photo couldn't be opened. Try another JPG or PNG."); return; }
-    setPreview(next);
-    setBusy("upload");
-    try {
-      await persist(next);
-      toast("Your photo is saved.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Your photo couldn't be saved. Please try again.");
-    } finally {
-      setPreview(null);
-      setBusy(null);
-    }
-  }
-
-  async function remove() {
-    setError("");
-    setBusy("remove");
-    try {
-      await persist(null);
-      toast("Photo removed.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Your photo couldn't be removed. Please try again.");
-    } finally { setBusy(null); }
-  }
-
-  return (
-    <Tile as="section" aria-labelledby="photo-title" className="p-5 sm:p-6">
-      <h2 id="photo-title" className="sr-only">Profile photo</h2>
-      <div className="flex items-center gap-4 sm:gap-5">
-        <label htmlFor={inputId} className="account-avatar" aria-label={shown ? "Change your profile photo" : "Add a profile photo"}>
-          <Avatar name={customer.name} id={customer.id} src={shown} size="2xl" className={busy ? "opacity-60" : undefined} />
-          <span className="account-avatar-badge"><CameraIcon size={16} weight="bold" /></span>
-          <input
-            ref={input}
-            id={inputId}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="sr-only"
-            disabled={!!busy}
-            aria-describedby={`${inputId}-hint${error ? ` ${inputId}-error` : ""}`}
-            onChange={(e) => void choose(e.target.files?.[0])}
-          />
-        </label>
-        <div className="min-w-0">
-          <p className="display-narrow truncate text-xl text-ink">{customer.name}</p>
-          <p className="mt-0.5 truncate text-sm text-ink-soft">{customer.area || "Neighbourhood not set"}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" busy={busy === "upload"} disabled={!!busy} onClick={() => input.current?.click()}>
-              {busy === "upload" ? "Saving…" : shown ? "Change photo" : "Add photo"}
-            </Button>
-            {customer.avatar && !preview && (
-              <Button size="sm" variant="ghost" busy={busy === "remove"} disabled={!!busy} onClick={() => void remove()}>Remove</Button>
-            )}
-          </div>
-        </div>
-      </div>
-      <p id={`${inputId}-hint`} className="mt-4 text-sm text-ink-soft">JPG, PNG or WebP, up to 5 MB. Only you and the Siesie team can see it; everyone else sees your initials.</p>
-      {error && <p id={`${inputId}-error`} role="alert" className="animate-rise mt-2 text-sm font-bold text-kiln-deep">{error}</p>}
-    </Tile>
   );
 }
 

@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CrosshairIcon } from "@phosphor-icons/react";
 import type { Photo, Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
@@ -19,7 +19,8 @@ const empty: ProfileFields = {
   payout: { type: "momo", network: "mtn", number: "", name: "" },
 };
 
-export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave: (value: WorkerProfileInput) => unknown | Promise<unknown> }) {
+/** `before` is shown as the form's first section (the profile photo, which saves on its own). */
+export function WorkerProfileForm({ worker, onSave, before }: { worker?: Worker; onSave: (value: WorkerProfileInput) => unknown | Promise<unknown>; before?: ReactNode }) {
   const [saving, setSaving] = useState(false);
   const [value, setValue] = useState<ProfileFields>(() => ({
     ...empty,
@@ -48,6 +49,7 @@ export function WorkerProfileForm({ worker, onSave }: { worker?: Worker; onSave:
       finally { setSaving(false); }
     }
   }}>
+    {before}
     <Tile className="p-5 sm:p-7">
       <h2 className="text-xl font-bold">Your work</h2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">

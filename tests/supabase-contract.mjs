@@ -270,8 +270,11 @@ try {
   await profile('customer', { name: '  Ama   Owusu ', phone: '+233 24 412 3456', area: 'Osu', avatar });
   const saved = await self();
   assert.equal(saved.name, 'Ama Owusu'); assert.equal(saved.phone, '0244123456'); assert.equal(saved.area, 'Osu'); assert.equal(saved.avatar, avatar);
-  assert.equal((await self('worker')).avatar, undefined, 'A pro never receives the customer photo path');
+  assert.equal((await self('worker')).avatar, avatar, 'A pro the customer has a booking with sees their photo');
   assert.equal((await self('admin')).avatar, avatar);
+  assert.equal((await snapshot('other')).customers.some((x) => x.id === ids.customer), false, 'Other customers never see them');
+  const canLoad = async (who) => (await as(who, "select count(*)::int as n from storage.objects where bucket_id='siesie-private' and name=$1", [avatarPath]))[0].n;
+  assert.deepEqual([await canLoad('customer'), await canLoad('worker'), await canLoad('admin'), await canLoad('other')], [1, 1, 1, 0], 'Only the owner, their pro and admins can load the file');
   await profile('customer', { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' });
   assert.equal((await self()).avatar, avatar, 'Leaving the photo out keeps it');
   await profile('customer', { area: 'Labone' });
@@ -283,13 +286,31 @@ try {
   await assert.rejects(profile('customer', { ...valid, name: 'A' }), /full name/);
   await assert.rejects(profile('customer', { ...valid, phone: '12345' }), /Ghana mobile/);
   await assert.rejects(profile('customer', { ...valid, role: 'admin' }), /Unexpected profile field/);
-  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241234567', area: 'East Legon' }), /Customer access/);
+  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241234567', area: 'East Legon' }), /Unexpected profile field/, 'Pros change only their photo here');
+  await assert.rejects(profile('admin', { avatar: null }), /Customer or professional access/);
   await assert.rejects(profile(null, valid), /permission denied/);
+  await assert.rejects(profile('customer', { ...valid, name: '<>' }), /full name/, 'Markup characters are removed before the length check');
   await profile('customer', { ...valid, avatar: null });
   assert.equal((await self()).avatar, undefined, 'null removes the photo');
   await as('customer', "delete from storage.objects where bucket_id='siesie-private' and name=$1", [avatarPath]);
   assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [avatarPath])).rows[0].n, 0, 'Owners can delete their old photo');
-  pass('Customers edit their own name, phone, area and photo; the photo must be their own upload and its path stays private');
+  // Professionals: only their photo, kept in their own folder of the public bucket, shown with their profile.
+  const proPath = `${ids.worker}/avatar/${crypto.randomUUID()}.webp`;
+  const proAvatar = `storage://siesie-portfolio/${proPath}`;
+  const proPhoto = async (who) => (await snapshot(who)).workers.find((w) => w.id === ids.worker)?.avatar;
+  await assert.rejects(as('worker', "insert into storage.objects(bucket_id,name) values('siesie-portfolio',$1)", [`${ids.customer}/avatar/forged.webp`]), /row-level security/);
+  await assert.rejects(profile('worker', { avatar: proAvatar }), /Upload your photo/, 'Only a file they uploaded');
+  await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-portfolio',$1)", [proPath]);
+  await assert.rejects(profile('worker', { avatar: `storage://siesie-private/${ids.worker}/avatar/${crypto.randomUUID()}.jpeg` }), /Upload your photo/, 'A pro photo lives in the public bucket');
+  await assert.rejects(profile('customer', { avatar: proAvatar }), /Upload your photo/, 'Nobody can use someone else\'s photo');
+  assert.equal(await proPhoto('worker'), undefined);
+  await profile('worker', { avatar: proAvatar });
+  assert.deepEqual([await proPhoto('worker'), await proPhoto('customer'), await proPhoto('admin')], [proAvatar, proAvatar, proAvatar]);
+  await profile('worker', { avatar: null });
+  assert.equal(await proPhoto('customer'), undefined, 'Removing it removes it for everyone');
+  await as('worker', "delete from storage.objects where bucket_id='siesie-portfolio' and name=$1", [proPath]);
+  assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [proPath])).rows[0].n, 0, 'Pros can delete their old photo');
+  pass('Customers edit their own name, phone, area and photo, seen only by them, their pros and admins; pros set their own public photo; each photo must be the person\'s own upload');
 
   // Siesie Assistant: a job marked done opens a check-in while the payment is held; answers arrive through the service role.
   const paidJob = (id, title) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'in_progress', JSON.stringify({
@@ -520,6 +541,11 @@ try {
   assert.ok((await snapshot(null)).workers.length > 0, 'Guests see verified pros again');
   assert.deepEqual((await platform('admin', 'overview')).audit.filter((a) => a.action === 'application_mode').map((a) => a.details.to), ['live', 'waitlist']);
   pass('Waitlist mode: the mode is public and only admins switch it (audited); guests and accounts without early access get no data and cannot book; sign-ups need an invite; anyone can join the waitlist and only admins can read it');
+  // Sign-up details from a script are cleaned; a phone number that isn't a Ghana mobile is refused; nobody signs up as an admin.
+  await assert.rejects(db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000003', 'bot@example.com', JSON.stringify({ name: 'Bot', phone: '12345', role: 'customer' })]), /Ghana mobile/);
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000004', 'kofi@example.com', JSON.stringify({ name: ' <b>Kofi</b>\u0007   Mensah ', phone: '+233 24 412 3456', area: ' Osu<script> ', role: 'admin' })]);
+  assert.deepEqual((await db.query("select role,name,phone,area from public.siesie_profiles where id='40000000-0000-4000-8000-000000000004'")).rows[0], { role: 'customer', name: 'bKofi/b Mensah', phone: '0244123456', area: 'Osuscript' });
+  pass('Sign-up details are cleaned and checked by the database, whatever sends them');
   // Search telemetry: anyone adds an anonymous search; nothing personal is kept; only admins read the totals.
   const logSearch = async (who, input) => (await as(who, 'select public.siesie_log_search($1::jsonb) as ok', [JSON.stringify(input)]))[0].ok;
   assert.equal(await logSearch(null, { query: 'Leaking pipes call 024 123 4567 ama@example.com', service: 'plumbing', area: 'Osu', results: 3 }), true);

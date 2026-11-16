@@ -25,12 +25,14 @@
     "test:e2e": "npm run build && node tests/e2e.mjs",
     "test:vercel": "npm run build:vercel && node tests/vercel-prototype.mjs",
     "test": "npm run test:consistency && npm run test:api && npm run test:e2e",
-    "test:fast": "npm run typecheck && npm run test:consistency && npm run test:assistant && npm run test:search && npm run test:api && npm run test:supabase && npm run test:payments",
+    "test:fast": "npm run typecheck && npm run test:consistency && npm run test:assistant && npm run test:search && npm run test:auth && npm run test:api && npm run test:supabase && npm run test:payments",
     "db:seed-fixture": "node scripts/seed-fixture.mjs",
     "test:marketplace": "node tests/marketplace-regression.mjs",
     "email:assets": "node scripts/build-email-assets.mjs",
     "email:preview": "node scripts/preview-emails.mjs --shots",
-    "email:auth": "node scripts/build-auth-emails.mjs"
+    "email:auth": "node scripts/build-auth-emails.mjs",
+    "test:auth": "node --test tests/auth-security.test.mjs",
+    "supabase:auth": "node --env-file=.env scripts/supabase-auth-hardening.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",

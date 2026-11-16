@@ -90,7 +90,7 @@ export function WorkerProfile() {
       <div className="profile-layout">
         <div className="profile-main">
           <header className="profile-identity" data-reveal>
-            <Avatar name={worker.name} id={worker.id} size="xl" className="profile-avatar" />
+            <Avatar name={worker.name} id={worker.id} src={worker.avatar} size="xl" className="profile-avatar" />
             <div className="min-w-0">
               <p className="profile-badges">
                 <span className="profile-verified"><SealCheckIcon size={15} aria-hidden /> Ghana Card verified</span>

@@ -1,5 +1,13 @@
 # Live release status
 
+## Profile photos for pros, photos in chat, and sign-in hardening: deployed on 16 November 2026
+
+- **Database:** `202611200001_profile_photos_signup` applied in one transaction after a read-only check that its new objects didn't exist. Verified afterwards: the photo-visibility helper (not callable directly), the three avatar storage policies, the updated file-read check, profile update, pro view and snapshot, the sign-up phone check with the waitlist gate kept, the existing customer photo untouched, the mode still waitlist.
+- **Frontend:** pushed straight after, with the security headers in `vercel.json`.
+- **Still to do, Supabase Auth settings:** run `npm run supabase:auth` (dry run) then `npm run supabase:auth -- --apply` once `SUPABASE_ACCESS_TOKEN` is in `.env`; or set them by hand (SUPABASE-LIVE.md section 13).
+
+Details in [SUPABASE-LIVE.md section 13](SUPABASE-LIVE.md#13-profile-photos-and-sign-in-security).
+
 ## Notification chime and call ringtone: deployed on 16 November 2026
 
 Frontend only: no database or function changes. A short two-note chime for new notifications, messages and Siesie Assistant replies (not for what was already unread, not during a call; a Sound switch in the notification bell, remembered per device). A longer melodic ringtone that repeats every 4 seconds while a call rings (with a buzz on Android), and a quiet ringback for the caller; both stop when the call is answered, declined or missed. The tones are made by Web Audio in `src/lib/sounds.ts`, so there are no audio files. Browsers allow sound only after the page has been touched once.

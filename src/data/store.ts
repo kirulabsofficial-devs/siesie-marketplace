@@ -858,6 +858,28 @@ export async function updateAccount(customerId: string, input: AccountInput): Pr
   return { emailPending: false };
 }
 
+/**
+ * A professional's profile photo (a data URL from ProfilePhoto), or null to remove it. Live, it
+ * goes to their own folder in the public bucket, like their portfolio, and the old file is deleted.
+ */
+export async function updateWorkerPhoto(workerId: string, avatar: string | null) {
+  const current = findWorker(db, workerId);
+  if (!current || db.session?.role !== "worker" || db.session.userId !== workerId) throw new ActionError("Log in to the account responsible for this action.");
+  if (LIVE_BACKEND) {
+    const previous = storagePath(current.avatar);
+    const path = avatar === null ? null : await uploadImage(avatar, "avatar", true);
+    await rpc("siesie_update_profile", { input: { avatar: path } });
+    if (previous && previous !== path) await removeImage(previous);
+    await refreshSession();
+    return;
+  }
+  commit((d) => {
+    const w = findWorker(d, workerId);
+    if (!w) throw new ActionError("Professional not found.");
+    if (avatar === null) delete w.avatar; else w.avatar = avatar;
+  });
+}
+
 /** POST /jobs */
 export function requestBooking(input: BookingInput) {
   const id = `SS-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;

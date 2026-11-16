@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
@@ -10,6 +10,13 @@ import { KenteBand } from "../components/Kente";
 import { detectLocation, useGeoState } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
+import {
+  authMessage, cleanName, clearLoginFailures, isEmail, loginWait, MIN_FILL_MS, normalizeEmail, passwordProblem, PASSWORD_RULES, pause, recordLoginFailure, waitText,
+} from "../lib/authSecurity";
+
+const FORGOT_NOTICE = "If an account exists for this email, a password reset link is on its way.";
+/** A message to show exactly as written, not replaced by a generic one. */
+class Shown extends Error {}
 
 export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" | "worker") => void }) {
   useTitle(`Sign in · ${BRAND.name}`);
@@ -108,6 +115,11 @@ export function LiveLogin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // A honeypot: a field people never see, which simple bots fill in.
+  const [company, setCompany] = useState("");
+  // When this form appeared, to tell a person from a script that submits at once.
+  const shownAt = useRef(Date.now());
+  useEffect(() => { shownAt.current = Date.now(); }, [mode]);
 
   function selectRole(nextRole: "customer" | "worker") {
     const next = new URLSearchParams(params);
@@ -133,33 +145,61 @@ export function LiveLogin() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setError(""); setNotice("");
+    setError(""); setNotice("");
+    // Checked here first, so a mistake costs no request: the server checks the same things again.
+    const wait = mode === "login" ? loginWait() : 0;
+    if (wait) { setError(`Too many attempts. Try again in ${waitText(wait)}.`); return; }
+    const address = normalizeEmail(email);
+    if (mode !== "reset" && !isEmail(address)) { setError("Enter a valid email address, like ama@example.com."); return; }
+    if (mode === "signup" || mode === "reset") {
+      const problem = passwordProblem(password, mode === "signup" ? address : "");
+      if (problem) { setError(problem); return; }
+    }
+    const fullName = cleanName(name);
+    const mobile = phone.replace(/\D/g, "").replace(/^233/, "0");
+    if (mode === "signup" && (fullName.length < 2 || !AREAS.includes(area) || !/^0[235]\d{8}$/.test(mobile))) { setError("Add your name, area and a valid Ghana mobile number."); return; }
+    setBusy(true);
     try {
+      // People take a moment to fill this in; a script that doesn't is held back until they would have.
+      const early = MIN_FILL_MS[mode] - (Date.now() - shownAt.current);
+      if (early > 0) await pause(early);
+      // The honeypot was filled in: a bot. Answer as if all went well and send nothing.
+      if (company) {
+        if (mode === "signup") { setNotice("Check your email to confirm your account, then return here to log in."); setMode("login"); setPassword(""); }
+        else if (mode === "forgot") setNotice(FORGOT_NOTICE);
+        else setError("Invalid email or password.");
+        return;
+      }
       const client = requireSupabase();
       if (mode === "forgot") {
-        const result = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/login?reset=1` });
+        const result = await client.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/login?reset=1` });
         if (result.error) throw result.error;
-        setNotice("If an account exists for this email, a password reset link is on its way."); return;
+        setNotice(FORGOT_NOTICE); return;
       }
       if (mode === "reset") {
         const result = await client.auth.updateUser({ password });
         if (result.error) throw result.error;
       } else if (mode === "signup") {
-        if (name.trim().length < 2 || !area || !/^0[235]\d{8}$/.test(phone.replace(/\D/g, ""))) throw new Error("Add your name, area and a valid Ghana mobile number.");
-        const result = await client.auth.signUp({ email: email.trim(), password, options: {
+        const result = await client.auth.signUp({ email: address, password, options: {
           emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
-          data: { name: name.trim(), phone: phone.replace(/\D/g, ""), area, role },
+          data: { name: fullName, phone: mobile, area, role },
         } });
         // During the waitlist the database refuses sign-ups it wasn't told to expect.
-        if (result.error) throw team && /database error saving new user/i.test(result.error.message) ? new Error(PRIVATE_PREVIEW_MESSAGE) : result.error;
+        if (result.error) throw team && /database error saving new user|private preview/i.test(result.error.message) ? new Shown(PRIVATE_PREVIEW_MESSAGE) : result.error;
+        // The same words whether or not the address already has an account, so nobody can find out which.
         if (!result.data.session) { setNotice("Check your email to confirm your account, then return here to log in."); setMode("login"); setPassword(""); return; }
       } else {
-        const result = await client.auth.signInWithPassword({ email: email.trim(), password });
-        if (result.error) throw result.error;
+        const result = await client.auth.signInWithPassword({ email: address, password });
+        if (result.error) {
+          const wrong = result.error.code === "invalid_credentials" || /invalid login credentials/i.test(result.error.message);
+          const next = wrong ? recordLoginFailure() : 0;
+          throw next ? new Shown(`Invalid email or password. Too many attempts: try again in ${waitText(next)}.`) : result.error;
+        }
+        clearLoginFailures();
       }
       await refreshSession();
       const account = getDb().session;
-      if (!account) throw new Error("Your account could not be loaded. Please try again.");
+      if (!account) throw new Shown("Your account could not be loaded. Please try again.");
       // Signed in, but not part of the preview: back out, with the waitlist to join instead.
       if (account.access === false) { setPlatformNotice(PRIVATE_PREVIEW_MESSAGE); await signOut(); return; }
       const requested = params.get("next");
@@ -167,7 +207,7 @@ export function LiveLogin() {
       const worker = getDb().workers.find((item) => item.id === account.userId);
       navigate(account.role === "worker" && worker?.verification === "not_submitted" ? "/join" :
         safeNext && account.role === role ? safeNext : account.role === "worker" ? "/work" : account.role === "admin" ? "/admin" : "/jobs", { replace: true });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to sign in. Please try again."); }
+    } catch (reason) { setError(reason instanceof Shown ? reason.message : authMessage(reason, mode)); }
     finally { setBusy(false); }
   }
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
@@ -221,8 +261,8 @@ export function LiveLogin() {
           ? mode === "signup" ? "For people a Siesie admin has invited. Use the email address the invitation went to." : "Siesie is in private preview. Sign in with the account you use on the Siesie team."
           : role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
         <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-          {mode !== "reset" && <Field label="Email address">{(p) => <input {...p} className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
-          {mode !== "forgot" && <Field label="Password" hint={mode !== "login" ? "Use at least 10 characters." : undefined}>{(p) => <input {...p} className="field" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 10} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
+          {mode !== "reset" && <Field label="Email address">{(p) => <input {...p} className="field" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
+          {mode !== "forgot" && <Field label="Password" hint={mode !== "login" ? PASSWORD_RULES : undefined}>{(p) => <input {...p} className="field" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 10} maxLength={mode === "login" ? undefined : 72} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
           {mode === "signup" && <>
             <Field label="Your name">{(p) => <input {...p} className="field" autoComplete="name" minLength={2} maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
             <Field label="Phone number">{(p) => <input {...p} className="field" type="tel" autoComplete="tel" placeholder="024 412 3456" required value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
@@ -244,6 +284,8 @@ export function LiveLogin() {
               }
             >{(p) => <select {...p} className="field" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">Choose an area</option>{AREAS.map((item) => <option key={item}>{item}</option>)}</select>}</Field>
           </>}
+          {/* Hidden from people and screen readers (the hidden attribute, no styling); simple bots fill it in. */}
+          <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" hidden value={company} onChange={(e) => setCompany(e.target.value)} />
           {error && <p role="alert" className="rounded-xl bg-kiln-wash p-3 text-sm text-kiln-deep">{error}</p>}
           {notice && <p role="status" className="rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>}
           <Button type="submit" size="lg" busy={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Log in"}</Button>
