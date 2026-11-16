@@ -114,7 +114,7 @@
   .wl-num { display: block; margin-bottom: 18px; }
 }
 
-/* 05 Who it's for: cream for homeowners, a full-bleed forest band for pros. */
+/* 05 Who it's for: cream for customers, a full-bleed forest band for pros. */
 .wl-audiences { display: grid; }
 .wl-audience { padding: 56px var(--wl-pad); border-top: 1px solid var(--wl-line); }
 .wl-audience p { max-width: 44ch; margin: 16px 0 28px; font-size: 17px; line-height: 1.6; color: var(--wl-muted); }

@@ -309,7 +309,7 @@ The browser draws nothing until it knows the mode, and treats any error or unexp
 
 **Who can use the app during the waitlist:** admins always; existing accounts an admin gives early access; and new team members an admin invites by email, who then create their account from the team sign-in. An account without access that signs in is signed straight out with "Siesie is currently in private preview. Join the waitlist for early access."
 
-**The waitlist form** saves to `siesie_waitlist` through `siesie_join_waitlist()`, which validates the details, recognises a resent form, says "already on the list" for a repeated email or phone number without saying whose it is, and limits each address to one sign-up every few seconds. Only admins can read the list: totals, homeowner/provider split, services, places, the latest sign-ups and a CSV download are on the Application availability page.
+**The waitlist form** saves to `siesie_waitlist` through `siesie_join_waitlist()`, which validates the details, recognises a resent form, says "already on the list" for a repeated email or phone number without saying whose it is, and limits each address to one sign-up every few seconds. Only admins can read the list: totals, customer/provider split, services, places, the latest sign-ups and a CSV download are on the Application availability page.
 
 Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`https://formsubmit.co/ajax/support@siesie.app`). Nothing secret is sent. The database is the record: if the email can't be sent the sign-up still counts, and if the database can't be reached but the email goes through, it still counts, so a lead is only lost if both fail, and then the person is asked to try again.
 

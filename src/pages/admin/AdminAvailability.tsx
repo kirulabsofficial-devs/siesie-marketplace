@@ -183,7 +183,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
   const download = () => run(async () => {
     const all = await waitlistRows();
     const header = ["Joined", "Name", "Email", "Phone", "City", "Neighbourhood", "Joining as", "Services", "Years of experience", "Answer"];
-    const lines = all.map((r) => [r.createdAt, r.name, r.email, r.phone, r.city, r.area ?? "", r.role === "customer" ? "Homeowner" : "Service provider", r.services.map((s) => SERVICES[s]?.label ?? s).join("; "), r.experienceYears ?? "", r.answer ?? ""].map(csvCell).join(","));
+    const lines = all.map((r) => [r.createdAt, r.name, r.email, r.phone, r.city, r.area ?? "", r.role === "customer" ? "Customer" : "Service provider", r.services.map((s) => SERVICES[s]?.label ?? s).join("; "), r.experienceYears ?? "", r.answer ?? ""].map(csvCell).join(","));
     const url = URL.createObjectURL(new Blob([[header.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `siesie-waitlist-${new Date().toISOString().slice(0, 10)}.csv` });
     a.click();
@@ -201,7 +201,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <StatCard label="Joined" value={String(w.total)} tone="brand" />
-        <StatCard label="Homeowners" value={String(w.customers)} tone="neutral" />
+        <StatCard label="Customers" value={String(w.customers)} tone="neutral" />
         <StatCard label="Service providers" value={String(w.providers)} tone="neutral" />
         <StatCard label="In the last 7 days" value={String(w.lastWeek)} tone="released" />
       </div>
@@ -227,7 +227,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
           {rows.map((r) => (
             <div key={r.id} role="row" className="admin-table-row admin-cols-waitlist">
               <span role="cell" className="font-bold text-ink">{r.name}<span className="block text-xs font-normal text-ink-faint">{r.email} · {r.phone}</span></span>
-              <span role="cell"><span className="admin-cell-label">Joining as </span>{r.role === "customer" ? "Homeowner" : `Service provider${r.experienceYears !== undefined ? ` · ${r.experienceYears} yrs` : ""}`}</span>
+              <span role="cell"><span className="admin-cell-label">Joining as </span>{r.role === "customer" ? "Customer" : `Service provider${r.experienceYears !== undefined ? ` · ${r.experienceYears} yrs` : ""}`}</span>
               <span role="cell"><span className="admin-cell-label">Where </span>{[r.area, r.city].filter(Boolean).join(", ")}</span>
               <span role="cell" className="text-sm text-ink-soft"><span className="admin-cell-label">Services </span>{r.services.map((s) => SERVICES[s]?.label ?? s).join(", ") || "—"}</span>
               <span role="cell"><span className="admin-cell-label">Joined </span>{ago(r.createdAt)}</span>

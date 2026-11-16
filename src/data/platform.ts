@@ -65,7 +65,7 @@ const TRANSIENT = /^(Cannot reach Siesie|Something went wrong on our side|Your s
 
 /** The sign-up, laid out for the support inbox. Never anything secret: no passwords, no tokens. */
 async function emailSupport(entry: WaitlistEntry) {
-  const role = entry.role === "customer" ? "Homeowner (customer)" : "Service provider (artisan)";
+  const role = entry.role === "customer" ? "Customer" : "Service provider (artisan)";
   const response = await fetch(`https://formsubmit.co/ajax/${BRAND.supportEmail}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },

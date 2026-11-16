@@ -25,16 +25,18 @@ function goToForm(setRole?: (role: Role) => void, role?: Role) {
   window.setTimeout(() => document.getElementById("wl-name")?.focus({ preventScroll: true }), 400);
 }
 
-/** The top bar for the waitlist and the team sign-in: the mark, and quiet text links. */
-export function WaitlistHeader({ links }: { links: { to: string; label: string }[] }) {
+/** The top bar for the waitlist and the team sign-in: the mark, and any quiet text links. */
+export function WaitlistHeader({ links = [] }: { links?: { to: string; label: string }[] }) {
   return (
     <header className="wl-header">
       <Brand to="/" />
-      <nav className="wl-header-links" aria-label="Waitlist">
-        {links.map((l) => (l.to.startsWith("#")
-          ? <a key={l.label} href={l.to}>{l.label}</a>
-          : <Link key={l.label} to={l.to}>{l.label}</Link>))}
-      </nav>
+      {links.length > 0 && (
+        <nav className="wl-header-links" aria-label="Waitlist">
+          {links.map((l) => (l.to.startsWith("#")
+            ? <a key={l.label} href={l.to}>{l.label}</a>
+            : <Link key={l.label} to={l.to}>{l.label}</Link>))}
+        </nav>
+      )}
     </header>
   );
 }
@@ -51,7 +53,7 @@ export function Waitlist() {
   useEffect(() => { if (window.location.hash === "#join") window.setTimeout(() => goToForm(), 100); }, []);
   return (
     <div className="waitlist-page">
-      <WaitlistHeader links={[{ to: "#for-pros", label: "For pros" }, { to: "/login", label: "Team sign in" }]} />
+      <WaitlistHeader />
 
       <main>
         {notice && (
@@ -108,9 +110,9 @@ export function Waitlist() {
 
         <section className="wl-audiences" aria-label="Who Siesie is for">
           <div className="wl-audience">
-            <h2 className="wl-h2">For homeowners</h2>
+            <h2 className="wl-h2">For customers</h2>
             <p>One place for the jobs around your home: the dripping tap, the tiles that need regrouting, the deep clean before you move in. Choose a verified pro, see the price first, and pay only when you're happy.</p>
-            <button type="button" className="wl-button" onClick={() => goToForm(setRole, "customer")}>Join as a homeowner <ArrowRightIcon size={18} aria-hidden /></button>
+            <button type="button" className="wl-button" onClick={() => goToForm(setRole, "customer")}>Join as a customer <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
           <div className="wl-audience is-pros" id="for-pros">
             <h2 className="wl-h2">For service pros</h2>
@@ -216,7 +218,7 @@ function WaitlistForm({ role, setRole }: { role: Role; setRole: (role: Role) => 
     <form className="waitlist-form wl-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
       <fieldset className="wl-roles">
         <legend>I'm joining as</legend>
-        {([["customer", "A homeowner"], ["provider", "A service provider"]] as const).map(([value, title]) => (
+        {([["customer", "A customer"], ["provider", "A service provider"]] as const).map(([value, title]) => (
           <label key={value} className={cn("wl-role", role === value && "is-on")}>
             <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} />
             {title}

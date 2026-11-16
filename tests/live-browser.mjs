@@ -415,8 +415,8 @@ try {
   // The pros band's action takes you to the form with the role already chosen.
   await guestPage.getByRole('button',{name:'Join as a service pro'}).click();
   assert.ok(await waitlistForm.getByRole('radio',{name:'A service provider'}).isChecked(),'Joining from the pros band pre-selects the role');
-  await waitlistForm.getByText('A homeowner',{exact:true}).click();
-  assert.ok(await waitlistForm.getByRole('radio',{name:'A homeowner'}).isChecked());
+  await waitlistForm.getByText('A customer',{exact:true}).click();
+  assert.ok(await waitlistForm.getByRole('radio',{name:'A customer'}).isChecked());
   await guestPage.getByRole('button',{name:'Join the waitlist'}).first().click();
   await waitlistForm.getByRole('button',{name:'Join the waitlist',exact:true}).click();
   await waitlistForm.getByText('Add your full name.').waitFor();
