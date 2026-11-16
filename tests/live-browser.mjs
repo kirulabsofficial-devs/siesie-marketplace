@@ -408,10 +408,15 @@ try {
   for(const path of ['/search','/admin','/work','/jobs','/messages','/account','/map','/book/'+worker,'/join']) {
     await guestPage.goto(base+path);
     await guestPage.waitForURL(base+'/');
-    await guestPage.getByRole('heading',{level:1,name:/Your home\.\s*Sorted\./}).waitFor();
+    await guestPage.getByRole('heading',{level:1,name:'Your home, sorted.',exact:true}).waitFor();
     assert.equal(await guestPage.locator('.pro-card, .public-header').count(),0,`No app chrome or pros at ${path}`);
   }
   const waitlistForm=guestPage.locator('form.waitlist-form');
+  // The pros band's action takes you to the form with the role already chosen.
+  await guestPage.getByRole('button',{name:'Join as a service pro'}).click();
+  assert.ok(await waitlistForm.getByRole('radio',{name:'A service provider'}).isChecked(),'Joining from the pros band pre-selects the role');
+  await waitlistForm.getByText('A homeowner',{exact:true}).click();
+  assert.ok(await waitlistForm.getByRole('radio',{name:'A homeowner'}).isChecked());
   await guestPage.getByRole('button',{name:'Join the waitlist'}).first().click();
   await waitlistForm.getByRole('button',{name:'Join the waitlist',exact:true}).click();
   await waitlistForm.getByText('Add your full name.').waitFor();

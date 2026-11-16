@@ -18,7 +18,7 @@ import { firstName } from "../lib/format";
 import { useScrolled } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 import { useAppMode } from "../data/platform";
-import "../styles/waitlist.css";
+import { WaitlistHeader } from "../pages/Waitlist";
 
 const FOOTER_SERVICES: ServiceId[] = ["cleaning", "tiling", "plumbing", "electrical", "carpentry", "maintenance"];
 
@@ -77,10 +77,7 @@ export function PublicLayout() {
   if (preview) {
     return (
       <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
-        <header className="waitlist-header">
-          <Brand to="/" />
-          <Link to="/#join" className="waitlist-header-cta">Join the waitlist</Link>
-        </header>
+        <WaitlistHeader links={[{ to: "/#join", label: "Join the waitlist" }]} />
         <main id="main" className="animate-page flex-1"><Outlet /></main>
       </div>
     );

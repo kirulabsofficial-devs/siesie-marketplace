@@ -1,133 +1,153 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import {
-  ArrowRightIcon, BriefcaseIcon, CalendarCheckIcon, CheckCircleIcon, EnvelopeSimpleIcon, HandCoinsIcon, HouseLineIcon, IdentificationCardIcon,
-  LockKeyIcon, ReceiptIcon, SealCheckIcon, UsersThreeIcon, WhatsappLogoIcon,
-} from "@phosphor-icons/react";
+import { ArrowRightIcon, CheckCircleIcon, LockKeyIcon, SealCheckIcon } from "@phosphor-icons/react";
 import { BRAND, SERVICES, SERVICE_IDS } from "../config";
 import { SERVICE_PHOTOS } from "../data/serviceData";
 import type { ServiceId } from "../data/types";
 import { joinWaitlist, setPlatformNotice, useAppMode, type WaitlistEntry, type WaitlistResult } from "../data/platform";
 import { Brand } from "../components/Brand";
-import { KenteBand } from "../components/Kente";
 import { ServiceIcon } from "../components/ServiceRail";
-import { Button } from "../components/ui";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
 import "../styles/waitlist.css";
 
 const whatsapp = `https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`;
 const CITIES: WaitlistEntry["city"][] = ["Accra", "Tema", "Kumasi", "Elsewhere"];
+/** The six trades people ask for most, shown first; the rest are one tap away. */
+const CORE: ServiceId[] = ["cleaning", "tiling", "plumbing", "electrical", "carpentry", "maintenance"];
+type Role = WaitlistEntry["role"];
 
-/** Moves to the form and puts the cursor in it, whichever "Join the waitlist" was pressed. */
-function goToForm() {
+/** Scrolls to the form, sets who is joining, and puts the cursor in the first field. */
+function goToForm(setRole?: (role: Role) => void, role?: Role) {
+  if (role && setRole) setRole(role);
   const form = document.getElementById("join");
   form?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  window.setTimeout(() => document.getElementById("wl-name")?.focus({ preventScroll: true }), 350);
+  window.setTimeout(() => document.getElementById("wl-name")?.focus({ preventScroll: true }), 400);
+}
+
+/** The top bar for the waitlist and the team sign-in: the mark, and quiet text links. */
+export function WaitlistHeader({ links }: { links: { to: string; label: string }[] }) {
+  return (
+    <header className="wl-header">
+      <Brand to="/" />
+      <nav className="wl-header-links" aria-label="Waitlist">
+        {links.map((l) => (l.to.startsWith("#")
+          ? <a key={l.label} href={l.to}>{l.label}</a>
+          : <Link key={l.label} to={l.to}>{l.label}</Link>))}
+      </nav>
+    </header>
+  );
 }
 
 /**
- * What the public sees while Siesie is in waitlist mode: what Siesie is, for homeowners and
- * for pros, the services, and a form to join. The team signs in from the footer.
+ * What the public sees while Siesie is in waitlist mode. Editorial and open: the words and
+ * one action on cream, real photography beside them, the trades, the three promises, who it's
+ * for, and the form. The team signs in from the header or the footer.
  */
 export function Waitlist() {
-  useTitle(`${BRAND.name} · Join the waitlist`);
+  useTitle(`${BRAND.name} · Your home, sorted.`);
   const { notice } = useAppMode();
-  useEffect(() => { if (window.location.hash === "#join") window.setTimeout(goToForm, 100); }, []);
+  const [role, setRole] = useState<Role>("customer");
+  useEffect(() => { if (window.location.hash === "#join") window.setTimeout(() => goToForm(), 100); }, []);
   return (
     <div className="waitlist-page">
-      <header className="waitlist-header">
-        <Brand to="/" />
-        <p className="waitlist-launch-badge"><span aria-hidden />Launching soon</p>
-        <button type="button" className="waitlist-header-cta" onClick={goToForm}>Join the waitlist</button>
-      </header>
+      <WaitlistHeader links={[{ to: "#for-pros", label: "For pros" }, { to: "/login", label: "Team sign in" }]} />
 
       <main>
         {notice && (
-          <div className="waitlist-notice" role="status">
+          <div className="wl-notice" role="status">
             <LockKeyIcon size={18} weight="fill" aria-hidden />
             <p>{notice}</p>
             <button type="button" onClick={() => setPlatformNotice("")}>Dismiss</button>
           </div>
         )}
 
-        <section className="home-hero" aria-labelledby="wl-title">
-          <div className="hero-stage hero-brand on-brand waitlist-hero">
-            <div className="hero-copy">
-              <p className="hero-eyebrow"><span>Accra, Tema and Kumasi.</span> <span>Opening soon.</span></p>
-              <h1 id="wl-title">Your home.<br /><span>Sorted.</span></h1>
-              <p className="hero-intro">Siesie connects you with Ghana Card–verified cleaners, tilers, plumbers, electricians and more. You agree an upfront quote, and Siesie holds your payment safely until the job is done.</p>
-              <button type="button" className="waitlist-hero-cta" onClick={goToForm}>Join the waitlist <ArrowRightIcon size={20} aria-hidden /></button>
-              <ul className="waitlist-proof">
-                <li><SealCheckIcon size={18} weight="fill" aria-hidden />Ghana Card checked</li>
-                <li><ReceiptIcon size={18} weight="fill" aria-hidden />Upfront GH₵ quotes</li>
-                <li><LockKeyIcon size={18} weight="fill" aria-hidden />Escrow protection</li>
-              </ul>
+        <section className="wl-hero" aria-labelledby="wl-title">
+          <div className="wl-hero-copy">
+            <h1 id="wl-title">Your home, sorted.</h1>
+            <p className="wl-lede">Ghana Card–verified artisans across Accra, Tema and Kumasi. Upfront quotes, and money that only moves when the work is done.</p>
+            <div className="wl-hero-action">
+              <button type="button" className="wl-button" onClick={() => goToForm()}>Join the waitlist <ArrowRightIcon size={18} aria-hidden /></button>
+              <p className="wl-quiet">Opening soon in Accra, Tema &amp; Kumasi</p>
             </div>
-            <div className="hero-visual">
-              <div className="hero-photo-frame">
-                <img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A home professional adding the finishing touches to a freshly cleaned room" width={560} height={640} fetchPriority="high" />
+          </div>
+          <figure className="wl-hero-visual">
+            <img src={SERVICE_PHOTOS["svc-maintenance"]} alt="An electrician fitting a meter box on an outside wall" width={800} height={534} fetchPriority="high" />
+            {/* How a pro and a payment look in Siesie: an illustration of the product, not a real booking. */}
+            <div className="wl-preview" aria-hidden>
+              <div className="wl-preview-row">
+                <span className="wl-preview-avatar">KM</span>
+                <span className="wl-preview-who"><strong>Kofi M.</strong><small>Electrician · Osu</small></span>
+                <SealCheckIcon size={22} weight="fill" className="wl-preview-seal" />
+              </div>
+              <div className="wl-preview-money">
+                <LockKeyIcon size={18} weight="fill" />
+                <span><strong className="figure">GH₵ 450.00</strong> held by Siesie<small>Released when you confirm the job is done</small></span>
               </div>
             </div>
-          </div>
+            <figcaption className="sr-only">An electrician at work, and an example of a verified pro and a payment held in escrow in Siesie.</figcaption>
+          </figure>
         </section>
 
-        <section className="waitlist-section" aria-labelledby="wl-for-title">
-          <h2 id="wl-for-title" className="waitlist-heading">One place for the jobs around your home, and the people who do them well.</h2>
-          <div className="waitlist-columns">
-            <article className="waitlist-column">
-              <p className="waitlist-kicker"><HouseLineIcon size={20} weight="duotone" aria-hidden />For homeowners</p>
-              <ul>
-                <li><IdentificationCardIcon size={22} weight="duotone" aria-hidden /><span><strong>Verified pros only.</strong> Every professional's Ghana Card is checked before they can take a booking.</span></li>
-                <li><ReceiptIcon size={22} weight="duotone" aria-hidden /><span><strong>Clear GH₵ quotes.</strong> You see the price and the date before you pay a pesewa.</span></li>
-                <li><LockKeyIcon size={22} weight="duotone" aria-hidden /><span><strong>Money held safely.</strong> Your payment stays in escrow until you're happy the job is done.</span></li>
-              </ul>
-            </article>
-            <article className="waitlist-column">
-              <p className="waitlist-kicker"><BriefcaseIcon size={20} weight="duotone" aria-hidden />For service providers</p>
-              <ul>
-                <li><CalendarCheckIcon size={22} weight="duotone" aria-hidden /><span><strong>Steady local jobs.</strong> Requests from homes in the areas you choose, for the work you do.</span></li>
-                <li><SealCheckIcon size={22} weight="duotone" aria-hidden /><span><strong>A badge customers trust.</strong> Your Ghana Card check shows on your profile.</span></li>
-                <li><HandCoinsIcon size={22} weight="duotone" aria-hidden /><span><strong>Reliable payouts.</strong> The money is secured before you start, and paid to your MoMo or bank account when the job's done.</span></li>
-              </ul>
-            </article>
-          </div>
-        </section>
-
-        <section className="waitlist-section" aria-labelledby="wl-services-title">
-          <h2 id="wl-services-title" className="waitlist-heading">{SERVICE_IDS.length} services, from a dripping tap to a full move.</h2>
-          <ul className="waitlist-services">
-            {SERVICE_IDS.map((s) => <li key={s}><span className="waitlist-service-icon"><ServiceIcon service={s} size={44} fill /></span><span>{SERVICES[s].label}</span></li>)}
+        <section className="wl-trades" aria-labelledby="wl-trades-title">
+          <h2 id="wl-trades-title" className="sr-only">Services</h2>
+          <ul>
+            {CORE.map((s) => <li key={s}><span className="wl-trade-icon"><ServiceIcon service={s} size={72} fill /></span><span>{SERVICES[s].label}</span></li>)}
           </ul>
+          <p className="wl-quiet">And {SERVICE_IDS.length - CORE.length} more, from AC servicing and pest control to moving house.</p>
         </section>
 
-        <section id="join" className="waitlist-section waitlist-join" aria-labelledby="wl-join-title">
-          <div className="waitlist-join-copy">
-            <h2 id="wl-join-title" className="waitlist-heading">Be first through the door.</h2>
-            <p>Join the waitlist and we'll tell you as soon as Siesie opens near you. Pros on the list are invited to verify first, so they're ready for the first bookings.</p>
-            <p className="waitlist-launch-note"><UsersThreeIcon size={20} weight="duotone" aria-hidden />We're opening area by area across Accra, Tema and Kumasi, starting with the neighbourhoods where most people sign up.</p>
+        <section className="wl-standard" aria-labelledby="wl-standard-title">
+          <h2 id="wl-standard-title" className="wl-h2">The Siesie standard</h2>
+          <ol>
+            <li><span className="wl-num">01</span><h3>Ghana Card checked</h3><p>Every pro completes identity verification before they can take a booking.</p></li>
+            <li><span className="wl-num">02</span><h3>Upfront GH₵ quotes</h3><p>Agree the scope and the price in the app before any work starts.</p></li>
+            <li><span className="wl-num">03</span><h3>Escrow protection</h3><p>Your payment stays safe with Siesie until you confirm the job is done.</p></li>
+          </ol>
+        </section>
+
+        <section className="wl-audiences" aria-label="Who Siesie is for">
+          <div className="wl-audience">
+            <h2 className="wl-h2">For homeowners</h2>
+            <p>One place for the jobs around your home: the dripping tap, the tiles that need regrouting, the deep clean before you move in. Choose a verified pro, see the price first, and pay only when you're happy.</p>
+            <button type="button" className="wl-button" onClick={() => goToForm(setRole, "customer")}>Join as a homeowner <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
-          <WaitlistForm />
+          <div className="wl-audience is-pros" id="for-pros">
+            <h2 className="wl-h2">For service pros</h2>
+            <p>Steady local jobs in the areas you choose, a Ghana Card badge customers trust, and money secured before you start, paid to your MoMo or bank account when the job is done.</p>
+            <button type="button" className="wl-button is-light" onClick={() => goToForm(setRole, "provider")}>Join as a service pro <ArrowRightIcon size={18} aria-hidden /></button>
+          </div>
+        </section>
+
+        <section id="join" className="wl-join" aria-labelledby="wl-join-title">
+          <div className="wl-join-intro">
+            <h2 id="wl-join-title" className="wl-h2">Be first through the door.</h2>
+            <p>We'll tell you as soon as Siesie opens near you, and not before. Pros on the list are invited to verify first, ready for the first bookings.</p>
+            <p className="wl-quiet">We're opening area by area, starting where most people sign up.</p>
+          </div>
+          <WaitlistForm role={role} setRole={setRole} />
         </section>
       </main>
 
-      <footer className="waitlist-footer">
-        <KenteBand className="h-3 w-full" />
-        <div className="waitlist-footer-inner">
+      <footer className="wl-footer">
+        <div className="wl-footer-top">
           <Brand to="/" />
-          <div className="waitlist-contact">
-            <a href={`mailto:${BRAND.supportEmail}`}><EnvelopeSimpleIcon size={18} aria-hidden />{BRAND.supportEmail}</a>
-            <a href={whatsapp} target="_blank" rel="noreferrer"><WhatsappLogoIcon size={18} aria-hidden />WhatsApp {BRAND.supportWhatsApp}</a>
-          </div>
-          <p className="waitlist-legal">© {new Date().getFullYear()} {BRAND.name} · <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
-          <p className="waitlist-team">Already part of the Siesie team? <Link to="/login">Sign in.</Link></p>
+          <p className="wl-places">Accra · Tema · Kumasi</p>
         </div>
+        <div className="wl-footer-links">
+          <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>
+          <a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp {BRAND.supportWhatsApp}</a>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+        </div>
+        <p className="wl-footer-team">Already part of the Siesie team? <Link to="/login">Sign in.</Link></p>
+        <p className="wl-footer-legal">© {new Date().getFullYear()} {BRAND.name}</p>
       </footer>
     </div>
   );
 }
 
-const EMPTY: WaitlistEntry = { name: "", email: "", phone: "", city: "Accra", area: "", role: "customer", services: [], answer: "", experienceYears: "" };
+const EMPTY: Omit<WaitlistEntry, "role"> = { name: "", email: "", phone: "", city: "Accra", area: "", services: [], answer: "", experienceYears: "" };
 type Errors = Partial<Record<keyof WaitlistEntry | "form", string>>;
 
 function check(entry: WaitlistEntry): Errors {
@@ -141,18 +161,21 @@ function check(entry: WaitlistEntry): Errors {
   return errors;
 }
 
-function WaitlistForm() {
-  const [entry, setEntry] = useState<WaitlistEntry>(EMPTY);
+function WaitlistForm({ role, setRole }: { role: Role; setRole: (role: Role) => void }) {
+  const [fields, setFields] = useState(EMPTY);
+  const entry: WaitlistEntry = { ...fields, role };
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [allServices, setAllServices] = useState(false);
   const [done, setDone] = useState<(WaitlistResult & { name: string }) | null>(null);
   // One key per sign-up: a resend after a dropped connection is recognised, never doubled.
   const clientId = useRef(crypto.randomUUID());
-  const update = <K extends keyof WaitlistEntry>(key: K, value: WaitlistEntry[K]) => {
-    setEntry((e) => ({ ...e, [key]: value }));
+  const update = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) => {
+    setFields((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
   };
-  const toggle = (s: ServiceId) => update("services", entry.services.includes(s) ? entry.services.filter((x) => x !== s) : [...entry.services, s]);
+  const toggle = (s: ServiceId) => update("services", fields.services.includes(s) ? fields.services.filter((x) => x !== s) : [...fields.services, s]);
+  const shown = allServices ? SERVICE_IDS : [...CORE, ...fields.services.filter((s) => !CORE.includes(s))];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -175,94 +198,94 @@ function WaitlistForm() {
 
   if (done) {
     return (
-      <div className="waitlist-card waitlist-done" role="status" tabIndex={-1} ref={(el) => el?.focus()}>
-        <CheckCircleIcon size={40} weight="fill" aria-hidden />
+      <div className="wl-done" role="status" tabIndex={-1} ref={(el) => el?.focus()}>
+        <CheckCircleIcon size={36} weight="fill" aria-hidden />
         <h3>{done.status === "already" ? `You're already on the list, ${done.name}.` : `You're on the list, ${done.name}!`}</h3>
         <p>{done.status === "already"
           ? "We already have these details, so there's nothing more to do. We'll be in touch when Siesie opens near you."
           : "Thank you. We'll email or message you as soon as Siesie opens near you, and not before."}</p>
-        <p className="waitlist-done-small">Questions in the meantime? <a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp us</a> or write to <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p>
+        <p className="wl-quiet">Questions in the meantime? <a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp us</a> or write to <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p>
       </div>
     );
   }
 
-  const provider = entry.role === "provider";
-  const fieldError = (key: keyof Errors) => errors[key] && <p className="waitlist-error" id={`wl-${key}-error`}>{errors[key]}</p>;
+  const provider = role === "provider";
+  const fieldError = (key: keyof Errors) => errors[key] && <p className="wl-error" id={`wl-${key}-error`}>{errors[key]}</p>;
   const describedBy = (key: keyof Errors) => (errors[key] ? `wl-${key}-error` : undefined);
   return (
-    <form className="waitlist-card waitlist-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
-      <fieldset className="waitlist-roles">
+    <form className="waitlist-form wl-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
+      <fieldset className="wl-roles">
         <legend>I'm joining as</legend>
-        {([["customer", "A homeowner", "I need help at home", HouseLineIcon], ["provider", "A service provider", "I offer a service", BriefcaseIcon]] as const).map(([value, title, sub, Icon]) => (
-          <label key={value} className={cn("waitlist-role", entry.role === value && "is-on")}>
-            <input type="radio" name="role" value={value} checked={entry.role === value} onChange={() => update("role", value)} />
-            <Icon size={24} weight="duotone" aria-hidden />
-            <span><strong>{title}</strong><small>{sub}</small></span>
+        {([["customer", "A homeowner"], ["provider", "A service provider"]] as const).map(([value, title]) => (
+          <label key={value} className={cn("wl-role", role === value && "is-on")}>
+            <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} />
+            {title}
           </label>
         ))}
       </fieldset>
 
-      <div className="waitlist-grid">
-        <label className="waitlist-field waitlist-wide">
+      <div className="wl-grid">
+        <label className="wl-field wl-wide">
           <span>Full name</span>
-          <input id="wl-name" className="field" autoComplete="name" maxLength={100} value={entry.name} onChange={(e) => update("name", e.target.value)} aria-invalid={!!errors.name} aria-describedby={describedBy("name")} />
+          <input id="wl-name" className="wl-input" autoComplete="name" maxLength={100} value={fields.name} onChange={(e) => update("name", e.target.value)} aria-invalid={!!errors.name} aria-describedby={describedBy("name")} />
           {fieldError("name")}
         </label>
-        <label className="waitlist-field">
+        <label className="wl-field">
           <span>Email address</span>
-          <input id="wl-email" className="field" type="email" inputMode="email" autoComplete="email" maxLength={200} value={entry.email} onChange={(e) => update("email", e.target.value)} aria-invalid={!!errors.email} aria-describedby={describedBy("email")} />
+          <input id="wl-email" className="wl-input" type="email" inputMode="email" autoComplete="email" maxLength={200} value={fields.email} onChange={(e) => update("email", e.target.value)} aria-invalid={!!errors.email} aria-describedby={describedBy("email")} />
           {fieldError("email")}
         </label>
-        <label className="waitlist-field">
+        <label className="wl-field">
           <span>Phone number</span>
-          <input id="wl-phone" className="field figure" type="tel" inputMode="tel" autoComplete="tel" placeholder="024 123 4567" maxLength={20} value={entry.phone} onChange={(e) => update("phone", e.target.value)} aria-invalid={!!errors.phone} aria-describedby={describedBy("phone")} />
+          <input id="wl-phone" className="wl-input figure" type="tel" inputMode="tel" autoComplete="tel" placeholder="024 123 4567" maxLength={20} value={fields.phone} onChange={(e) => update("phone", e.target.value)} aria-invalid={!!errors.phone} aria-describedby={describedBy("phone")} />
           {fieldError("phone")}
         </label>
-        <label className="waitlist-field">
+        <label className="wl-field">
           <span>City</span>
-          <select id="wl-city" className="field" value={entry.city} onChange={(e) => update("city", e.target.value as WaitlistEntry["city"])}>
+          <select id="wl-city" className="wl-input" value={fields.city} onChange={(e) => update("city", e.target.value as WaitlistEntry["city"])}>
             {CITIES.map((c) => <option key={c} value={c}>{c === "Elsewhere" ? "Somewhere else in Ghana" : c}</option>)}
           </select>
         </label>
-        <label className="waitlist-field">
-          <span>Neighbourhood <em>(optional)</em></span>
-          <input id="wl-area" className="field" autoComplete="address-level3" maxLength={100} placeholder={entry.city === "Kumasi" ? "e.g. Ahodwo" : entry.city === "Tema" ? "e.g. Community 25" : "e.g. East Legon"} value={entry.area} onChange={(e) => update("area", e.target.value)} />
+        <label className="wl-field">
+          <span>Neighbourhood <em>optional</em></span>
+          <input id="wl-area" className="wl-input" autoComplete="address-level3" maxLength={100} placeholder={fields.city === "Kumasi" ? "e.g. Ahodwo" : fields.city === "Tema" ? "e.g. Community 25" : "e.g. East Legon"} value={fields.area} onChange={(e) => update("area", e.target.value)} />
         </label>
       </div>
 
-      <fieldset className="waitlist-services-pick">
-        <legend>{provider ? "Which services do you offer?" : <>Which services will you need? <em>(optional)</em></>}</legend>
-        <div className="waitlist-chips" id="wl-services" tabIndex={-1} aria-describedby={describedBy("services")}>
-          {SERVICE_IDS.map((s) => {
-            const on = entry.services.includes(s);
-            return <button key={s} type="button" className={cn("waitlist-chip", on && "is-on")} aria-pressed={on} onClick={() => toggle(s)}><ServiceIcon service={s} size={22} />{SERVICES[s].label}</button>;
+      <fieldset className="wl-services">
+        <legend>{provider ? "Which services do you offer?" : <>Which services will you need? <em>optional</em></>}</legend>
+        <div className="wl-chips" id="wl-services" tabIndex={-1} aria-describedby={describedBy("services")}>
+          {shown.map((s) => {
+            const on = fields.services.includes(s);
+            return <button key={s} type="button" className={cn("wl-chip", on && "is-on")} aria-pressed={on} onClick={() => toggle(s)}><ServiceIcon service={s} size={20} />{SERVICES[s].label}</button>;
           })}
+          {!allServices && <button type="button" className="wl-more" onClick={() => setAllServices(true)}>{SERVICE_IDS.length - CORE.length} more services</button>}
         </div>
         {fieldError("services")}
       </fieldset>
 
       {provider ? (
-        <div className="waitlist-grid">
-          <label className="waitlist-field">
-            <span>Years of experience <em>(optional)</em></span>
-            <input id="wl-experienceYears" className="field figure" inputMode="numeric" maxLength={2} placeholder="e.g. 6" value={entry.experienceYears} onChange={(e) => update("experienceYears", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.experienceYears} aria-describedby={describedBy("experienceYears")} />
+        <div className="wl-grid">
+          <label className="wl-field">
+            <span>Years of experience <em>optional</em></span>
+            <input id="wl-experienceYears" className="wl-input figure" inputMode="numeric" maxLength={2} placeholder="e.g. 6" value={fields.experienceYears} onChange={(e) => update("experienceYears", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.experienceYears} aria-describedby={describedBy("experienceYears")} />
             {fieldError("experienceYears")}
           </label>
-          <label className="waitlist-field waitlist-wide">
-            <span>Tell us about your work <em>(optional)</em></span>
-            <textarea id="wl-answer" className="field" rows={2} maxLength={300} placeholder="What you do best, and the areas you cover" value={entry.answer} onChange={(e) => update("answer", e.target.value)} />
+          <label className="wl-field wl-wide">
+            <span>Tell us about your work <em>optional</em></span>
+            <textarea id="wl-answer" className="wl-input" rows={2} maxLength={300} placeholder="What you do best, and the areas you cover" value={fields.answer} onChange={(e) => update("answer", e.target.value)} />
           </label>
         </div>
       ) : (
-        <label className="waitlist-field">
-          <span>What home job do you need help with most? <em>(optional)</em></span>
-          <textarea id="wl-answer" className="field" rows={2} maxLength={300} placeholder="e.g. A leaking kitchen tap, or a deep clean before we move in" value={entry.answer} onChange={(e) => update("answer", e.target.value)} />
+        <label className="wl-field">
+          <span>What home job do you need help with most? <em>optional</em></span>
+          <textarea id="wl-answer" className="wl-input" rows={2} maxLength={300} placeholder="e.g. A leaking kitchen tap, or a deep clean before we move in" value={fields.answer} onChange={(e) => update("answer", e.target.value)} />
         </label>
       )}
 
-      {errors.form && <p className="waitlist-form-error" role="alert">{errors.form}</p>}
-      <Button type="submit" size="lg" busy={busy} className="w-full">{busy ? "Adding you…" : "Join the waitlist"}</Button>
-      <p className="waitlist-consent">We'll only use these details to tell you about Siesie's launch and early access. See our <Link to="/privacy">privacy policy</Link>.</p>
+      {errors.form && <p className="wl-form-error" role="alert">{errors.form}</p>}
+      <button type="submit" className="wl-button wl-submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Adding you…" : "Join the waitlist"}</button>
+      <p className="wl-consent">We'll only use these details to tell you about Siesie's launch and early access. See our <Link to="/privacy">privacy policy</Link>.</p>
     </form>
   );
 }
