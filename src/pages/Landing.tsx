@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowRightIcon, ArrowUpRightIcon, CaretDownIcon, ChatsCircleIcon, CheckIcon, CrosshairIcon, IdentificationCardIcon, LockKeyIcon, MagnifyingGlassIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { ServiceIcon } from "../components/ServiceRail";
@@ -12,6 +12,8 @@ import { MoneyTrack } from "../components/MoneyTrack";
 import { KenteBand } from "../components/Kente";
 import { detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
+import { readQuery } from "../lib/serviceSearch";
+import { pluralWorker } from "../components/SearchMatch";
 import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 
@@ -24,7 +26,6 @@ const CATEGORIES: { label: string; service: ServiceId }[] = [
   { label: "Carpentry", service: "carpentry" },
   { label: "Repairs & maintenance", service: "maintenance" },
 ];
-const CORE_SERVICES = CATEGORIES.map((c) => c.service);
 
 export function Landing() {
   useTitle(`${BRAND.name} · Your home. Sorted.`);
@@ -74,7 +75,10 @@ function SectionHeading({ eyebrow, title, id, lead, link }: { eyebrow: string; t
 function HomeHero() {
   const navigate = useNavigate();
   const { location, status, error: geoError } = useGeoState();
-  const [service, setService] = useState<ServiceId | "">("");
+  // What needs doing, in the customer's own words: "leaking pipes", "sparking socket".
+  const [need, setNeed] = useState("");
+  const reading = useMemo(() => readQuery(need), [need]);
+  const hint = reading.service ?? (reading.candidates.length === 1 ? reading.candidates[0].service : null);
   const [area, setArea] = useState(() => location?.area ?? "");
   useEffect(() => {
     if (location?.area && !area) setArea(location.area);
@@ -83,7 +87,7 @@ function HomeHero() {
   const search = (event: React.FormEvent) => {
     event.preventDefault();
     const params = new URLSearchParams();
-    if (service) params.set("service", service);
+    if (need.trim()) params.set("q", need.trim());
     if (area) params.set("area", area);
     navigate(`/search${params.size ? `?${params}` : ""}`);
   };
@@ -91,7 +95,6 @@ function HomeHero() {
     const loc = await detectLocation();
     if (loc) setArea(loc.area);
   };
-  const otherServices = SERVICE_IDS.filter((s) => !CORE_SERVICES.includes(s));
   return (
     <section className="home-hero" aria-label="Find help for your home">
       <div className="hero-stage hero-brand on-brand">
@@ -108,18 +111,20 @@ function HomeHero() {
         </div>
 
         <form className="hero-search" onSubmit={search} role="search" aria-label="Find a pro">
-          <label className="hero-field" htmlFor="home-service">
-            <span className="hero-field-label">Service</span>
+          <div className="hero-field">
+            <span className="hero-field-row">
+              <label className="hero-field-label" htmlFor="home-need">What needs doing?</label>
+              {/* The trade the words point to, as they're typed. */}
+              <span className="hero-match" aria-live="polite">
+                {hint ? <><ServiceIcon service={hint} size={18} />{pluralWorker(hint)}</> : reading.ambiguous ? `${reading.candidates.length} trades fit` : ""}
+              </span>
+            </span>
             <span className="hero-field-control">
               <MagnifyingGlassIcon size={20} aria-hidden />
-              <select id="home-service" value={service} onChange={(e) => setService(e.target.value as ServiceId | "")}>
-                <option value="">Any service</option>
-                <optgroup label="Popular">{CATEGORIES.map((c) => <option key={c.service} value={c.service}>{SERVICES[c.service].label}</option>)}</optgroup>
-                <optgroup label="More services">{otherServices.map((s) => <option key={s} value={s}>{SERVICES[s].label}</option>)}</optgroup>
-              </select>
-              <CaretDownIcon size={16} aria-hidden />
+              <input id="home-need" type="text" inputMode="search" enterKeyHint="search" autoComplete="off" maxLength={120} value={need} onChange={(e) => setNeed(e.target.value)}
+                placeholder="Leaking pipe, sparking socket, overgrown grass…" />
             </span>
-          </label>
+          </div>
           <div className="hero-field">
             <span className="hero-field-row">
               <label className="hero-field-label" htmlFor="home-area">Neighbourhood</label>

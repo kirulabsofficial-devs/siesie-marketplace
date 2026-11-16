@@ -305,3 +305,21 @@ a.account-row:hover { background: var(--color-tile-dim); }
 
 .book-again-note { display: flex; align-items: flex-start; gap: 8px; max-width: 40rem; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--color-brand-wash); color: var(--color-ink-mid); font-size: 15px; }
 .book-again-note svg { flex-shrink: 0; margin-top: 2px; color: var(--color-brand); }
+
+/* What a typed search was read as: the matched trade, why, and the other trades it could mean. */
+.search-match { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 14px; border: 1px solid var(--color-brand-edge); border-radius: 18px; background: var(--color-brand-wash); }
+.search-match.is-choice { border-color: var(--color-ochre); background: var(--color-ochre-wash); }
+.search-match.is-plain { border-color: var(--color-line); background: var(--color-tile); }
+.search-match-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: var(--color-tile); }
+.search-match-text { flex: 1; min-width: 0; }
+.search-match-title { font-weight: 700; color: var(--color-ink); overflow-wrap: anywhere; }
+.search-match-why { margin-top: 2px; font-size: 13px; color: var(--color-ink-mid); overflow-wrap: anywhere; }
+.search-match-alt { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--color-ink-soft); }
+.search-match-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.search-match.is-choice .search-match-options { margin-top: 10px; }
+.search-match-option { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 8px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: var(--color-tile); color: var(--color-ink); font-size: 13px; font-weight: 700; transition: border-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
+.search-match-option:hover { border-color: var(--color-brand); color: var(--color-brand); }
+.search-match-clear { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; margin: -4px -4px 0 0; border-radius: 999px; color: var(--color-ink-soft); }
+.search-match-clear:hover { background: var(--color-tile); color: var(--color-ink); }
+.profile-quote-need { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; padding: 10px 12px; border-radius: 12px; background: var(--color-brand-wash); color: var(--color-ink); font-size: 14px; font-weight: 700; }
+.profile-quote-need span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-brand); }

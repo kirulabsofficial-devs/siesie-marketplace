@@ -88,12 +88,15 @@ const RAIL: { label: string; service?: ServiceId }[] = [
   { label: "Photographers", service: "photography" },
 ];
 
-/** A shared, keyboard-accessible service selector. Every item opens a real filtered search. */
-export function ServiceRail({ showAll = true }: { showAll?: boolean }) {
+/**
+ * A shared, keyboard-accessible service selector. Every item opens a real filtered search.
+ * `matched` lights up the service a typed search was read as, when none was picked.
+ */
+export function ServiceRail({ showAll = true, matched }: { showAll?: boolean; matched?: ServiceId | null }) {
   const [params] = useSearchParams();
   const { pathname } = useLocation();
   const rail = useRef<HTMLElement>(null);
-  const service = params.get("service") || undefined;
+  const service = params.get("service") || matched || undefined;
   useEffect(() => {
     const selected = rail.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (selected && rail.current) rail.current.scrollLeft = Math.max(0, selected.offsetLeft - rail.current.offsetLeft - (rail.current.clientWidth - selected.clientWidth) / 2);

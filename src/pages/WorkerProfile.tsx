@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, ClockIcon, ImagesIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon, StarIcon, ToolboxIcon, type Icon as PhosphorIcon, type IconWeight } from "@phosphor-icons/react";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
@@ -14,6 +14,8 @@ import { priceFrom } from "../lib/pricing";
 import { date, firstName, money } from "../lib/format";
 import { cn } from "../lib/cn";
 import { useTitle } from "../lib/hooks";
+import { titleFrom } from "../lib/serviceSearch";
+import type { ServiceId } from "../data/types";
 import { useReveal } from "../lib/motion";
 import { LIVE_BACKEND } from "../data/runtime";
 import { NotFound } from "./NotFound";
@@ -41,7 +43,11 @@ export function WorkerProfile() {
   const { location } = useGeoState();
   const distanceText = worker && location ? formatDistance(workerDistanceKm(worker, location)) : "";
 
-  const primary = worker?.services[0] ?? "tiling";
+  // Arriving from a search: the service it matched and the customer's words carry on into the request.
+  const [params] = useSearchParams();
+  const fromSearch = params.get("service") as ServiceId | null;
+  const need = titleFrom(params.get("need") ?? "");
+  const primary = fromSearch && worker?.services.includes(fromSearch) ? fromSearch : worker?.services[0] ?? "tiling";
   const tiers = SERVICE_TIERS[primary] || SERVICE_TIERS.tiling;
   const [selectedTierId, setSelectedTierId] = useState<ServiceTier["id"]>(tiers[0].id);
   const selectedTier = tiers.find((t) => t.id === selectedTierId) ?? tiers[0];
@@ -58,7 +64,7 @@ export function WorkerProfile() {
   const fn = firstName(worker.name);
   const cover = coverFailed ? undefined : workerCoverPhoto(worker);
   const tierPrice = Math.round(worker.pricing.from * selectedTier.priceMultiplier);
-  const target = `/book/${worker.id}?service=${primary}&tier=${selectedTier.id}&title=${encodeURIComponent(`${selectedTier.label} ${SERVICES[primary].label} Package`)}`;
+  const target = `/book/${worker.id}?service=${primary}&tier=${selectedTier.id}&title=${encodeURIComponent(need || `${selectedTier.label} ${SERVICES[primary].label} Package`)}`;
   const requestQuote = () => navigate(isCustomer ? target : `/login?as=customer&next=${encodeURIComponent(target)}`);
   const otherServices = worker.services.slice(1);
 
@@ -206,6 +212,7 @@ export function WorkerProfile() {
         {/* Desktop: a sticky quote panel beside the profile. Phones get the fixed bar below. */}
         <aside className="profile-aside" aria-label={`Request a quote from ${fn}`}>
           <div className="profile-quote-card">
+            {need && <p className="profile-quote-need"><span>Your request</span>“{need}” · {SERVICES[primary].label}</p>}
             <p className="text-sm text-ink-soft">Starting from</p>
             <p className="mt-0.5"><span className="figure text-3xl font-bold tracking-tight text-ink">{priceFrom(worker)}</span> <span className="text-[0.9375rem] text-ink-soft">{worker.pricing.unit}</span></p>
             <div className="profile-quote-pick">

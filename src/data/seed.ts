@@ -262,6 +262,31 @@ export function createSeed(now = Date.now()): Db {
       joinedAt: t(5 * H),
       yearsExperience: 3,
     },
+    // One verified pro for each remaining service, so every trade can be found in the demo.
+    ...([
+      ["w_kojo_paint", "Kojo Amponsah", "0245550120", "painting", "Madina", ["Madina", "Adenta", "Ashaley Botwe", "Haatso"], { lat: 5.6784, lng: -0.1669 }, "Interior and exterior painting. Peeling paint, damp walls, fresh colour for a room or a whole house. I prepare and prime properly.", { mode: "quote", from: 18, to: 35, unit: "per m²" }, 9],
+      ["w_eric_ac", "Eric Nyarko", "0245550121", "air_conditioning", "Osu", ["Osu", "Airport Residential", "Labone"], { lat: 5.556, lng: -0.1818 }, "AC technician. Split units that won't cool, gas refills, servicing and new installations. Same-week visits.", { mode: "fixed", from: 250, to: 600, unit: "per unit" }, 7],
+      ["w_ama_appliance", "Ama Darko", "0205550122", "appliance_repair", "Dansoman", ["Dansoman", "North Kaneshie", "Lapaz", "Weija"], { lat: 5.5432, lng: -0.2647 }, "Fridges, deep freezers, washing machines, microwaves and gas cookers. I diagnose on the spot and carry common parts.", { mode: "quote", from: 150, to: 800, unit: "per job" }, 10],
+      ["w_kwesi_garden", "Kwesi Boakye", "0245550123", "gardening", "Adenta", ["Adenta", "Madina", "Ashaley Botwe", "Haatso"], { lat: 5.7069, lng: -0.1603 }, "Gardener. Cutting grass, trimming hedges and overgrown edges, weeding the compound, planting and landscaping.", { mode: "fixed", from: 200, to: 450, unit: "per visit" }, 12],
+      ["w_nana_moves", "Nana Owusu", "0245550124", "moving", "Spintex", ["Spintex", "Tema Comm. 18", "Tema Comm. 25", "Airport Residential"], { lat: 5.6311, lng: -0.1039 }, "House and office moves across Accra and Tema. Packing, loading, a covered truck and careful hands for fragile things.", { mode: "quote", from: 900, to: 4500, unit: "per move" }, 8],
+      ["w_akua_pest", "Akua Frimpong", "0245550125", "pest_control", "Haatso", ["Haatso", "West Legon", "Dome", "Madina"], { lat: 5.6697, lng: -0.2036 }, "Pest control and fumigation. Termites, cockroaches, bed bugs, rats and mosquitoes. Safe for children and pets once dry.", { mode: "quote", from: 300, to: 1500, unit: "per home" }, 6],
+      ["w_kobby_security", "Kobby Asare", "0205550126", "security", "Airport Residential", ["Airport Residential", "Osu", "Labone", "Spintex"], { lat: 5.6052, lng: -0.1815 }, "CCTV cameras, alarms, intercoms, electric fences and gate motors. Installed, set up on your phone and serviced.", { mode: "quote", from: 500, to: 6000, unit: "per job" }, 9],
+      ["w_yaw_weld", "Yaw Adjei", "0245550127", "welding", "Kasoa", ["Kasoa", "Weija", "Dansoman"], { lat: 5.5345, lng: -0.4244 }, "Welder. Burglar proofing, iron and metal gates, railings, balcony rails and repairs to rusted metalwork.", { mode: "quote", from: 400, to: 5000, unit: "per job" }, 14],
+      ["w_esi_interiors", "Esi Ofori", "0545550128", "interior_design", "Osu", ["Osu", "Airport Residential", "Labone"], { lat: 5.5604, lng: -0.1772 }, "Interior decorator. Room makeovers, curtains and blinds, wallpaper, colour schemes and furnishing on a budget.", { mode: "quote", from: 800, to: 10000, unit: "per room" }, 7],
+      ["w_kofi_roof", "Kofi Agyei", "0245550129", "roofing", "Tema Comm. 25", ["Tema Comm. 25", "Tema Comm. 18", "Spintex"], { lat: 5.7219, lng: 0.0258 }, "Roofer. Leaking roofs, replacing aluminium roof sheets, gutters and downpipes, and ceiling stains from roof leaks.", { mode: "quote", from: 350, to: 8000, unit: "per job" }, 15],
+      ["w_seth_assembly", "Seth Mensah", "0245550130", "handyman", "West Legon", ["West Legon", "Haatso", "Dome", "Madina"], { lat: 5.6531, lng: -0.2119 }, "Furniture assembly and installation. Flat-pack wardrobes and beds, TV wall mounts, shelves and curtain rods.", { mode: "fixed", from: 150, to: 600, unit: "per item" }, 5],
+      ["w_afia_laundry", "Afia Owusu", "0245550131", "laundry", "Kumasi – Ahodwo", ["Kumasi – Ahodwo", "Kumasi – Asokwa"], { lat: 6.6625, lng: -1.6231 }, "Laundry and ironing. Washing, folding, starching uniforms and bedsheets, with pick-up and drop-off.", { mode: "fixed", from: 60, to: 250, unit: "per load" }, 6],
+      ["w_dzifa_beauty", "Dzifa Agbeko", "0205550132", "beauty", "Lapaz", ["Lapaz", "North Kaneshie", "Dansoman", "Mile 7"], { lat: 5.6094, lng: -0.2494 }, "Home beauty visits. Braids, weaves and wigs, makeup for weddings and events, manicures and pedicures.", { mode: "quote", from: 120, to: 900, unit: "per session" }, 8],
+      ["w_kwabena_photo", "Kwabena Osei", "0245550133", "photography", "Dome", ["Dome", "West Legon", "Haatso", "Lapaz"], { lat: 5.6472, lng: -0.2361 }, "Photographer and videographer. Weddings, outdoorings, birthdays, graduations and family portraits, with drone shots.", { mode: "quote", from: 600, to: 6000, unit: "per event" }, 10],
+    ] as const).map(([id, name, phone, service, baseArea, areas, serviceCenter, bio, pricing, years], i): Worker => ({
+      id, name, phone, services: [service], baseArea, areas: [...areas], serviceRadiusKm: 15, serviceCenter,
+      availableNow: i % 3 !== 2, locationSharing: true, bio, pricing: { ...pricing },
+      availability: { days: [1, 2, 3, 4, 5, 6], note: "Mon–Sat, 8am to 6pm", online: i % 3 !== 2, locationSharing: true },
+      verification: "verified",
+      ghanaCard: { number: `GHA-7${String(20000000 + i * 1371).padStart(8, "0")}-${i % 10}`, submittedAt: t((120 - i * 5) * D) },
+      payout: { type: "momo", network: phone.startsWith("020") ? "telecel" : "mtn", number: phone, name },
+      portfolio: [], joinedAt: t((120 - i * 5) * D), yearsExperience: years,
+    })),
   ];
 
   const commissionPct = 12;

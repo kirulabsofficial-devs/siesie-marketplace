@@ -30,14 +30,19 @@ export function workerCoverPhoto(worker: Worker): string | undefined {
   return first?.src || (first ? SERVICE_PHOTOS[first.id] : undefined) || SERVICE_PHOTOS[`svc-${worker.services[0]}`];
 }
 
-export function ProCard({ worker, rating, reviews, distanceKm }: { worker: Worker; rating: number | null; reviews: number; distanceKm?: number | null }) {
+/**
+ * A pro in search results. `service` is the trade the search matched (shown instead of their
+ * main one) and `need` the customer's words: both travel to the profile and on into the request.
+ */
+export function ProCard({ worker, rating, reviews, distanceKm, service: matched, need }: { worker: Worker; rating: number | null; reviews: number; distanceKm?: number | null; service?: ServiceId | null; need?: string }) {
   const { location } = useGeoState();
-  const service = worker.services[0];
+  const service = matched && worker.services.includes(matched) ? matched : worker.services[0];
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = photoFailed ? undefined : workerCoverPhoto(worker);
   const resolvedDistance = distanceKm !== undefined ? distanceKm : location ? workerDistanceKm(worker, location) : null;
   const distText = formatDistance(resolvedDistance);
-  const profile = `/workers/${worker.id}`;
+  const context = new URLSearchParams({ ...(service !== worker.services[0] || need ? { service } : {}), ...(need ? { need } : {}) });
+  const profile = `/workers/${worker.id}${context.size ? `?${context}` : ""}`;
   return (
     <article className="pro-card">
       <div className="pro-card-photo">

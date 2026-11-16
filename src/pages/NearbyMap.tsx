@@ -6,6 +6,8 @@ import { AREAS, BRAND, SERVICE_IDS } from "../config";
 import type { ServiceId } from "../data/types";
 import { findCustomer, updateCustomerLocation, useDb, useNearbyWorkers } from "../data/store";
 import { resolveWorkerProfession, UberServiceMap } from "../components/UberServiceMap";
+import { SearchMatch } from "../components/SearchMatch";
+import { readQuery, titleFrom } from "../lib/serviceSearch";
 import { FilterChip, Stars, VerifiedBadge } from "../components/ui";
 import { workerAvatarUrl } from "../lib/avatars";
 import {
@@ -87,6 +89,7 @@ export function NearbyMap() {
   }, [location?.area]);
 
   const activeQuery = searchInput.trim();
+  const reading = useMemo(() => readQuery(activeQuery), [activeQuery]);
   useTitle(`Nearby professionals map · ${BRAND.name}`);
 
   // Customer geographical coordinates (live GPS when in same area, or selected neighbourhood coordinates)
@@ -184,6 +187,8 @@ export function NearbyMap() {
     const search = new URLSearchParams({
       service: preferredService,
       ...(targetArea ? { area: targetArea } : {}),
+      // The words the customer searched with become the request's title ("Leaking pipes").
+      ...(activeQuery && (activeService || reading.service) ? { title: titleFrom(activeQuery) } : {}),
     });
     const bookPath = `/book/${workerId}?${search.toString()}`;
     navigate(isCustomer ? bookPath : `/login?as=customer&next=${encodeURIComponent(bookPath)}`);
@@ -247,7 +252,7 @@ export function NearbyMap() {
                 setSearchInput(nextVal);
                 syncUrlParams({ q: nextVal.trim() || null });
               }}
-              placeholder="Search plumber, electrician, cleaner, tiler within 2 km…"
+              placeholder="Describe the job or a trade: leaking pipe, sparking socket…"
               className="min-h-10 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none"
             />
             {(searchInput || activeService) && (
@@ -269,6 +274,8 @@ export function NearbyMap() {
           </form>
         </div>
 
+        <SearchMatch reading={reading} chosen={activeService} count={nearbyWorkers.length} onChoose={(s) => syncUrlParams({ service: s })} onClear={handleClearFilters} />
+
         {/* Quick Profession Filter Bar */}
         <div
           role="group"
@@ -281,7 +288,7 @@ export function NearbyMap() {
                 ? !activeService && !activeQuery
                 : service
                   ? activeService === service && !activeQuery
-                  : activeQuery.toLowerCase() === query.toLowerCase();
+                  : activeQuery.toLowerCase() === query.toLowerCase() || (!activeService && !!icon && reading.service === icon);
             return (
               <FilterChip
                 key={id}
@@ -401,7 +408,7 @@ export function NearbyMap() {
                     </div>
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <Link
-                        to={`/workers/${w.id}`}
+                        to={`/workers/${w.id}?${new URLSearchParams({ service: prof.serviceId, ...(activeQuery && (activeService || reading.service) ? { need: activeQuery } : {}) })}`}
                         className="press inline-flex min-h-9 items-center rounded-full border border-grout-deep bg-tile px-3 text-xs font-bold text-ink hover:bg-tile-dim"
                       >
                         View profile

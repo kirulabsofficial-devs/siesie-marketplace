@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { AREAS, SERVICES } from "../config";
-import type { ServiceId, Worker } from "../data/types";
+import { AREAS } from "../config";
+import type { Worker } from "../data/types";
 
 export interface GeoPoint {
   lat: number;
@@ -178,58 +178,7 @@ export function workerMapCoords(
   };
 }
 
-const PROFESSION_SYNONYMS: Record<string, string[]> = {
-  plumber: ["plumber", "plumbing", "pipe", "leak", "water heater", "drain"],
-  plumbing: ["plumber", "plumbing", "pipe", "leak", "water heater", "drain"],
-  electrician: ["electrician", "electrical", "electri", "socket", "wiring", "rewiring", "meter", "breaker"],
-  electrical: ["electrician", "electrical", "electri", "socket", "wiring", "rewiring", "meter"],
-  cleaner: ["cleaner", "cleaning", "clean", "deep clean", "housekeeping"],
-  cleaning: ["cleaner", "cleaning", "clean", "deep clean", "housekeeping"],
-  tiler: ["tiler", "tiling", "tile", "tiles", "porcelain", "grout", "paver", "backsplash", "terrazzo"],
-  tiling: ["tiler", "tiling", "tile", "tiles", "porcelain", "grout", "paver", "backsplash", "terrazzo"],
-  carpenter: ["carpenter", "carpentry", "wood", "wardrobe", "cabinet", "ceiling"],
-  carpentry: ["carpenter", "carpentry", "wood", "wardrobe", "cabinet", "ceiling"],
-  handyman: ["handyman", "maintenance", "repair", "repairs", "fix", "fixes"],
-  painter: ["painter", "painting", "paint"],
-  ac: ["air conditioning", "ac", "hvac", "cooling", "split unit"],
-};
-
-/**
- * Matches a worker against an optional service category and free-text search query
- * (supporting profession names like "plumber", "electrician", "cleaner", "tiler", etc.).
- */
-export function workerMatchesSearch(
-  worker: Pick<Worker, "name" | "bio" | "services" | "baseArea" | "areas">,
-  service?: ServiceId | null,
-  query?: string | null,
-): boolean {
-  if (service && !worker.services.includes(service)) {
-    return false;
-  }
-  const cleanQuery = (query ?? "").toLowerCase().trim();
-  if (!cleanQuery) return true;
-
-  const words = cleanQuery.split(/\s+/).filter(Boolean);
-  const serviceText = worker.services
-    .map((s) => {
-      const meta = SERVICES[s];
-      return meta ? [s, meta.label, meta.worker].join(" ") : s;
-    })
-    .join(" ");
-
-  const searchable = [worker.name, worker.bio, worker.baseArea, ...worker.areas, serviceText]
-    .join(" ")
-    .toLowerCase();
-
-  return words.every((word) => {
-    if (searchable.includes(word)) return true;
-    const stemmed = word.endsWith("s") && word.length > 4 ? word.slice(0, -1) : word;
-    if (searchable.includes(stemmed)) return true;
-    const synonyms = PROFESSION_SYNONYMS[word] ?? PROFESSION_SYNONYMS[stemmed];
-    if (synonyms && synonyms.some((syn) => searchable.includes(syn))) return true;
-    return false;
-  });
-}
+/* Search by words ("leaking pipes" → plumbers) lives in src/lib/serviceSearch.ts. */
 
 /**
  * Calculates distance in km between a customer/job location and a worker's service centre.

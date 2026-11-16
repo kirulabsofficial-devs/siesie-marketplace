@@ -100,6 +100,13 @@
 .hero-field-control > svg:last-child { position: absolute; right: 0; color: var(--color-ink-faint); pointer-events: none; }
 .hero-field select { flex: 1; min-width: 0; appearance: none; background: transparent; border: 0; font-size: 16px; font-weight: 600; color: var(--color-ink); padding-right: 22px; min-height: 36px; }
 .hero-field select:focus-visible { outline: none; }
+.hero-field input { flex: 1; min-width: 0; background: transparent; border: 0; font-size: 16px; font-weight: 600; color: var(--color-ink); min-height: 36px; }
+.hero-field input::placeholder { color: var(--color-ink-faint); font-weight: 500; }
+.hero-field input:focus-visible { outline: none; }
+.hero-field input::-webkit-search-cancel-button { cursor: pointer; }
+/* The trade a typed problem points to, shown as it's typed. */
+.hero-match { display: inline-flex; align-items: center; gap: 4px; min-height: 18px; font-size: 12px; font-weight: 700; color: var(--color-brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-match:empty { display: none; }
 .hero-field select option, .hero-field select optgroup { background: var(--color-tile); color: var(--color-ink); }
 .hero-field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* A quiet text control, not a pill: brand text and a 16px target glyph, underlined on hover. */

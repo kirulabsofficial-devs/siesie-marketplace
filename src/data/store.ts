@@ -34,9 +34,9 @@ import {
   isWorkerLocationShared,
   workerCoversLocation,
   workerMapCoords,
-  workerMatchesSearch,
 } from "../lib/geo";
 import { validateAccount, validateWorkerProfile } from "../lib/validation";
+import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
 import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
@@ -69,6 +69,8 @@ db.jobs.forEach((job) => {
 });
 // Ensure cached workers have neighbourhood coordinates and availability flags for map discovery.
 const seedById = Object.fromEntries(createSeed().workers.map((sw) => [sw.id, sw]));
+// Demo pros added to the seed after a browser saved its demo data join it (prototype only).
+if (!LIVE_BACKEND) for (const sw of Object.values(seedById)) if (!db.workers.some((w) => w.id === sw.id)) db.workers.push(sw);
 db.workers.forEach((w) => {
   const sw = seedById[w.id];
   if (sw) {
@@ -190,6 +192,8 @@ export interface NearbyWorkerResult {
   coords: { lat: number; lng: number };
   distanceKm: number;
   availableToday: boolean;
+  /** The trade this pro was found for ("leaking pipes" → plumbing), when the search named one. */
+  fit: ServiceId | null;
 }
 
 /**
@@ -205,11 +209,14 @@ export function queryNearbyWorkers(d: Db, input: NearbyWorkerQuery): NearbyWorke
       : DEFAULT_MAP_RADIUS_KM;
   const todayDay = new Date().getDay();
   const results: NearbyWorkerResult[] = [];
+  // The same reading of the words as Explore: only pros in the matched trade, or the chosen one.
+  const matches = new Map(rankWorkers(d.workers, readQuery(input.query ?? ""), input.service ?? null).map((r) => [r.worker.id, r]));
 
   for (const w of d.workers) {
     if (!isWorkerAvailableNow(w)) continue;
     if (!isWorkerLocationShared(w)) continue;
-    if (!workerMatchesSearch(w, input.service, input.query)) continue;
+    const match = matches.get(w.id);
+    if (!match) continue;
     const coords = workerMapCoords(w);
     if (!coords) continue;
     const distanceKm = haversineKm(input.center, coords);
@@ -220,6 +227,7 @@ export function queryNearbyWorkers(d: Db, input: NearbyWorkerQuery): NearbyWorke
       coords,
       distanceKm,
       availableToday: w.availability.days.includes(todayDay),
+      fit: match.service,
     });
   }
 

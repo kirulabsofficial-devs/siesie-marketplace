@@ -17,6 +17,7 @@ import {
 } from "../lib/geo";
 import { useGoogleMaps } from "../lib/googleMaps";
 import { priceFrom } from "../lib/pricing";
+import { readQuery } from "../lib/serviceSearch";
 import { GoogleSurface } from "./map/GoogleSurface";
 import type { MapSurfaceHandle, MapWorker } from "./map/markers";
 import { VECTOR_ZOOM_LIMITS, VectorSurface } from "./map/VectorSurface";
@@ -71,11 +72,14 @@ export function resolveWorkerProfession(
   roleLabel: string;
   serviceLabel: string;
 } {
-  const q = query.toLowerCase().trim();
-  if (activeService && worker.services.includes(activeService)) {
-    const meta = SERVICES[activeService];
-    return { serviceId: activeService, roleLabel: meta.worker, serviceLabel: meta.label };
+  // The trade the search was read as ("leaking pipes" → plumbing), if this pro offers it.
+  const reading = query.trim() ? readQuery(query) : null;
+  const fit = [activeService, reading?.service, ...(reading?.candidates.map((c) => c.service) ?? [])].find((s): s is ServiceId => !!s && worker.services.includes(s));
+  if (fit) {
+    const meta = SERVICES[fit];
+    return { serviceId: fit, roleLabel: meta.worker, serviceLabel: meta.label };
   }
+  const q = query.toLowerCase().trim();
 
   if (q) {
     if (q.includes("plumb") && (worker.services.includes("plumbing") || worker.bio.toLowerCase().includes("plumb"))) {
