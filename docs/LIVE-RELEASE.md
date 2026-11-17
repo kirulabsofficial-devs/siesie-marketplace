@@ -1,5 +1,18 @@
 # Live release status
 
+## Public reviews on pro profiles: database applied on 17 November 2026, frontend not deployed yet
+
+- **Database:** `202611210001_public_reviews` applied in one transaction with `supabase db query --remote`. A read-only check first confirmed that production's `siesie_private.siesie_full_snapshot()` matched `202611200001` exactly, so only the new `reviews` key changed. Verified afterwards:
+  - the function matches the migration;
+  - `public.siesie_snapshot()`, the waitlist gate, is unchanged;
+  - guests and accounts still can't call the private function;
+  - the mode is still waitlist.
+
+  Production had 3 verified pros and no reviews yet, so the list was empty and matched every pro's review count.
+- **Frontend:** not deployed. It's on branch `claude/intelligent-fermi-9596ef` and waiting for its pull request. Until it ships, the current frontend ignores the new `reviews` key, so nothing changes for anyone.
+
+Details in [SUPABASE-LIVE.md section 14](SUPABASE-LIVE.md#14-public-reviews-on-pro-profiles).
+
 ## Profile photos for pros, photos in chat, and sign-in hardening: deployed on 16 November 2026
 
 - **Database:** `202611200001_profile_photos_signup` applied in one transaction after a read-only check that its new objects didn't exist. Verified afterwards: the photo-visibility helper (not callable directly), the three avatar storage policies, the updated file-read check, profile update, pro view and snapshot, the sign-up phone check with the waitlist gate kept, the existing customer photo untouched, the mode still waitlist.

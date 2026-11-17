@@ -232,6 +232,33 @@ try {
   assert.equal((await snapshot('other')).workers.find((w) => w.id === ids.worker).ghanaCard, null, 'Identity documents stay private');
   pass('Snapshots stay bounded; a job refunded in full is not counted as done, and profiles keep the same fields');
 
+  // ── Public reviews (202611210001_public_reviews.sql) ──
+  // A visitor sees the reviews the count counts, with the reviewer's first name and nothing else about them.
+  await db.query("update public.siesie_profiles set name='Afua Serwaa Owusu' where id=$1", [ids.other]);
+  const publicReviews = async (who) => ((await snapshot(who)).reviews ?? []).filter((r) => r.workerId === ids.worker);
+  let visible = await publicReviews(null);
+  assert.equal(visible.length, stats.reviewCount, 'A visitor sees every review the count counts');
+  assert.deepEqual(visible.map((r) => r.rating).sort(), [1, 5]);
+  const great = visible.find((r) => r.rating === 5);
+  assert.equal(great.text, 'Great'); assert.equal(great.name, 'Afua', 'First name only'); assert.equal(great.service, 'tiling');
+  assert.ok(visible.every((r) => typeof r.at === 'string' && r.at), 'Every review is dated');
+  for (const r of visible) assert.deepEqual(Object.keys(r).filter((k) => !['workerId', 'rating', 'text', 'at', 'service', 'name'].includes(k)), [], 'Only the public review fields');
+  const leaked = JSON.stringify(visible);
+  for (const secret of [ids.other, 'Serwaa', 'Owusu', 'SS-STATS0001-0001', 'East Legon', 'Finished job', '0241234567']) assert.ok(!leaked.includes(secret), `A public review never carries ${secret}`);
+  assert.deepEqual(await publicReviews('customer'), visible, 'Signed-in customers see the same reviews');
+  await db.query("update public.siesie_workers set verification='pending' where id=$1", [ids.worker]);
+  assert.deepEqual(await publicReviews(null), [], 'Only verified pros have public reviews');
+  await db.query("update public.siesie_workers set verification='verified' where id=$1", [ids.worker]);
+  await db.query("insert into public.siesie_jobs(id,customer_id,worker_id,status,data,created_at) select 'SS-REVIEW'||lpad(g::text,4,'0')||'-0001',$1,$2,'closed',jsonb_build_object('title','Old job','service','tiling','events','[]'::jsonb,'quote',jsonb_build_object('amount',200,'commissionPct',10),'payment',jsonb_build_object('reference','sie_review'||g,'amount',200),'customerReview',jsonb_build_object('rating',4,'text','','at',now()-make_interval(days=>g))),now()-make_interval(days=>g) from generate_series(1,25) g", [ids.other, ids.worker]);
+  visible = await publicReviews(null);
+  assert.equal(visible.length, 20, 'The newest 20 reviews per pro');
+  assert.ok(visible.every((r, i) => i === 0 || visible[i - 1].at >= r.at), 'Newest first');
+  assert.ok(visible.filter((r) => r.rating === 4).every((r) => r.text === undefined), 'An empty review text is left out');
+  assert.equal((await snapshot(null)).workers.find((w) => w.id === ids.worker).reviewCount, 27, 'The count still counts them all');
+  await db.query("delete from public.siesie_jobs where id like 'SS-REVIEW%'");
+  await db.query("update public.siesie_profiles set name='other' where id=$1", [ids.other]);
+  pass("Public reviews: visitors see a verified pro's newest 20, with the reviewer's first name only");
+
   const edit = (id, sql) => db.query(`update public.siesie_jobs set ${sql} where id=$1`, [id]);
   await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payout,net}','999')`), /siesie_jobs_payout_amounts/);
   await assert.rejects(edit('SS-STATS0001-0001', `data=jsonb_set(data,'{payout,gross}','250')`), /siesie_jobs_payout_amounts/);
@@ -487,6 +514,7 @@ try {
   assert.deepEqual([overview.audit[0].action, overview.audit[0].details, overview.audit[0].actor], ['application_mode', { from: 'live', to: 'waitlist' }, 'admin']);
   const guestView = await snapshot(null);
   assert.equal(guestView.mode, 'waitlist'); assert.deepEqual(guestView.workers, []); assert.equal(guestView.session, null);
+  assert.equal(guestView.reviews, undefined, 'No public reviews during the waitlist');
   const outsiderView = await snapshot('customer');
   assert.equal(outsiderView.session.access, false); assert.deepEqual(outsiderView.jobs, []); assert.deepEqual(outsiderView.notices, []);
   const adminView = await snapshot('admin');

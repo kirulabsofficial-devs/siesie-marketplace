@@ -14,6 +14,7 @@ import type {
   Notice,
   Payment,
   Photo,
+  PublicReview,
   Role,
   ServiceId,
   Settings,
@@ -22,7 +23,7 @@ import type {
 } from "./types";
 import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
-import { commissionOn, money, reference, round2, uid } from "../lib/format";
+import { commissionOn, firstName, money, reference, round2, uid } from "../lib/format";
 import { AREAS, DISPUTE_REASONS, SERVICES } from "../config";
 import {
   areaCoords,
@@ -168,15 +169,35 @@ export interface WorkerStats {
   jobsDone: number;
 }
 
+/** Prototype: a pro's finished bookings that weren't refunded. */
+const doneJobs = (d: Db, workerId: string) =>
+  d.jobs.filter((j) => j.workerId === workerId && (j.status === "closed" || j.status === "confirmed") && escrowState(j) !== "refunded");
+
 export function workerStats(d: Db, workerId: string): WorkerStats {
   if (LIVE_BACKEND) {
     const worker = findWorker(d, workerId);
     return { rating: worker?.rating ?? null, reviews: worker?.reviewCount ?? 0, jobsDone: worker?.jobsDone ?? 0 };
   }
-  const done = d.jobs.filter((j) => j.workerId === workerId && (j.status === "closed" || j.status === "confirmed") && escrowState(j) !== "refunded");
+  const done = doneJobs(d, workerId);
   const rated = done.filter((j) => j.customerReview);
   const rating = rated.length ? rated.reduce((s, j) => s + j.customerReview!.rating, 0) / rated.length : null;
   return { rating: rating === null ? null : Math.round(rating * 10) / 10, reviews: rated.length, jobsDone: done.length };
+}
+
+/**
+ * The reviews on a pro's public profile, newest first: the ones workerStats counts, for any viewer.
+ * Live: from the snapshot's public reviews (the newest 20 per pro), since visitors don't get other people's jobs.
+ */
+export function workerReviews(d: Db, workerId: string): PublicReview[] {
+  const reviews: PublicReview[] = LIVE_BACKEND
+    ? (d.reviews ?? []).filter((r) => r.workerId === workerId)
+    : doneJobs(d, workerId).flatMap((j) => {
+        const review = j.customerReview;
+        if (!review) return [];
+        const name = findCustomer(d, j.customerId)?.name;
+        return [{ workerId, rating: review.rating, text: review.text || undefined, at: review.at, service: j.service, name: name ? firstName(name) : undefined }];
+      });
+  return reviews.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 export interface NearbyWorkerQuery {

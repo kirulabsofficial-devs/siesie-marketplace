@@ -353,6 +353,17 @@ The database checks every new account whatever sent it (`siesie_private.new_acco
 
 **Sessions.** Supabase keeps the session in the browser and sends the access token in an `Authorization` header, never in a cookie, so cross-site request forgery doesn't apply. Access tokens last an hour and refresh tokens rotate. Keeping tokens in HttpOnly cookies would need a server of our own in front of Supabase; the site is static. The response headers (`vercel.json`) forbid framing the site, MIME sniffing and cross-site referrers, and limit camera, microphone and location to Siesie itself; Vercel adds HSTS.
 
+## 14. Public reviews on pro profiles
+
+**Public reviews** (`202611210001_public_reviews`). A pro's rating and review count include every review. Before this, the snapshot only carried the jobs the viewer took part in, so a visitor saw "4.8 · 12 reviews" above "No reviews yet". The snapshot (`siesie_private.siesie_full_snapshot`) now also has a `reviews` list: the newest 20 reviews of each verified pro, the same reviews `reviewCount` counts.
+
+- Each review has only the stars, the text (left out when empty), the date (the booking's date if the review has none), the service, and the reviewer's first name.
+- It has no surname, customer or job id, area, job title or phone. Customers are told when they review that it shows on the pro's profile.
+- `public.siesie_snapshot()` is unchanged. During the waitlist, guests and accounts without early access get no reviews.
+- The profile (`src/pages/WorkerProfile.tsx`, through `workerReviews()` in `src/data/store.ts`) lists them for everyone. It says "No reviews yet" only when the count is 0, and "The 20 most recent of N reviews" past 20.
+
+Apply the migration before the frontend that reads it. The older frontend ignores the new key.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.
