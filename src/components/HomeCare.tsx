@@ -123,9 +123,9 @@ export function TrustedProsSection() {
   return (
     <Tile as="section" id="trusted-pros" aria-labelledby="trusted-title" className="home-section scroll-mt-24">
       <h2 id="trusted-title" className="home-section-title">My Trusted Pros</h2>
-      <p className="home-section-lead">Pros you've booked or saved. Book again and the request is filled in from last time.</p>
+      <p className="home-section-lead">Pros you've booked or saved, ready to book again.</p>
       {pros.length ? <ul className="trusted-strip-list is-wrapped">{pros.map((p) => <TrustedProCard key={p.worker.id} p={p} />)}</ul>
-        : <p className="home-empty">Pros you book or save appear here. Tap the bookmark on a pro's profile to save them.</p>}
+        : <p className="home-empty">Save a pro with the bookmark on their profile.</p>}
     </Tile>
   );
 }
@@ -149,18 +149,19 @@ export function HomeTodoSection() {
   return (
     <Tile as="section" id="home-todo" aria-labelledby="todo-title" className="home-section scroll-mt-24">
       <h2 id="todo-title" className="home-section-title"><ListChecksIcon size={22} className="text-icon" aria-hidden />Home to-do</h2>
-      <p className="home-section-lead">From “someone should fix that” to one less thing on your list. Note it down, then find a pro when you're ready.</p>
+      <p className="home-section-lead">Jot it down now, book a pro later.</p>
       <form className="todo-add" onSubmit={add}>
         <label htmlFor="todo-title-input" className="sr-only">What needs doing?</label>
         <input id="todo-title-input" className="field" maxLength={120} placeholder="Fix the guest bathroom tap" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <label htmlFor="todo-service" className="sr-only">Service</label>
-        <select id="todo-service" className="field" value={chosen ?? ""} onChange={(e) => { setService(e.target.value as ServiceId | ""); setTouched(true); }}>
-          <option value="">Service (optional)</option>
-          {SERVICE_IDS.map((s) => <option key={s} value={s}>{SERVICES[s].label}</option>)}
-        </select>
+        {title.trim() && <>
+          <label htmlFor="todo-service" className="sr-only">Service</label>
+          <select id="todo-service" className="field" value={chosen ?? ""} onChange={(e) => { setService(e.target.value as ServiceId | ""); setTouched(true); }}>
+            <option value="">Service (optional)</option>
+            {SERVICE_IDS.map((s) => <option key={s} value={s}>{SERVICES[s].label}</option>)}
+          </select>
+        </>}
         <Button type="submit" disabled={title.trim().length < 2}>Add</Button>
       </form>
-      {open.length === 0 && done.length === 0 && <p className="home-empty">Nothing on your list yet.</p>}
       {open.length > 0 && (
         <ul className="todo-list" aria-label="To do">
           {open.map((t) => (
@@ -200,8 +201,8 @@ export function CareScheduleSection() {
   return (
     <Tile as="section" id="home-care" aria-labelledby="care-title" className="home-section scroll-mt-24">
       <h2 id="care-title" className="home-section-title"><BellRingingIcon size={22} className="text-icon" aria-hidden />Home Care Schedule</h2>
-      <p className="home-section-lead">Gentle reminders for the jobs that come round again. They arrive in your Siesie messages, never by text or call.</p>
-      {reminders.length > 0 ? (
+      <p className="home-section-lead">Reminders to rebook regular jobs, sent to your Siesie messages.</p>
+      {reminders.length > 0 && (
         <ul className="care-list">
           {reminders.map((r) => {
             const w = r.workerId ? workers.find((x) => x.id === r.workerId) : undefined;
@@ -226,7 +227,7 @@ export function CareScheduleSection() {
             );
           })}
         </ul>
-      ) : <p className="home-empty">No reminders yet. Siesie Assistant offers one after a cleaning, AC service, gardening, pest control or laundry job, or add one here.</p>}
+      )}
       {pick && (
         <form className="care-add" onSubmit={(e) => { e.preventDefault(); void run(() => setReminder(pick, cadence), "Reminder added. It arrives in your Siesie messages."); }}>
           <label htmlFor="care-service" className="sr-only">Service</label>
