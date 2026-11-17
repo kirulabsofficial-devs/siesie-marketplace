@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowRightIcon, BellRingingIcon, CheckCircleIcon, HeartIcon, CircleIcon, ListChecksIcon, MedalIcon, SparkleIcon, StarIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, BellRingingIcon, CaretDownIcon, CheckCircleIcon, HeartIcon, CircleIcon, ListChecksIcon, MedalIcon, SparkleIcon, StarIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { SERVICES, SERVICE_IDS } from "../config";
 import { addTodo, bookAgainHref, deleteTodo, finishedAt, savePro, setReminder, updateTodo, useMyHome, type TrustedPro } from "../data/home";
 import type { Cadence, ServiceId } from "../data/types";
@@ -130,6 +130,37 @@ export function TrustedProsSection() {
   );
 }
 
+/**
+ * A home section that folds to its title line, with a one-line summary while folded. It starts
+ * open when it has something in it and folded when it's empty; once the person opens or folds
+ * it, that choice is kept on this device. A link to it (/account#home-care) always opens it.
+ */
+function FoldingSection({ id, titleId, icon, title, summary, hasItems, children }: {
+  id: string; titleId: string; icon: ReactNode; title: string; summary: string; hasItems: boolean; children: ReactNode;
+}) {
+  const key = `siesie.fold.${id}`;
+  const { hash } = useLocation();
+  const [chosen, setChosen] = useState<boolean | null>(() => { try { const v = localStorage.getItem(key); return v === null ? null : v === "1"; } catch { return null; } });
+  useEffect(() => { if (hash === `#${id}`) setChosen(true); }, [hash, id]);
+  const open = chosen ?? hasItems;
+  const toggle = () => {
+    setChosen(!open);
+    try { localStorage.setItem(key, open ? "0" : "1"); } catch { /* storage may be disabled */ }
+  };
+  return (
+    <Tile as="section" id={id} aria-labelledby={titleId} className="home-section scroll-mt-24">
+      <h2 id={titleId} className="home-section-title">
+        <button type="button" className="home-fold" aria-expanded={open} aria-controls={`${id}-body`} onClick={toggle}>
+          {icon}<span className="home-fold-name">{title}</span>
+          {!open && <span className="home-fold-summary">{summary}</span>}
+          <CaretDownIcon size={18} className="home-fold-caret" aria-hidden />
+        </button>
+      </h2>
+      <div id={`${id}-body`} hidden={!open}>{children}</div>
+    </Tile>
+  );
+}
+
 /** Small jobs noted down before they're forgotten, each one tap from a pro. */
 export function HomeTodoSection() {
   const { todos } = useMyHome();
@@ -147,8 +178,8 @@ export function HomeTodoSection() {
     if (await run(() => addTodo(title, chosen))) { setTitle(""); setService(""); setTouched(false); }
   };
   return (
-    <Tile as="section" id="home-todo" aria-labelledby="todo-title" className="home-section scroll-mt-24">
-      <h2 id="todo-title" className="home-section-title"><ListChecksIcon size={22} className="text-icon" aria-hidden />Home to-do</h2>
+    <FoldingSection id="home-todo" titleId="todo-title" icon={<ListChecksIcon size={22} className="text-icon" aria-hidden />} title="Home to-do"
+      summary={open.length ? `${open.length} to do` : done.length ? "All done" : "Nothing yet"} hasItems={open.length > 0}>
       <p className="home-section-lead">Jot it down now, book a pro later.</p>
       <form className="todo-add" onSubmit={add}>
         <label htmlFor="todo-title-input" className="sr-only">What needs doing?</label>
@@ -185,7 +216,7 @@ export function HomeTodoSection() {
           ))}
         </ul>
       )}
-    </Tile>
+    </FoldingSection>
   );
 }
 
@@ -198,9 +229,10 @@ export function CareScheduleSection() {
   const [cadence, setCadence] = useState<Cadence>("1m");
   const free = RECURRING.filter((s) => !reminders.some((r) => r.service === s));
   const pick = free.includes(service) ? service : free[0];
+  const soonest = [...reminders].sort((a, b) => a.nextDue.localeCompare(b.nextDue))[0];
+  const summary = soonest ? `${SERVICES[soonest.service].label} · ${dueDate(soonest.nextDue)}${reminders.length > 1 ? ` +${reminders.length - 1}` : ""}` : "None set";
   return (
-    <Tile as="section" id="home-care" aria-labelledby="care-title" className="home-section scroll-mt-24">
-      <h2 id="care-title" className="home-section-title"><BellRingingIcon size={22} className="text-icon" aria-hidden />Home Care Schedule</h2>
+    <FoldingSection id="home-care" titleId="care-title" icon={<BellRingingIcon size={22} className="text-icon" aria-hidden />} title="Home Care Schedule" summary={summary} hasItems={reminders.length > 0}>
       <p className="home-section-lead">Reminders to rebook regular jobs, sent to your Siesie messages.</p>
       {reminders.length > 0 && (
         <ul className="care-list">
@@ -241,7 +273,7 @@ export function CareScheduleSection() {
           <Button type="submit" variant="secondary">Add reminder</Button>
         </form>
       )}
-    </Tile>
+    </FoldingSection>
   );
 }
 
