@@ -178,6 +178,16 @@ export interface Review {
   at: string;
 }
 
+/** A customer's review as anyone may see it on the pro's profile. The reviewer is named by first name only. */
+export interface PublicReview {
+  workerId: string;
+  rating: number;
+  text?: string;
+  at: string;
+  service?: ServiceId;
+  name?: string;
+}
+
 export interface Job {
   id: string;
   customerId: string;
@@ -312,4 +322,6 @@ export interface Db {
   savedPros?: SavedPro[];
   todos?: HomeTodo[];
   reminders?: CareReminder[];
+  /** Live only: the newest 20 reviews of each verified pro, for their public profile. The prototype reads them from jobs. */
+  reviews?: PublicReview[];
 }

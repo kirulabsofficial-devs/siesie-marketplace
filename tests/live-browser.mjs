@@ -410,6 +410,22 @@ try {
   assert.equal(settled.status,'closed'); assert.equal(settled.data.payout.manual,true);
   assert.equal(settled.data.payout.reference,'MP261106.1200.B00001'); assert.equal(settled.data.payout.net,315);
   console.log('PASS Manual payouts show admins the full payout details and record the transaction ID, closing the job');
+  // A visitor who never booked this pro sees the same reviews the rating counts, never "No reviews yet" beside a score.
+  const visitorPage=await (await context()).newPage();
+  visitorPage.on('pageerror',error=>errors.push(error.message));
+  lastPage=visitorPage;
+  await visitorPage.goto(base+'/workers/'+worker);
+  await visitorPage.getByRole('heading',{name:'Customer reviews',exact:true}).waitFor();
+  const reviewItems=visitorPage.locator('.profile-reviews li');
+  await reviewItems.first().waitFor();
+  assert.equal(await reviewItems.count(),1);
+  const reviewText=await reviewItems.first().innerText();
+  assert.match(reviewText,/Test · Tiling/); assert.ok(!reviewText.includes('Customer'),"Reviewers are named by first name only");
+  assert.ok(!(await visitorPage.locator('main').innerText()).includes('No reviews yet'));
+  await visitorPage.locator('.profile-reviews').scrollIntoViewIfNeeded();
+  await visitorPage.screenshot({path:'test-results/live-public-reviews.png'});
+  await visitorPage.context().close();
+  console.log('PASS A visitor sees a pro\'s reviews on their profile, with the reviewer\'s first name only');
   // Waitlist mode, end to end on the real migrations and the live build.
   lastPage=adminPage;
   await adminPage.goto(base+'/admin/availability');

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, ClockIcon, ImagesIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon, StarIcon, ToolboxIcon, type Icon as PhosphorIcon, type IconWeight } from "@phosphor-icons/react";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
-import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
+import { findWorker, useDb, useSessionState, workerReviews, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
 import { Avatar, EmptyState, IconButton, Segmented, Stars, Tile } from "../components/ui";
 import { FavoriteButton } from "../components/HomeCare";
@@ -33,12 +33,8 @@ export function WorkerProfile() {
   const navigate = useNavigate();
   const worker = useDb((d) => findWorker(d, id));
   const stats = useDb((d) => workerStats(d, id));
-  const reviews = useDb((d) =>
-    d.jobs
-      .filter((j) => j.workerId === id && j.customerReview)
-      .sort((a, b) => b.customerReview!.at.localeCompare(a.customerReview!.at))
-      .map((j) => ({ job: j, customer: findCustomer(d, j.customerId)! })),
-  );
+  // The same reviews the rating counts, whoever is looking: not just the viewer's own bookings.
+  const reviews = useDb((d) => workerReviews(d, id));
   const isCustomer = useDb((d) => d.session?.role === "customer");
   const { location } = useGeoState();
   const distanceText = worker && location ? formatDistance(workerDistanceKm(worker, location)) : "";
@@ -187,25 +183,28 @@ export function WorkerProfile() {
               </div>
               {stats.rating !== null && <span className="profile-score"><StarIcon size={18} weight="fill" aria-hidden /><strong className="figure">{stats.rating.toFixed(1)}</strong><span>· {stats.reviews} {stats.reviews === 1 ? "review" : "reviews"}</span></span>}
             </div>
-            {reviews.length === 0 ? (
-              <EmptyState icon={<StarIcon size={32} weight="duotone" />} title="No reviews yet" body={`${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
-            ) : (
-              <ul className="profile-reviews">
-                {reviews.map(({ job, customer }) => (
-                  <li key={job.id}>
-                    <div className="flex items-center justify-between gap-3">
-                      <Stars value={job.customerReview!.rating} />
-                      <time className="text-sm text-ink-faint" dateTime={job.customerReview!.at}>{date(job.customerReview!.at, true)}</time>
-                    </div>
-                    {job.customerReview!.text && <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-ink-mid">“{job.customerReview!.text}”</p>}
-                    <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
-                      <Avatar name={customer.name} size="sm" className="!size-7 !text-[11px]" />
-                      {firstName(customer.name)}, {job.area} · {job.title}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {reviews.length > 0 ? (
+              <>
+                <ul className="profile-reviews">
+                  {reviews.map((review, i) => (
+                    <li key={`${review.at}-${i}`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <Stars value={review.rating} />
+                        <time className="text-sm text-ink-faint" dateTime={review.at}>{date(review.at, true)}</time>
+                      </div>
+                      {review.text && <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-ink-mid">“{review.text}”</p>}
+                      <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
+                        <Avatar name={review.name ?? "Siesie customer"} size="sm" className="!size-7 !text-[11px]" />
+                        {[review.name ?? "A Siesie customer", review.service && SERVICES[review.service]?.label].filter(Boolean).join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {stats.reviews > reviews.length && <p className="mt-4 text-sm text-ink-soft">The {reviews.length} most recent of {stats.reviews} reviews.</p>}
+              </>
+            ) : stats.reviews === 0 ? (
+              <EmptyState icon={<StarIcon size={32} weight="duotone" />} title="No reviews yet" body={stats.jobsDone > 0 ? "Reviews appear here once customers rate their bookings." : `${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
+            ) : null}
           </section>
         </div>
 

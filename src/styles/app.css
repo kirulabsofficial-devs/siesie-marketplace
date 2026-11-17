@@ -49,8 +49,10 @@
 .profile-days li { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; font-size: 13px; font-weight: 700; }
 .profile-days .is-on { background: var(--color-brand-fill); color: var(--color-on-brand); }
 .profile-days .is-off { background: var(--color-grout); color: var(--color-ink-faint); text-decoration: line-through; text-decoration-thickness: 1px; }
-.profile-reviews { display: grid; gap: 12px; }
-.profile-reviews > li { padding: 18px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-tile); }
+/* Reviews read as one open list on the page, divided by hairlines rather than boxed one by one. */
+.profile-reviews { border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.profile-reviews > li { padding: 18px 0; }
+.profile-reviews > li + li { border-top: 1px solid var(--color-line); }
 .profile-aside { display: none; }
 .profile-quote-card { padding: 24px; border: 1px solid var(--color-line); border-radius: var(--radius-sheet); background: var(--color-tile); box-shadow: var(--shadow-card); }
 .profile-quote-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--color-tile-dim); border: 1px solid var(--color-line); font-size: 15px; color: var(--color-ink-mid); }
