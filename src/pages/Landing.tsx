@@ -103,6 +103,7 @@ function HomeHero() {
         <div className="hero-copy">
           <p className="hero-eyebrow"><span>Local hands.</span> <span>Good work.</span></p>
           <h1>Your home.<br /><span>Sorted.</span></h1>
+          <p className="hero-intro"><span></span></p>
         </div>
         <div className="hero-visual">
           <div className="hero-photo-frame">
