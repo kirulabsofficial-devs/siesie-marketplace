@@ -119,7 +119,7 @@ export function SiteFooter({
         </div>
 
         <div className="footer-inner footer-copyright">
-          <p>© {new Date().getFullYear()} {BRAND.name}. Made for homes in Accra, Tema and Kumasi.{!LIVE_BACKEND && " Payments protected by Paystack."}</p>
+          <p>© {new Date().getFullYear()} {BRAND.name}.{!LIVE_BACKEND && " Payments protected by Paystack."}</p>
           <div>
             <Link to="/terms">Terms of Service</Link>
             <Link to="/privacy">Privacy Policy</Link>
