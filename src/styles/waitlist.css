@@ -50,8 +50,8 @@
 /* 01 Header: the mark, and top-right hamburger navigation menu. */
 .wl-header { position: sticky; top: 0; z-index: 40; display: flex; flex-direction: column; padding: 14px var(--wl-pad); background: color-mix(in srgb, var(--wl-cream) 92%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--wl-line); }
 .wl-header-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }
-.wl-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--wl-line-strong); border-radius: 10px; background: var(--wl-field); color: var(--wl-ink); cursor: pointer; transition: border-color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
-.wl-menu-toggle:hover { border-color: var(--wl-forest-ink); color: var(--wl-forest-ink); }
+.wl-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--wl-ink); cursor: pointer; transition: color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
+.wl-menu-toggle:hover { color: var(--wl-forest-ink); }
 .wl-menu-toggle:focus-visible { outline: 2px solid var(--wl-forest); outline-offset: 2px; }
 .wl-menu-panel { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 10px; border: 1px solid var(--wl-line-strong); border-radius: 12px; background: var(--wl-field); box-shadow: 0 18px 40px -22px rgb(26 28 25 / 0.35); align-self: flex-end; min-width: min(260px, 100%); }
 .wl-menu-panel a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; font-size: 15px; font-weight: 600; color: var(--wl-ink); text-decoration: none; transition: background-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }

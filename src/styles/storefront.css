@@ -5,8 +5,8 @@
 */
 
 /* -- Brand lockup ------------------------------------------------------ */
-.brand-mark { display: inline-block; width: 26px; height: 40px; flex: 0 0 auto; background: url('/siesie-kente.svg') center / contain no-repeat; }
-.brand-mark-light { background: #f4f1e8; mask: url('/siesie-symbol.svg') center / contain no-repeat; }
+.brand-mark { display: inline-block; width: 26px; height: 40px; flex: 0 0 auto; background-color: #000000; -webkit-mask: url('/siesie-symbol.svg') center / contain no-repeat; mask: url('/siesie-symbol.svg') center / contain no-repeat; transition: background-color var(--dur-quick) var(--ease-swift); }
+:root[data-mode="dark"] .brand-mark, .brand-mark-light { background-color: #f4f1e8; -webkit-mask: url('/siesie-symbol.svg') center / contain no-repeat; mask: url('/siesie-symbol.svg') center / contain no-repeat; }
 .brand-lockup { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; min-width: 0; padding: 3px 6px 3px 0; border-radius: 8px; color: var(--color-ink); }
 .brand-signature { display: flex; align-items: center; gap: 10px; }
 .brand-wordmark { display: block; font-family: var(--font-brand); font-size: 23px; line-height: 1.15; font-weight: 400; letter-spacing: -.04em; text-transform: uppercase; white-space: nowrap; }
