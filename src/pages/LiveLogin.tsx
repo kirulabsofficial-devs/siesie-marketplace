@@ -43,8 +43,8 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
         <div className="p-6 sm:p-8">
           <p className="eyebrow text-brand">Welcome to {BRAND.name}</p>
           <h1 className="display mt-2 text-[1.875rem] sm:text-[2.25rem]">How would you like to sign in?</h1>
-          <p className="mt-2 text-ink-soft">
-            Choose your account type to continue to the customer or professional sign-in screen.
+          <p className="mt-1.5 text-sm text-ink-soft">
+            Choose your account type.
           </p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -57,8 +57,8 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
                 <UserIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
                 <p className="eyebrow mt-4 text-ink-faint">For homeowners &amp; renters</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Customer</h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                  Sign in with Google or email to find and book verified professionals, compare quotes and manage your home jobs.
+                <p className="mt-1.5 text-sm text-ink-soft">
+                  Book verified pros for your home.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
@@ -76,8 +76,8 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
                 <BriefcaseIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
                 <p className="eyebrow mt-4 text-ink-faint">For service providers</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Professional</h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                  Sign up with Google and verify your ID via Didit to receive job requests, send quotes and track payouts.
+                <p className="mt-1.5 text-sm text-ink-soft">
+                  Get job requests, send quotes and get paid.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
@@ -90,10 +90,10 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-5 text-xs text-ink-soft">
             <span className="inline-flex items-center gap-2">
               <ShieldCheckIcon className="size-4 shrink-0 text-celadon" aria-hidden />
-              Didit-verified professionals and protected bookings across Ghana.
+              Verified pros &amp; protected bookings.
             </span>
             <Link to="/login?as=worker&mode=signup&next=/join" className="font-bold text-brand underline underline-offset-4">
-              New professional? Sign up with Google &amp; Didit ID
+              New pro? Sign up with Google
             </Link>
           </div>
         </div>
@@ -354,25 +354,25 @@ export function LiveLogin() {
                 ? "Choose a new password"
                 : role === "worker" ? "Professional login" : "Customer login"}
         </h1>
-        <p className="mt-2 text-ink-soft">{team
-          ? mode === "signup" ? "For people a Siesie admin has invited. Use the email address the invitation went to." : "Siesie is in private preview. Sign in with the account you use on the Siesie team."
+        <p className="mt-1.5 text-sm text-ink-soft">{team
+          ? mode === "signup" ? "Use your invited team email." : "Sign in with your Siesie team account."
           : workerMandatoryGoogleSignup
-            ? "To protect homeowners across Ghana, all Siesie professionals register with a verified Google account and complete automated Didit ID verification."
-            : role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
+            ? "Sign up with Google, then verify your ID with Didit."
+            : role === "worker" ? "Manage your requests, quotes and payouts." : "Book verified pros and track your jobs."}</p>
 
         {(mode === "login" || mode === "signup") && (
           <div className="mt-6">
             {workerMandatoryGoogleSignup && (
-              <div className="mb-5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/45 p-4 text-sm">
-                <p className="font-extrabold text-ink">Mandatory 2-step professional verification</p>
-                <ol className="mt-2.5 flex flex-col gap-2 text-xs text-ink-mid">
-                  <li className="flex items-start gap-2">
-                    <SealCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">1. Sign up with Google (Required):</strong> Links your professional profile to a verified Google account.</span>
+              <div className="mb-5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/45 p-3.5 text-xs">
+                <p className="font-extrabold text-ink">2-step pro onboarding</p>
+                <ol className="mt-2 flex flex-col gap-1.5 text-ink-mid">
+                  <li className="flex items-center gap-2">
+                    <SealCheckIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
+                    <span><strong className="text-ink">1. Google Sign-Up</strong> (Required)</span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <IdentificationCardIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">2. Didit Biometric ID Verification (Required):</strong> Automated Government ID + live selfie verification powered by Didit. Your profile goes live immediately once approved.</span>
+                  <li className="flex items-center gap-2">
+                    <IdentificationCardIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
+                    <span><strong className="text-ink">2. Didit ID Verification</strong> (Instant activation)</span>
                   </li>
                 </ol>
               </div>

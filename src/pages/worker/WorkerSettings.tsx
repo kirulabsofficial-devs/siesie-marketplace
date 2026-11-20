@@ -19,13 +19,13 @@ export function WorkerSettings() {
   const [verifying, setVerifying] = useState(false);
   if (!worker) return <NotFound />;
   return <>
-    <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "Verified by Didit" : worker.verification.replace("_", " ")}. Keep your services, areas and payout details up to date.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
+    <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "Verified by Didit" : worker.verification.replace("_", " ")}.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
     <div className="max-w-3xl">
       {worker.verification !== "verified" && (
         <Tile flat className="mb-6 p-5 ring-2 ring-brand/30">
           <h2 className="font-bold">Didit identity verification required</h2>
-          <p className="mt-2 text-sm text-ink-mid">
-            {worker.verificationNote ?? "Complete automated Government ID and live selfie verification with Didit so your profile goes live to customers."}
+          <p className="mt-1.5 text-sm text-ink-mid">
+            {worker.verificationNote ?? "Verify your ID with Didit to activate your profile."}
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button

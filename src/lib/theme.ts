@@ -20,8 +20,8 @@ const CHROME: Record<ResolvedMode, string> = { light: "#faf7f0", dark: "#121512"
 const isMode = (value: unknown): value is ThemeMode => value === "light" || value === "dark" || value === "system";
 const media = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-/** Siesie opens in light mode until the visitor picks something else in the appearance menu. */
-const DEFAULT_MODE: ThemeMode = "light";
+/** Siesie follows the device theme by default unless the visitor picks light or dark. */
+const DEFAULT_MODE: ThemeMode = "system";
 
 function saved(): ThemeMode {
   try {

@@ -7,6 +7,7 @@ import type { ServiceId } from "../data/types";
 import { joinWaitlist, setPlatformNotice, useAppMode, type WaitlistEntry, type WaitlistResult } from "../data/platform";
 import { Brand } from "../components/Brand";
 import { ServiceIcon } from "../components/ServiceRail";
+import { ThemeToggle } from "../components/ThemeSwitcher";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
 import "../styles/waitlist.css";
@@ -78,26 +79,29 @@ export function WaitlistHeader({ links = WAITLIST_NAV_LINKS }: { links?: { to: s
     <header ref={headerRef} className="wl-header">
       <div className="wl-header-bar">
         <Brand to="/" />
-        {links.length > 0 && (
-          <button
-            type="button"
-            className="wl-menu-toggle"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={menuOpen}
-            aria-controls="wl-hamburger-menu"
-            onClick={() => setMenuOpen((o) => !o)}
-          >
-            {menuOpen ? (
-              <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
-            )}
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          <ThemeToggle tone="plain" />
+          {links.length > 0 && (
+            <button
+              type="button"
+              className="wl-menu-toggle"
+              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={menuOpen}
+              aria-controls="wl-hamburger-menu"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              {menuOpen ? (
+                <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {links.length > 0 && menuOpen && (
@@ -153,7 +157,7 @@ export function Waitlist() {
         <section className="wl-hero" aria-labelledby="wl-title">
           <div className="wl-hero-copy">
             <h1 id="wl-title">Your home, sorted.</h1>
-            <p className="wl-lede">Ghana Card–verified artisans across Accra, Tema and Kumasi. Upfront quotes, and money that only moves when the work is done.</p>
+            <p className="wl-lede">Verified pros in Accra, Tema &amp; Kumasi. Upfront quotes and escrow-protected payments.</p>
             <div className="wl-hero-action">
               <button type="button" className="wl-button" onClick={() => goToForm()}>Join the waitlist <ArrowRightIcon size={18} aria-hidden /></button>
               <p className="wl-quiet">Opening soon in Accra, Tema &amp; Kumasi</p>
@@ -182,27 +186,27 @@ export function Waitlist() {
           <ul>
             {CORE.map((s) => <li key={s}><span className="wl-trade-icon"><ServiceIcon service={s} size={72} fill /></span><span>{SERVICES[s].label}</span></li>)}
           </ul>
-          <p className="wl-quiet">And {SERVICE_IDS.length - CORE.length} more, from AC servicing and pest control to moving house.</p>
+          <p className="wl-quiet">Plus {SERVICE_IDS.length - CORE.length} more home services.</p>
         </section>
 
         <section id="standard" className="wl-standard" aria-labelledby="wl-standard-title">
           <h2 id="wl-standard-title" className="wl-h2">The Siesie standard</h2>
           <ol>
-            <li><span className="wl-num">01</span><h3>Ghana Card checked</h3><p>Every pro completes identity verification before they can take a booking.</p></li>
-            <li><span className="wl-num">02</span><h3>Upfront GH₵ quotes</h3><p>Agree the scope and the price in the app before any work starts.</p></li>
-            <li><span className="wl-num">03</span><h3>Escrow protection</h3><p>Your payment stays safe with Siesie until you confirm the job is done.</p></li>
+            <li><span className="wl-num">01</span><h3>ID verified</h3><p>Every pro is verified before taking bookings.</p></li>
+            <li><span className="wl-num">02</span><h3>Upfront GH₵ quotes</h3><p>Agree the scope and price before work starts.</p></li>
+            <li><span className="wl-num">03</span><h3>Escrow protection</h3><p>Payment is held safely until the job is done.</p></li>
           </ol>
         </section>
 
         <section className="wl-audiences" aria-label="Who Siesie is for">
           <div id="for-customers" className="wl-audience">
             <h2 className="wl-h2">For customers</h2>
-            <p>One place for the jobs around your home: the dripping tap, the tiles that need regrouting, the deep clean before you move in. Choose a verified pro, see the price first, and pay only when you're happy.</p>
+            <p>Book verified pros, see clear prices upfront, and release payment only when the work is done.</p>
             <button type="button" className="wl-button" onClick={() => goToForm(setRole, "customer")}>Join as a customer <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
           <div className="wl-audience is-pros" id="for-pros">
             <h2 className="wl-h2">For service pros</h2>
-            <p>Steady local jobs in the areas you choose, a Ghana Card badge customers trust, and money secured before you start, paid to your MoMo or bank account when the job is done.</p>
+            <p>Get local job requests with secured payments sent straight to your MoMo or bank.</p>
             <button type="button" className="wl-button is-light" onClick={() => goToForm(setRole, "provider")}>Join as a service pro <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
         </section>
@@ -210,8 +214,8 @@ export function Waitlist() {
         <section id="join" className="wl-join" aria-labelledby="wl-join-title">
           <div className="wl-join-intro">
             <h2 id="wl-join-title" className="wl-h2">Be first through the door.</h2>
-            <p>We'll tell you as soon as Siesie opens near you, and not before. Pros on the list are invited to verify first, ready for the first bookings.</p>
-            <p className="wl-quiet">We're opening area by area, starting where most people sign up.</p>
+            <p>Join for early access in your area. Verified pros get invited first.</p>
+            <p className="wl-quiet">Launching area by area across Ghana.</p>
           </div>
           <WaitlistForm role={role} setRole={setRole} />
         </section>

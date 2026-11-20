@@ -70,7 +70,7 @@ export function WorkerProfileForm({
       </div>
       <fieldset className="mt-5"><legend className="mb-2 font-bold">Services you offer</legend><div className="flex flex-wrap gap-2">{SERVICE_IDS.map((s) => <ChoiceChip key={s} checked={value.services.includes(s)} onChange={() => update("services", toggle(value.services, s))}>{SERVICES[s].label}</ChoiceChip>)}</div></fieldset>
       <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_10rem]">
-        <Field label="About your work" hint="Tell customers about your skills and the jobs you take.">{(p) => <textarea {...p} className="field" maxLength={1200} value={value.bio} onChange={(e) => update("bio", e.target.value)} />}</Field>
+        <Field label="About your work" hint="Summarize your skills and experience.">{(p) => <textarea {...p} className="field" maxLength={1200} value={value.bio} onChange={(e) => update("bio", e.target.value)} />}</Field>
         <Field label="Years of experience">{(p) => <input {...p} type="number" min="0" max="60" className="field figure" value={value.yearsExperience} readOnly={!!worker} onChange={(e) => update("yearsExperience", Number(e.target.value))} />}</Field>
       </div>
     </Tile>
@@ -112,7 +112,7 @@ export function WorkerProfileForm({
             areas: baseArea && !v.areas.includes(baseArea) ? [...v.areas, baseArea] : v.areas,
           }));
         }}><option value="">Choose your base</option>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>}</Field>
-        <Field label="Operating radius (km)" hint="Customers within this distance can discover and book you.">{(p) => (
+        <Field label="Operating radius (km)" hint="Your discovery range on the map.">{(p) => (
           <select
             {...p}
             className="field figure"
@@ -168,7 +168,7 @@ export function WorkerProfileForm({
       <Field label="Availability note" optional className="mt-5">{(p) => <input {...p} className="field" maxLength={200} placeholder="For example, mornings only on Saturdays" value={value.availability.note} onChange={(e) => update("availability", { ...value.availability, note: e.target.value })} />}</Field>
     </Tile>
     <Tile className="p-5 sm:p-7">
-      <h2 className="text-xl font-bold">Pricing</h2><p className="mt-1 text-ink-soft">Customers see this guide. You agree a final price for each request.</p>
+      <h2 className="text-xl font-bold">Pricing</h2><p className="mt-1 text-sm text-ink-soft">Your starting price guide.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field label="Pricing approach">{(p) => <select {...p} className="field" value={value.pricing.mode} onChange={(e) => update("pricing", { ...value.pricing, mode: e.target.value as "fixed" | "quote" })}><option value="quote">Quote for each job</option><option value="fixed">Fixed rate</option></select>}</Field>
         <Field label="Pricing unit">{(p) => <input {...p} className="field" value={value.pricing.unit} maxLength={30} onChange={(e) => update("pricing", { ...value.pricing, unit: e.target.value })} />}</Field>
@@ -184,34 +184,34 @@ export function WorkerProfileForm({
         <Field label={payout.type === "momo" ? "Payout phone number" : "Bank account number"}>{(p) => <input {...p} className="field figure" inputMode="numeric" value={payout.number} onChange={(e) => update("payout", { ...payout, number: e.target.value.replace(/[^\d+]/g, "") })} />}</Field>
         <Field label="Account holder name">{(p) => <input {...p} className="field" value={payout.name} onChange={(e) => update("payout", { ...payout, name: e.target.value })} />}</Field>
       </div>
-      {worker && <p className="mt-3 text-sm text-ink-soft">Changes apply to payouts queued after you save. Existing queued payouts keep their recorded destination.</p>}
+      {worker && <p className="mt-3 text-xs text-ink-soft">Applies to future payouts.</p>}
     </Tile>
     {!worker && <Tile className="p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">Automated ID verification · Powered by Didit</h2>
+        <h2 className="text-xl font-bold">ID verification · Didit</h2>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-celadon/40 bg-celadon-wash px-3 py-1 text-xs font-extrabold text-celadon-deep">
           <SealCheckIcon className="size-3.5" aria-hidden />
-          Instant KYC &amp; Liveness
+          Instant KYC
         </span>
       </div>
       <p className="mt-1.5 text-sm text-ink-soft">
-        No manual document upload or waiting in a review queue. When you save your profile below, Didit verifies your government ID and live biometric selfie automatically.
+        Verify your government ID and live selfie in seconds with Didit.
       </p>
-      <div className="mt-4 grid gap-3 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/40 p-4 text-xs text-ink-mid sm:grid-cols-3">
-        <div className="flex items-start gap-2">
-          <IdentificationCardIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-          <span><strong className="text-ink">1. Scan ID Document:</strong> Didit reads your Ghana Card or Passport via OCR.</span>
+      <div className="mt-4 grid gap-2.5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/40 p-3.5 text-xs text-ink-mid sm:grid-cols-3">
+        <div className="flex items-center gap-2">
+          <IdentificationCardIcon className="size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">1. Scan ID:</strong> Ghana Card or Passport</span>
         </div>
-        <div className="flex items-start gap-2">
-          <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-          <span><strong className="text-ink">2. Live Biometric Check:</strong> Quick liveness &amp; face match against your ID portrait.</span>
+        <div className="flex items-center gap-2">
+          <ShieldCheckIcon className="size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">2. Live selfie:</strong> Biometric match</span>
         </div>
-        <div className="flex items-start gap-2">
-          <SealCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-          <span><strong className="text-ink">3. Instant Activation:</strong> Your profile goes live and Siesie admins are notified automatically.</span>
+        <div className="flex items-center gap-2">
+          <SealCheckIcon className="size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">3. Go live:</strong> Instant activation</span>
         </div>
       </div>
-      <Field label="Ghana Card number" optional hint="Didit also extracts your ID number automatically during verification." className="mt-5">
+      <Field label="Ghana Card number" optional hint="Optional — Didit reads your ID automatically." className="mt-5">
         {(p) => <input {...p} className="field figure" placeholder="GHA-123456789-0" value={card} onChange={(e) => setCard(e.target.value.toUpperCase())} />}
       </Field>
     </Tile>}

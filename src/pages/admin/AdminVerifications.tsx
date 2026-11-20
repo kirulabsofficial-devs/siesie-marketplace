@@ -40,16 +40,16 @@ export function AdminVerifications() {
     <div ref={listRef}>
       <PageHeader
         title="Didit identity verifications"
-        lead="All professional identity checks are automated via Didit (Government ID OCR + Biometric Liveness + Face Match). Manual document review is disabled; profiles go live and notify admins automatically upon Didit approval."
+        lead="Automated ID & biometric checks powered by Didit."
       />
 
       <Tile flat className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-celadon/35 bg-celadon-wash/50 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-celadon-deep" aria-hidden />
           <div>
-            <p className="text-sm font-extrabold text-ink">Automated Didit KYC Engine Active</p>
+            <p className="text-sm font-extrabold text-ink">Automated Didit KYC Active</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              Workers sign up with Google and complete Didit biometric ID verification. When Didit returns <code className="font-bold">Approved</code>, the professional is activated immediately and an alert is posted to your dashboard.
+              Workers go live automatically as soon as Didit approves their ID.
             </p>
           </div>
         </div>

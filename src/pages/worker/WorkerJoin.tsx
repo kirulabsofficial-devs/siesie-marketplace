@@ -31,7 +31,7 @@ export function WorkerJoin() {
   if (LIVE_BACKEND && session?.role !== "worker") return <Navigate to="/login?as=worker&mode=signup&next=/join" replace />;
 
   return <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-    <PageHeader title="Put your skills to work" lead="Tell us what you do, where you work and how you want to be paid, then verify your ID in 60 seconds with Didit." />
+    <PageHeader title="Put your skills to work" lead="Add your services, area and payout details, then verify with Didit." />
     <WorkerProfileForm
       initialName={existingProfile?.name ?? ""}
       initialPhone={existingProfile?.phone ?? ""}

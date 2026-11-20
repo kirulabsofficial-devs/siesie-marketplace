@@ -203,7 +203,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
             </span>
           </div>
           <p className="mt-0.5 text-xs text-ink-soft">
-            Base area: <strong className="text-ink-mid">{worker.baseArea}</strong> · Customers nearby see your profile marker when you are available and sharing location.
+            Base area: <strong className="text-ink-mid">{worker.baseArea}</strong> · Visible to nearby customers when online.
           </p>
         </div>
       </div>
@@ -324,9 +324,9 @@ function VerificationBanner({ worker }: { worker: Worker }) {
         <div className="flex items-start gap-3">
           <IdentificationCardIcon className="mt-0.5 size-5 shrink-0 text-ochre-deep" aria-hidden />
           <div>
-            <p className="font-bold text-ink">Complete your Didit ID verification to go live</p>
+            <p className="font-bold text-ink">Verify your ID with Didit</p>
             <p className="mt-1 text-sm text-ink-mid">
-              Siesie uses Didit automated KYC (Government ID + biometric liveness check). Once you complete the Didit session, your profile goes live automatically.
+              Complete your Didit ID check to activate your profile.
             </p>
           </div>
         </div>

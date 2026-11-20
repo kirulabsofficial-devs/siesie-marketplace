@@ -23,9 +23,9 @@ export function AdminOverview() {
     });
 
   const tasks = [
-    { title: "Didit ID verifications", body: "Automated via Didit KYC. View verified pros and live verification logs.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
-    { title: "Release payouts", body: "Confirmed work is ready for its final payment.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
-    { title: "Resolve disputes", body: "Review both sides while payments stay frozen.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
+    { title: "Didit ID verifications", body: "Automated KYC logs and verified pros.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "Release payouts", body: "Confirmed jobs ready for payout.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
+    { title: "Resolve disputes", body: "Active disputes with held funds.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];
 
   const ref = useReveal<HTMLDivElement>();
@@ -38,7 +38,7 @@ export function AdminOverview() {
 
   return (
     <div ref={ref}>
-      <PageHeader title="Platform overview" lead="All-time activity across tiling, cleaning and home maintenance. Figures come from this prototype's saved records." />
+      <PageHeader title="Platform overview" lead="Marketplace activity, escrow balances and verifications." />
 
       <Metrics
         items={[
