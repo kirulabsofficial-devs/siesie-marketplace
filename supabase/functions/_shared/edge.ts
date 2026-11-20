@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
+import type { DiditConfig, DiditDeps } from "./didit.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 import { listedOrigins, originAllowed } from "./origin.ts";
 import { explainDbError } from "./errors.ts";
@@ -113,6 +114,27 @@ export function alertDeps(): AlertDeps {
   return {
     rpc: async (action, input) => {
       const { data, error } = await client.rpc("siesie_alerts", { action, input });
+      if (error) throw dbError(error);
+      return data;
+    },
+    log: (message) => console.error(message),
+  };
+}
+
+export function diditConfig(): DiditConfig {
+  const apiKey = Deno.env.get("DIDIT_API_KEY");
+  if (!apiKey) throw new ConfigError("DIDIT_API_KEY is not set.");
+  return {
+    apiKey: apiKey.trim(),
+    workflowId: Deno.env.get("DIDIT_WORKFLOW_ID")?.trim() || undefined,
+  };
+}
+
+export function diditDeps(): DiditDeps {
+  const client = service();
+  return {
+    rpc: async (action, input) => {
+      const { data, error } = await client.rpc("siesie_didit", { action, input });
       if (error) throw dbError(error);
       return data;
     },

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
-import { getDb, refreshSession, signOut } from "../data/store";
+import { claimWorkerRole, getDb, refreshSession, signOut, useDb } from "../data/store";
 import { PRIVATE_PREVIEW_MESSAGE, setPlatformNotice, useAppMode } from "../data/platform";
 import { Button, Field, Tile } from "../components/ui";
 import { KenteBand } from "../components/Kente";
@@ -17,6 +17,17 @@ import {
 const FORGOT_NOTICE = "If an account exists for this email, a password reset link is on its way.";
 /** A message to show exactly as written, not replaced by a generic one. */
 class Shown extends Error { }
+
+function GoogleMark() {
+  return (
+    <svg className="size-4.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z" />
+      <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29a11.99 11.99 0 0 0 0 10.76l3.98-3.09Z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z" />
+    </svg>
+  );
+}
 
 export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" | "worker") => void }) {
   useTitle(`Sign in · ${BRAND.name}`);
@@ -47,7 +58,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
                 <p className="eyebrow mt-4 text-ink-faint">For homeowners &amp; renters</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Customer</h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                  Find and book verified tilers, cleaners and handymen, compare quotes and manage your home jobs.
+                  Sign in with Google or email to find and book verified professionals, compare quotes and manage your home jobs.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
@@ -66,7 +77,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
                 <p className="eyebrow mt-4 text-ink-faint">For service providers</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Professional</h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-                  Receive nearby job requests, send quotes to customers, manage bookings and track your payouts.
+                  Sign up with Google and verify your ID via Didit to receive job requests, send quotes and track payouts.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
@@ -79,10 +90,10 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-5 text-xs text-ink-soft">
             <span className="inline-flex items-center gap-2">
               <ShieldCheckIcon className="size-4 shrink-0 text-celadon" aria-hidden />
-              Verified professionals and protected bookings across Ghana.
+              Didit-verified professionals and protected bookings across Ghana.
             </span>
-            <Link to="/join" className="font-bold text-brand underline underline-offset-4">
-              New professional? Apply with Ghana Card
+            <Link to="/login?as=worker&mode=signup&next=/join" className="font-bold text-brand underline underline-offset-4">
+              New professional? Sign up with Google &amp; Didit ID
             </Link>
           </div>
         </div>
@@ -95,15 +106,17 @@ export function LiveLogin() {
   useTitle("Your account · Siesie");
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const session = useDb((d) => d.session);
   const asParam = params.get("as");
   const nextParam = params.get("next");
   const isReset = params.get("reset") === "1";
   const isInvite = params.get("invite") === "1" || params.get("mode") === "signup";
+  const isOauthReturn = params.get("oauth") === "1";
   const emailParam = params.get("email") ?? "";
   // Waitlist mode: this is the team's way in. No account-type picker, no open sign-up.
   const team = useAppMode().mode === "waitlist";
 
-  const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset || isInvite;
+  const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset || isInvite || isOauthReturn;
   const role: "customer" | "worker" =
     asParam === "worker" || nextParam?.startsWith("/work") || nextParam === "/join" ? "worker" : "customer";
 
@@ -126,7 +139,49 @@ export function LiveLogin() {
   const [company, setCompany] = useState("");
   // When this form appeared, to tell a person from a script that submits at once.
   const shownAt = useRef(Date.now());
+  const oauthHandled = useRef(false);
   useEffect(() => { shownAt.current = Date.now(); }, [mode]);
+
+  // Handle Google OAuth return (and already-authenticated sessions returning with ?oauth=1).
+  useEffect(() => {
+    if (!isOauthReturn || !session || oauthHandled.current) return;
+    oauthHandled.current = true;
+    void (async () => {
+      setBusy(true);
+      try {
+        if (session.access === false) {
+          setPlatformNotice(PRIVATE_PREVIEW_MESSAGE);
+          await signOut();
+          return;
+        }
+        if (role === "worker" && session.role === "customer") {
+          await claimWorkerRole();
+        }
+        const account = getDb().session;
+        if (!account) return;
+        const requested = params.get("next");
+        const safeNext = requested?.startsWith("/") && !requested.startsWith("//") && !requested.includes("\\") && !requested.startsWith("/login") ? requested : null;
+        const worker = getDb().workers.find((item) => item.id === account.userId);
+        const needsOnboarding = account.role === "worker" && (!worker || worker.verification === "not_submitted" || worker.services.length === 0);
+        navigate(
+          needsOnboarding
+            ? "/join"
+            : safeNext && account.role === role
+              ? safeNext
+              : account.role === "worker"
+                ? "/work"
+                : account.role === "admin"
+                  ? "/admin"
+                  : "/jobs",
+          { replace: true },
+        );
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not complete Google sign-in.");
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }, [isOauthReturn, session, role, params, navigate]);
 
   function selectRole(nextRole: "customer" | "worker") {
     const next = new URLSearchParams(params);
@@ -149,10 +204,40 @@ export function LiveLogin() {
     return <RoleSelectionScreen onSelect={selectRole} />;
   }
 
+  async function continueWithGoogle() {
+    if (busy) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const client = requireSupabase();
+      const redirect = new URL(`${window.location.origin}/login`);
+      redirect.searchParams.set("as", role);
+      redirect.searchParams.set("oauth", "1");
+      if (role === "worker") redirect.searchParams.set("next", nextParam || "/join");
+      else if (nextParam) redirect.searchParams.set("next", nextParam);
+      const { error: oauthError } = await client.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: redirect.toString(),
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (oauthError) throw oauthError;
+    } catch (reason) {
+      setError(reason instanceof Shown ? reason.message : authMessage(reason, mode));
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
     setError(""); setNotice("");
+    if (mode === "signup" && role === "worker" && !team) {
+      setError("Professionals must sign up with Google and complete Didit ID verification.");
+      return;
+    }
     // Checked here first, so a mistake costs no request: the server checks the same things again.
     const wait = mode === "login" ? loginWait() : 0;
     if (wait) { setError(`Too many attempts. Try again in ${waitText(wait)}.`); return; }
@@ -219,6 +304,9 @@ export function LiveLogin() {
     } catch (reason) { setError(reason instanceof Shown ? reason.message : authMessage(reason, mode)); }
     finally { setBusy(false); }
   }
+
+  const workerMandatoryGoogleSignup = !team && role === "worker" && mode === "signup";
+
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
       <Link to="/" className="font-bold text-brand">← Back to Siesie</Link>
@@ -268,37 +356,95 @@ export function LiveLogin() {
         </h1>
         <p className="mt-2 text-ink-soft">{team
           ? mode === "signup" ? "For people a Siesie admin has invited. Use the email address the invitation went to." : "Siesie is in private preview. Sign in with the account you use on the Siesie team."
-          : role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-          {mode !== "reset" && <Field label="Email address">{(p) => <input {...p} className="field" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
-          {mode !== "forgot" && <Field label="Password" hint={mode !== "login" ? PASSWORD_RULES : undefined}>{(p) => <input {...p} className="field" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 10} maxLength={mode === "login" ? undefined : 72} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
-          {mode === "signup" && <>
-            <Field label="Your name">{(p) => <input {...p} className="field" autoComplete="name" minLength={2} maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-            <Field label="Phone number">{(p) => <input {...p} className="field" type="tel" autoComplete="tel" placeholder="024 412 3456" required value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
-            <Field
-              label="Your area"
-              hint={
-                <button
-                  type="button"
-                  disabled={geoStatus === "locating"}
-                  onClick={async () => {
-                    const loc = await detectLocation();
-                    if (loc) setArea(loc.area);
-                  }}
-                  className="inline-flex items-center gap-1 font-bold text-brand hover:underline"
-                >
-                  <CrosshairIcon className="size-3" aria-hidden />
-                  {geoStatus === "locating" ? "Locating…" : "Use current location"}
-                </button>
-              }
-            >{(p) => <select {...p} className="field" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">Choose an area</option>{AREAS.map((item) => <option key={item}>{item}</option>)}</select>}</Field>
-          </>}
-          {/* Hidden from people and screen readers (the hidden attribute, no styling); simple bots fill it in. */}
-          <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" hidden value={company} onChange={(e) => setCompany(e.target.value)} />
-          {error && <p role="alert" className="rounded-xl bg-kiln-wash p-3 text-sm text-kiln-deep">{error}</p>}
-          {notice && <p role="status" className="rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>}
-          <Button type="submit" size="lg" busy={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Log in"}</Button>
-        </form>
+          : workerMandatoryGoogleSignup
+            ? "To protect homeowners across Ghana, all Siesie professionals register with a verified Google account and complete automated Didit ID verification."
+            : role === "worker" ? "Connect with customers, send quotes and manage your work." : "Book trusted professionals and keep track of your jobs."}</p>
+
+        {(mode === "login" || mode === "signup") && (
+          <div className="mt-6">
+            {workerMandatoryGoogleSignup && (
+              <div className="mb-5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/45 p-4 text-sm">
+                <p className="font-extrabold text-ink">Mandatory 2-step professional verification</p>
+                <ol className="mt-2.5 flex flex-col gap-2 text-xs text-ink-mid">
+                  <li className="flex items-start gap-2">
+                    <SealCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                    <span><strong className="text-ink">1. Sign up with Google (Required):</strong> Links your professional profile to a verified Google account.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <IdentificationCardIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                    <span><strong className="text-ink">2. Didit Biometric ID Verification (Required):</strong> Automated Government ID + live selfie verification powered by Didit. Your profile goes live immediately once approved.</span>
+                  </li>
+                </ol>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={continueWithGoogle}
+              className="press flex min-h-12 w-full items-center justify-center gap-3 rounded-[var(--radius-button)] border border-grout-deep bg-tile px-4 py-3 text-sm font-extrabold text-ink shadow-[var(--shadow-flush)] transition-colors hover:border-brand hover:bg-brand-wash/25 disabled:opacity-60"
+            >
+              <GoogleMark />
+              <span>
+                {mode === "signup"
+                  ? role === "worker"
+                    ? "Sign up with Google (Required for pros)"
+                    : "Sign up with Google"
+                  : "Continue with Google"}
+              </span>
+            </button>
+
+            {workerMandatoryGoogleSignup && error && (
+              <p role="alert" className="mt-4 rounded-xl bg-kiln-wash p-3 text-sm text-kiln-deep">{error}</p>
+            )}
+            {workerMandatoryGoogleSignup && notice && (
+              <p role="status" className="mt-4 rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>
+            )}
+          </div>
+        )}
+
+        {!workerMandatoryGoogleSignup && (
+          <>
+            {(mode === "login" || mode === "signup") && (
+              <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-faint">
+                <span className="h-px flex-1 bg-grout" />
+                <span>or with email</span>
+                <span className="h-px flex-1 bg-grout" />
+              </div>
+            )}
+            <form onSubmit={submit} className="mt-4 flex flex-col gap-5">
+              {mode !== "reset" && <Field label="Email address">{(p) => <input {...p} className="field" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
+              {mode !== "forgot" && <Field label="Password" hint={mode !== "login" ? PASSWORD_RULES : undefined}>{(p) => <input {...p} className="field" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 10} maxLength={mode === "login" ? undefined : 72} required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
+              {mode === "signup" && <>
+                <Field label="Your name">{(p) => <input {...p} className="field" autoComplete="name" minLength={2} maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+                <Field label="Phone number">{(p) => <input {...p} className="field" type="tel" autoComplete="tel" placeholder="024 412 3456" required value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+                <Field
+                  label="Your area"
+                  hint={
+                    <button
+                      type="button"
+                      disabled={geoStatus === "locating"}
+                      onClick={async () => {
+                        const loc = await detectLocation();
+                        if (loc) setArea(loc.area);
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-brand hover:underline"
+                    >
+                      <CrosshairIcon className="size-3" aria-hidden />
+                      {geoStatus === "locating" ? "Locating…" : "Use current location"}
+                    </button>
+                  }
+                >{(p) => <select {...p} className="field" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">Choose an area</option>{AREAS.map((item) => <option key={item}>{item}</option>)}</select>}</Field>
+              </>}
+              {/* Hidden from people and screen readers (the hidden attribute, no styling); simple bots fill it in. */}
+              <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" hidden value={company} onChange={(e) => setCompany(e.target.value)} />
+              {error && <p role="alert" className="rounded-xl bg-kiln-wash p-3 text-sm text-kiln-deep">{error}</p>}
+              {notice && <p role="status" className="rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>}
+              <Button type="submit" size="lg" busy={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Log in"}</Button>
+            </form>
+          </>
+        )}
+
         <div className="mt-5 flex flex-col items-start gap-3 text-sm font-bold text-brand">
           <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>{mode === "signup" ? "Already have an account? Log in" : team ? "Invited to the team? Create your account" : "New to Siesie? Create an account"}</button>
           {mode === "login" && <button onClick={() => { setMode("forgot"); setError(""); setNotice(""); }}>Forgot your password?</button>}

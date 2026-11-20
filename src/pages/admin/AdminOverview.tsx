@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import { ArrowRightIcon, CoinsIcon, MoneyIcon, PaperPlaneTiltIcon, ScalesIcon, SealCheckIcon, WalletIcon } from "@phosphor-icons/react";
+import { SERVICES } from "../../config";
 import { escrowState, useDb } from "../../data/store";
-import { PageHeader, Tile } from "../../components/ui";
-import { money } from "../../lib/format";
+import { Avatar, PageHeader, Tile } from "../../components/ui";
+import { dateTime, money } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AdminJobRow, Metrics } from "./shared";
@@ -13,8 +14,16 @@ export function AdminOverview() {
   const paid = db.jobs.filter((j) => j.payment);
   const sum = (states: string[]) => paid.filter((j) => states.includes(escrowState(j))).reduce((s, j) => s + j.payment!.amount, 0);
 
+  const verifiedWorkers = [...db.workers]
+    .filter((w) => w.verification === "verified")
+    .sort((a, b) => {
+      const aTime = a.ghanaCard?.verifiedAt ?? a.ghanaCard?.submittedAt ?? a.joinedAt ?? "";
+      const bTime = b.ghanaCard?.verifiedAt ?? b.ghanaCard?.submittedAt ?? b.joinedAt ?? "";
+      return bTime.localeCompare(aTime);
+    });
+
   const tasks = [
-    { title: "Verify workers", body: "Check identity submissions before profiles go live.", count: db.workers.filter((w) => w.verification === "pending").length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "Didit ID verifications", body: "Automated via Didit KYC. View verified pros and live verification logs.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
     { title: "Release payouts", body: "Confirmed work is ready for its final payment.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
     { title: "Resolve disputes", body: "Review both sides while payments stay frozen.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];
@@ -22,7 +31,7 @@ export function AdminOverview() {
   const ref = useReveal<HTMLDivElement>();
 
   const counts = [
-    { n: db.workers.filter((w) => w.verification === "verified").length, label: "verified workers" },
+    { n: verifiedWorkers.length, label: "verified workers" },
     { n: db.customers.length, label: "customers" },
     { n: db.jobs.filter((j) => ["confirmed", "closed"].includes(j.status) && escrowState(j) !== "refunded").length, label: "completed jobs" },
   ];
@@ -50,7 +59,7 @@ export function AdminOverview() {
         ))}
       </dl>
 
-      <h2 className="display-narrow mt-9 mb-4 text-xl">Needs attention</h2>
+      <h2 className="display-narrow mt-9 mb-4 text-xl">Operations &amp; verification</h2>
       <div className="grid gap-4 md:grid-cols-3">
         {tasks.map((task, i) => (
           <Link
@@ -68,12 +77,52 @@ export function AdminOverview() {
             <h3 className="display-narrow mt-3 text-lg">{task.title}</h3>
             <p className="mt-1.5 flex-1 text-sm text-ink-soft">{task.body}</p>
             <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-brand">
-              Open queue
+              Open
               <ArrowRightIcon className="size-4 transition-transform duration-[var(--dur-quick)] group-hover:translate-x-0.5" aria-hidden />
             </span>
           </Link>
         ))}
       </div>
+
+      <Tile data-reveal className="mt-8 p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="display-narrow text-xl">Verified professionals · Didit KYC</h2>
+            <p className="mt-0.5 text-xs text-ink-soft">Professionals automatically verified via Didit ID &amp; biometric check.</p>
+          </div>
+          <Link to="/admin/verifications" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
+            All verifications
+            <ArrowRightIcon className="size-4" aria-hidden />
+          </Link>
+        </div>
+        <div className="mt-3 divide-y divide-grout">
+          {verifiedWorkers.slice(0, 4).map((w) => {
+            const verifiedTime = w.ghanaCard?.verifiedAt ?? w.ghanaCard?.submittedAt;
+            return (
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-2 last:pb-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={w.name} src={w.avatar} id={w.id} size="md" />
+                  <div className="min-w-0">
+                    <Link to={`/workers/${w.id}`} className="font-bold text-ink hover:text-brand hover:underline">
+                      {w.name}
+                    </Link>
+                    <p className="text-xs text-ink-soft">
+                      {w.services.map((s) => SERVICES[s].label).join(" · ")} · {w.baseArea}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {verifiedTime && <span className="text-xs text-ink-faint">{dateTime(verifiedTime)}</span>}
+                  <span className="inline-flex items-center gap-1 rounded-full border border-celadon/40 bg-celadon-wash px-2.5 py-0.5 text-xs font-extrabold text-celadon-deep">
+                    <SealCheckIcon className="size-3.5" aria-hidden />
+                    Verified by Didit
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Tile>
 
       <Tile data-reveal className="mt-8 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">

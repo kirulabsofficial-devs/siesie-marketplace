@@ -51,22 +51,18 @@ try {
   await page.getByLabel('Base area', { exact: true }).selectOption('East Legon');
   await page.getByLabel('Payout phone number').fill('0249876540');
   await page.getByLabel('Account holder name').fill('QA Sample Worker');
-  await page.getByLabel('Ghana Card number').fill('GHA-123456789-0');
-  const sample = { name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3foAAAAASUVORK5CYII=', 'base64') };
-  await page.getByLabel('Add ID photo', { exact: true }).setInputFiles(sample);
-  await page.getByLabel('Add portrait', { exact: true }).setInputFiles(sample);
-  await page.getByRole('button', { name: 'Submit for verification' }).click();
+  await page.getByLabel(/Ghana Card number/).fill('GHA-123456789-0');
+  await page.getByRole('button', { name: 'Save & verify ID with Didit' }).click();
   await page.waitForURL(base + '/work');
   const { session } = await (await page.request.get(base + '/api/session')).json();
   assert.equal(session.role, 'worker');
   await role('admin'); await visit('/admin/verifications');
   const application = page.locator('section').filter({ has: page.getByRole('heading', { name: 'QA Sample Worker', exact: true }) });
-  await application.getByRole('button', { name: 'Review application' }).click();
-  await page.getByRole('checkbox', { name: /I reviewed the submitted documents/ }).check();
-  await page.getByRole('button', { name: 'Approve worker', exact: true }).click();
+  await application.getByRole('button', { name: 'View verification record' }).click();
+  await page.getByText('Didit Automated KYC (Biometric Liveness + ID OCR)').waitFor();
   await visit('/workers/' + session.userId);
   await page.getByRole('heading', { name: 'QA Sample Worker', exact: true }).waitFor();
-  console.log('PASS Worker registration, sample uploads, local verification and public profile journey');
+  console.log('PASS Worker registration, automated Didit verification, admin dashboard notification and public profile journey');
 
   await role('pro'); await visit('/work/profile');
   await page.getByLabel('About your work').fill('Updated tiling profile with bathroom and kitchen installation experience.');

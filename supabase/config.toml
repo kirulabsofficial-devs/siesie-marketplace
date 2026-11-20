@@ -26,3 +26,7 @@ verify_jwt = false
 # Siesie Assistant: signed-in customers only. The function also checks the login and origin itself.
 [functions.siesie-assistant]
 verify_jwt = true
+
+# Didit automated KYC verification: accepts both signed-in worker requests and Didit webhooks.
+[functions.didit-verification]
+verify_jwt = false

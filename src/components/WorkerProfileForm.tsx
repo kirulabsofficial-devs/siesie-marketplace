@@ -1,14 +1,12 @@
 import { Link } from "react-router";
 import { useState, type ReactNode } from "react";
-import { CrosshairIcon } from "@phosphor-icons/react";
-import type { Photo, Worker } from "../data/types";
+import { CrosshairIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import type { Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
 import { type WorkerProfileInput } from "../data/store";
 import { areaCoords, areasWithinRadius, coarsenCoords, DEFAULT_SERVICE_RADIUS_KM, detectLocation, SERVICE_RADIUS_OPTIONS, useGeoState } from "../lib/geo";
 import { type ProfileFields, validateWorkerProfile } from "../lib/validation";
 import { Button, ChoiceChip, Field, Tile } from "./ui";
-import { PhotoPicker } from "./PhotoPicker";
-import { LIVE_BACKEND } from "../data/runtime";
 
 const empty: ProfileFields = {
   name: "", phone: "", services: [], baseArea: "", areas: [],
@@ -20,17 +18,29 @@ const empty: ProfileFields = {
 };
 
 /** `before` is shown as the form's first section (the profile photo, which saves on its own). */
-export function WorkerProfileForm({ worker, onSave, before }: { worker?: Worker; onSave: (value: WorkerProfileInput) => unknown | Promise<unknown>; before?: ReactNode }) {
+export function WorkerProfileForm({
+  worker,
+  initialName = "",
+  initialPhone = "",
+  onSave,
+  before,
+}: {
+  worker?: Worker;
+  initialName?: string;
+  initialPhone?: string;
+  onSave: (value: WorkerProfileInput) => unknown | Promise<unknown>;
+  before?: ReactNode;
+}) {
   const [saving, setSaving] = useState(false);
   const [value, setValue] = useState<ProfileFields>(() => ({
     ...empty,
+    name: worker?.name || initialName,
+    phone: worker?.phone || initialPhone,
     ...worker,
     serviceRadiusKm: worker?.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM,
   }));
   const { status: geoStatus, error: geoError } = useGeoState();
-  const [card, setCard] = useState("");
-  const [idPhotos, setIdPhotos] = useState<Photo[]>([]);
-  const [selfies, setSelfies] = useState<Photo[]>([]);
+  const [card, setCard] = useState(worker?.ghanaCard?.number ?? "");
   const [error, setError] = useState<string | null>(null);
   function update<K extends keyof ProfileFields>(key: K, next: ProfileFields[K]) { setValue((v) => ({ ...v, [key]: next })); }
   const toggle = <T,>(items: T[], item: T) => items.includes(item) ? items.filter((i) => i !== item) : [...items, item];
@@ -39,12 +49,14 @@ export function WorkerProfileForm({ worker, onSave, before }: { worker?: Worker;
   return <form className="flex flex-col gap-6" noValidate onSubmit={async (e) => {
     e.preventDefault();
     if (saving) return;
-    const problem = validateWorkerProfile(value) ?? (!worker && !/^GHA-\d{9}-\d$/.test(card) ? "Use the Ghana Card format GHA-123456789-0." : null)
-      ?? (!worker && (!idPhotos[0]?.src || !selfies[0]?.src) ? "Add an ID photo and a portrait for review." : null);
+    const trimmedCard = card.trim().toUpperCase();
+    const problem =
+      validateWorkerProfile(value) ??
+      (!worker && trimmedCard && !/^GHA-\d{9}-\d$/.test(trimmedCard) ? "Use the Ghana Card format GHA-123456789-0, or leave blank for Didit OCR." : null);
     setError(problem);
     if (!problem) {
       setSaving(true);
-      try { await onSave({ ...value, ghanaCardNumber: card, frontPhoto: idPhotos[0]?.src, selfie: selfies[0]?.src }); }
+      try { await onSave({ ...value, ...(trimmedCard ? { ghanaCardNumber: trimmedCard } : {}) }); }
       catch (error) { setError(error instanceof Error ? error.message : "Your profile could not be saved."); }
       finally { setSaving(false); }
     }
@@ -175,15 +187,38 @@ export function WorkerProfileForm({ worker, onSave, before }: { worker?: Worker;
       {worker && <p className="mt-3 text-sm text-ink-soft">Changes apply to payouts queued after you save. Existing queued payouts keep their recorded destination.</p>}
     </Tile>
     {!worker && <Tile className="p-5 sm:p-7">
-      <h2 className="text-xl font-bold">Identity review</h2><p className="mt-1 text-ink-soft">Your profile becomes visible after the team approves your documents.</p>
-      <p className="mt-3 rounded bg-brand-wash p-3 text-sm">{LIVE_BACKEND ? "Your ID and portrait are stored privately for identity review. Customers cannot see these documents." : "Prototype: use sample images and a sample card number. These files are stored in this browser."}</p>
-      <Field label="Ghana Card number" className="mt-5">{(p) => <input {...p} className="field figure" placeholder="GHA-123456789-0" value={card} onChange={(e) => setCard(e.target.value.toUpperCase())} />}</Field>
-      <div className="mt-5 grid grid-cols-2 gap-4"><div><p className="mb-2 font-bold">Front of Ghana Card</p><PhotoPicker max={1} value={idPhotos} onChange={setIdPhotos} label="Add ID photo" /></div><div><p className="mb-2 font-bold">Your portrait</p><PhotoPicker max={1} value={selfies} onChange={setSelfies} label="Add portrait" /></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold">Automated ID verification · Powered by Didit</h2>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-celadon/40 bg-celadon-wash px-3 py-1 text-xs font-extrabold text-celadon-deep">
+          <SealCheckIcon className="size-3.5" aria-hidden />
+          Instant KYC &amp; Liveness
+        </span>
+      </div>
+      <p className="mt-1.5 text-sm text-ink-soft">
+        No manual document upload or waiting in a review queue. When you save your profile below, Didit verifies your government ID and live biometric selfie automatically.
+      </p>
+      <div className="mt-4 grid gap-3 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/40 p-4 text-xs text-ink-mid sm:grid-cols-3">
+        <div className="flex items-start gap-2">
+          <IdentificationCardIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">1. Scan ID Document:</strong> Didit reads your Ghana Card or Passport via OCR.</span>
+        </div>
+        <div className="flex items-start gap-2">
+          <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">2. Live Biometric Check:</strong> Quick liveness &amp; face match against your ID portrait.</span>
+        </div>
+        <div className="flex items-start gap-2">
+          <SealCheckIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <span><strong className="text-ink">3. Instant Activation:</strong> Your profile goes live and Siesie admins are notified automatically.</span>
+        </div>
+      </div>
+      <Field label="Ghana Card number" optional hint="Didit also extracts your ID number automatically during verification." className="mt-5">
+        {(p) => <input {...p} className="field figure" placeholder="GHA-123456789-0" value={card} onChange={(e) => setCard(e.target.value.toUpperCase())} />}
+      </Field>
     </Tile>}
     {error && <p role="alert" className="rounded bg-kiln-wash p-4 font-bold text-kiln-deep">{error}</p>}
     {!worker && (
       <p className="text-xs text-ink-faint">
-        By submitting for verification, you agree to our{" "}
+        By continuing to Didit identity verification, you agree to our{" "}
         <Link to="/terms" className="font-bold text-brand hover:underline">
           Terms of Service
         </Link>{" "}
@@ -193,6 +228,6 @@ export function WorkerProfileForm({ worker, onSave, before }: { worker?: Worker;
         </Link>.
       </p>
     )}
-    <Button type="submit" size="lg" busy={saving} className="self-start">{worker ? "Save profile" : "Submit for verification"}</Button>
+    <Button type="submit" size="lg" busy={saving} className="self-start">{worker ? "Save profile" : "Save & verify ID with Didit"}</Button>
   </form>;
 }

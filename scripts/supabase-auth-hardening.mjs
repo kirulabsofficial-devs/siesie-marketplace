@@ -28,6 +28,13 @@ const WANT = {
   // A refresh token works once (with a short grace for flaky networks); a stolen, reused one ends the session.
   refresh_token_rotation_enabled: true,
   security_refresh_token_reuse_interval: 10,
+  ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ? {
+        external_google_enabled: true,
+        external_google_client_id: process.env.GOOGLE_CLIENT_ID.trim(),
+        external_google_secret: process.env.GOOGLE_CLIENT_SECRET.trim(),
+      }
+    : {}),
 };
 /** Shown for reference; per-address limits stay at Supabase's defaults (mobile networks share addresses). */
 const SHOW = ['jwt_exp', 'rate_limit_email_sent', 'rate_limit_verify', 'rate_limit_token_refresh', 'rate_limit_otp', 'security_captcha_enabled', 'security_captcha_provider', 'password_hibp_enabled', 'sessions_timebox', 'sessions_inactivity_timeout'];

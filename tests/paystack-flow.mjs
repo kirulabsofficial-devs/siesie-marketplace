@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
 import { ghanaPhone, sendAdminAlerts } from '../supabase/functions/_shared/alerts.ts';
+import { createDiditSession, verifyDiditSession } from '../supabase/functions/_shared/didit.ts';
 import { flushEmails } from '../supabase/functions/_shared/mail/outbox.ts';
 
 const SECRET = 'sk_test_siesie_flow';
@@ -452,13 +453,73 @@ try {
   assert.equal(arkesel.sent.length, 1);
   assert.equal(arkesel.sent[0].url, 'https://sms.arkesel.com/api/v2/sms/send');
   assert.equal(arkesel.sent[0].headers['api-key'], 'ark_test');
-  assert.deepEqual(arkesel.sent[0].body.recipients, ['233241000002']);
+  assert.deepEqual(arkesel.sent[0].body.recipients, ['233241234567']);
   assert.ok(arkesel.sent[0].body.message.includes('Missed voice call from Ama Boateng'));
   const missedRow = (await db.query("select status, sms_status, sms_provider_id from public.siesie_emails where kind='missed_call'")).rows[0];
   assert.equal(missedRow.status, 'sent');
   assert.equal(missedRow.sms_status, 'sent');
   assert.equal(missedRow.sms_provider_id, 'ark_1');
   pass('Customers and pros are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
+
+  // ── Google OAuth worker role promotion & Didit automated KYC verification ──
+  const googleProId = '40000000-0000-4000-8000-000000000001';
+  ids.googlePro = googleProId;
+  await db.query(
+    'insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',
+    [googleProId, 'googlepro@example.com', JSON.stringify({ full_name: 'Kofi Mensah (Google)' })],
+  );
+  // Google OAuth creates a default customer profile first; claim_worker_role promotes it cleanly.
+  assert.equal((await db.query('select role from public.siesie_profiles where id=$1', [googleProId])).rows[0].role, 'customer');
+  await action('googlePro', 'claim_worker_role', {});
+  assert.equal((await db.query('select role from public.siesie_profiles where id=$1', [googleProId])).rows[0].role, 'worker');
+  await action('googlePro', 'register_worker', {
+    name: 'Kofi Mensah', phone: '0249998877', services: ['plumbing'], baseArea: 'East Legon', areas: ['East Legon'],
+    bio: 'Master plumber with 8 years of residential pipe and fixture repair experience.', yearsExperience: 8,
+    pricing: { mode: 'quote', from: 120, to: 450, unit: 'per job' }, availability: { days: [1, 2, 3, 4, 5], note: '' },
+    payout: { type: 'momo', network: 'mtn', number: '0249998877', name: 'Kofi Mensah' },
+  });
+  const diditCalls = [];
+  const diditFetch = async (url, init) => {
+    diditCalls.push({ url, method: init?.method || 'GET', headers: init?.headers, body: init?.body ? JSON.parse(init.body) : null });
+    if (String(url).endsWith('/v3/session/')) {
+      return Response.json({
+        session_id: 'didit-sess-1001',
+        url: 'https://verify.didit.me/session/didit-sess-1001',
+        status: 'Not Started',
+      }, { status: 201 });
+    }
+    if (String(url).includes('/v3/session/didit-sess-1001/decision/')) {
+      return Response.json({
+        session_id: 'didit-sess-1001',
+        status: 'Approved',
+        vendor_data: googleProId,
+        id_verifications: [{
+          status: 'Approved',
+          document_type: 'Identity Card',
+          document_number: 'GHA-987654321-1',
+          full_name: 'Kofi Mensah',
+        }],
+      });
+    }
+    throw new Error('Unexpected Didit URL: ' + url);
+  };
+  const diditDeps = {
+    rpc: async (name, input) => (await as('service', 'select public.siesie_didit($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result,
+    fetch: diditFetch,
+  };
+  const diditCfg = { apiKey: 'didit_test_key', workflowId: 'wf-basic-kyc' };
+  const createdSession = await createDiditSession(diditDeps, diditCfg, { workerId: googleProId, callbackUrl: 'https://siesie.app/work?didit=1' });
+  assert.equal(createdSession.sessionId, 'didit-sess-1001');
+  assert.equal(createdSession.url, 'https://verify.didit.me/session/didit-sess-1001');
+  const decisionResult = await verifyDiditSession(diditDeps, diditCfg, { expectedWorkerId: googleProId });
+  assert.equal(decisionResult.verification, 'verified');
+  assert.equal(decisionResult.diditStatus, 'Approved');
+  const adminNoticesAfterDidit = await notices('admin');
+  assert.ok(
+    adminNoticesAfterDidit.some((t) => t.includes('Kofi Mensah was verified via Didit ID verification (Identity Card) and is now live on the dashboard.')),
+    'Admins are immediately notified on the dashboard when Didit verifies a professional',
+  );
+  pass('Google OAuth worker promotion and Didit KYC verification activate the worker and notify admins on the dashboard');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

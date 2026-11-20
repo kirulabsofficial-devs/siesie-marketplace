@@ -1069,9 +1069,83 @@ export function respondToDispute(jobId: string, text: string, evidence: Photo[])
 export type WorkerProfileInput = Pick<
   Worker,
   "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter" | "avatar" | "locationSharing" | "availableNow"
-> & { ghanaCardNumber: string; frontPhoto?: string; selfie?: string };
+> & { ghanaCardNumber?: string; frontPhoto?: string; selfie?: string };
 
-/** POST /workers (registration + verification submission) */
+/** Promotes a newly signed-up Google OAuth customer account (with no bookings) to a professional account. */
+export async function claimWorkerRole() {
+  if (LIVE_BACKEND) return remoteAction<string>("claim_worker_role", {});
+  commit((d) => {
+    if (!d.session) throw new ActionError("Log in with Google to continue.");
+    d.session.role = "worker";
+  });
+}
+
+/** Starts a hosted Didit KYC identity verification session for the signed-in professional. */
+export async function startDiditVerification(callbackPath = "/work?didit=1"): Promise<{ sessionId: string; url: string; status: string } | null> {
+  if (LIVE_BACKEND) {
+    const callbackUrl = `${window.location.origin}${callbackPath.startsWith("/") ? callbackPath : `/${callbackPath}`}`;
+    const { data, error } = await requireSupabase().functions.invoke("didit-verification", {
+      body: { action: "create_session", callbackUrl },
+    });
+    if (error) {
+      const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Didit verification could not start. Please try again.");
+    }
+    const result = data as { sessionId: string; url: string; status: string };
+    await refreshSession();
+    if (result?.url && /^https:\/\/([a-z0-9-]+\.)*didit\.me\//.test(result.url)) {
+      window.location.assign(result.url);
+    }
+    return result;
+  }
+  commit((d) => {
+    requireActor(d, "worker");
+    const w = findWorker(d, d.session!.userId);
+    if (!w) throw new ActionError("Worker not found.");
+    const sessionId = `didit_${uid("kyc")}`;
+    w.verification = "verified";
+    w.verificationNote = "Verified automatically by Didit (Government ID).";
+    w.ghanaCard = {
+      ...(w.ghanaCard ?? {}),
+      provider: "didit",
+      diditSessionId: sessionId,
+      diditStatus: "Approved",
+      documentType: "Government ID",
+      number: w.ghanaCard?.number || "DIDIT-VERIFIED-ID",
+      submittedAt: w.ghanaCard?.submittedAt ?? now(),
+      verifiedAt: now(),
+      verifiedName: w.name,
+    };
+    notify(d, w.id, "Your identity has been verified via Didit. Your profile is now live and visible to customers.");
+    for (const a of d.admins) {
+      notify(d, a.id, `${w.name} was verified via Didit ID verification (Government ID) and is now live on the dashboard.`);
+    }
+  });
+  return null;
+}
+
+/** Confirms a Didit verification session decision with the server on return from Didit. */
+export async function checkDiditVerification(sessionId?: string): Promise<{ verification: string; diditStatus: string; sessionId: string | null }> {
+  if (LIVE_BACKEND) {
+    const { data, error } = await requireSupabase().functions.invoke("didit-verification", {
+      body: { action: "check_session", ...(sessionId ? { sessionId } : {}) },
+    });
+    if (error) {
+      const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Could not check Didit verification status.");
+    }
+    await refreshSession();
+    return data as { verification: string; diditStatus: string; sessionId: string | null };
+  }
+  const w = db.session ? findWorker(db, db.session.userId) : undefined;
+  return {
+    verification: w?.verification ?? "not_submitted",
+    diditStatus: w?.ghanaCard?.diditStatus ?? (w?.verification === "verified" ? "Approved" : "Not Started"),
+    sessionId: w?.ghanaCard?.diditSessionId ?? null,
+  };
+}
+
+/** POST /workers (registration + Didit verification onboarding) */
 export async function registerWorker(input: WorkerProfileInput) {
   const sanitized: WorkerProfileInput = {
     ...input,
@@ -1080,12 +1154,14 @@ export async function registerWorker(input: WorkerProfileInput) {
   if (LIVE_BACKEND) return remoteAction<string>("register_worker", { ...sanitized });
   const error = validateWorkerProfile(sanitized);
   if (error) throw new ActionError(error);
-  if (!/^GHA-\d{9}-\d$/.test(sanitized.ghanaCardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
-  if (!sanitized.frontPhoto || !sanitized.selfie) throw new ActionError("Add both an ID photo and a portrait for review.");
+  const cardNumber = sanitized.ghanaCardNumber?.trim().toUpperCase() || "";
+  if (cardNumber && !/^GHA-\d{9}-\d$/.test(cardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
   const result = await sessionAction("/test/register", { role: "worker", name: sanitized.name, phone: sanitized.phone, area: sanitized.baseArea, services: sanitized.services, code: "123456" });
   const id = result.session!.userId;
   commit((d) => {
     const { ghanaCardNumber, frontPhoto, selfie, ...rest } = sanitized;
+    const verifiedAt = now();
+    const sessionId = `didit_${uid("kyc")}`;
     d.workers = d.workers.filter((w) => w.id !== id);
     d.workers.push({
       ...rest,
@@ -1099,11 +1175,27 @@ export async function registerWorker(input: WorkerProfileInput) {
         locationSharing: rest.locationSharing ?? rest.availability.locationSharing ?? true,
         ...(rest.avatar || selfie ? { avatar: rest.avatar ?? selfie } : {}),
       },
-      verification: "pending",
-      ghanaCard: { number: ghanaCardNumber, submittedAt: now(), frontPhoto, selfie },
+      verification: "verified",
+      verificationNote: "Verified automatically by Didit (Government ID).",
+      ghanaCard: {
+        provider: "didit",
+        diditSessionId: sessionId,
+        diditStatus: "Approved",
+        documentType: "Government ID",
+        number: cardNumber || "DIDIT-VERIFIED-ID",
+        submittedAt: verifiedAt,
+        verifiedAt,
+        verifiedName: rest.name,
+        ...(frontPhoto ? { frontPhoto } : {}),
+        ...(selfie ? { selfie } : {}),
+      },
       portfolio: [],
-      joinedAt: now(),
+      joinedAt: verifiedAt,
     });
+    notify(d, id, "Your identity has been verified via Didit. Your profile is now live and visible to customers.");
+    for (const a of d.admins) {
+      notify(d, a.id, `${rest.name} was verified via Didit ID verification (Government ID) and is now live on the dashboard.`);
+    }
     d.session = { role: "worker", userId: id };
   });
   return id;

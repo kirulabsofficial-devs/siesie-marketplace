@@ -28,7 +28,8 @@ type Item = { to: string; label: string; icon: typeof GaugeIcon; end?: boolean; 
 export function AdminLayout() {
   const userId = useDb((d) => d.session?.userId);
   const counts = useDb((d) => ({
-    verify: d.workers.filter((w) => w.verification === "pending").length,
+    // Unread Didit verification notices on the admin dashboard.
+    verify: d.notices.filter((n) => !n.read && !n.jobId && /verified/i.test(n.text)).length,
     // Includes payouts from dispute decisions, whose jobs are already closed.
     payouts: d.jobs.filter((j) => j.payout && j.payout.status !== "sent").length,
     disputes: d.jobs.filter((j) => j.status === "disputed").length,

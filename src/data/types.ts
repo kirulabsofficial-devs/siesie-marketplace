@@ -87,7 +87,19 @@ export interface Worker {
   };
   verification: VerificationStatus;
   verificationNote?: string;
-  ghanaCard?: { number: string; submittedAt: string; frontPhoto?: string; selfie?: string };
+  ghanaCard?: {
+    number: string;
+    submittedAt: string;
+    frontPhoto?: string;
+    selfie?: string;
+    provider?: "didit" | "manual";
+    diditSessionId?: string;
+    diditUrl?: string;
+    diditStatus?: string;
+    documentType?: string;
+    verifiedAt?: string;
+    verifiedName?: string;
+  };
   payout: PayoutAccount;
   portfolio: Photo[];
   joinedAt: string;
