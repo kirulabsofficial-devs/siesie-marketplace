@@ -156,7 +156,7 @@ begin
           ||coalesce(' '||worker_first||' did it last time.',''),
         jsonb_build_object('step','done','kind','actions','actions',
           case when worker_first is not null then jsonb_build_array(jsonb_build_object('kind','link','label','Book '||worker_first||' again','href','/book/'||r.worker_id||coalesce('?again='||r.job_id,''))) else '[]'::jsonb end
-          ||jsonb_build_array(jsonb_build_object('kind','link','label','Find a pro','href','/search?service='||r.service),
+          ||jsonb_build_array(jsonb_build_object('kind','link','label','Find a worker','href','/search?service='||r.service),
             jsonb_build_object('kind','link','label','Change reminders','href','/account#home-care'))));
       insert into public.siesie_notices(user_id,text,link) values(actor.id,'Reminder: time to book '||label||' again.','/messages/siesie');
       due := r.next_due;

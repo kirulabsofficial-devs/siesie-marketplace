@@ -44,7 +44,7 @@ export function Search() {
   const [searchInput, setSearchInput] = useState(query);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   useEffect(() => setSearchInput(query), [query]);
-  useTitle(`${matched ? SERVICES[matched].label : "Find a professional"}${query ? ` for “${query}”` : ""}${area ? ` in ${area}` : ""} · ${BRAND.name}`);
+  useTitle(`${matched ? SERVICES[matched].label : "Find a workerfessional"}${query ? ` for “${query}”` : ""}${area ? ` in ${area}` : ""} · ${BRAND.name}`);
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
@@ -170,7 +170,7 @@ export function Search() {
         {results.length
           ? <div className="pro-grid">{results.map(({ w, stats, distanceKm, fit }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} service={fit ?? service} need={reading.service || service ? query : ""} />)}</div>
           : <SearchRecovery reading={reading} query={query} service={service} area={area}
-              onService={(s) => setParam("service", s)} onNearby={showNearby} onReset={resetAll} onTry={(text) => runSearch(text)} />}
+            onService={(s) => setParam("service", s)} onNearby={showNearby} onReset={resetAll} onTry={(text) => runSearch(text)} />}
       </section>
       <Dialog open={filterModalOpen} onClose={() => setFilterModalOpen(false)} title="Filter and sort"><div className="flex flex-col gap-5 pt-1"><div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="filter-area" className="text-sm font-bold text-ink">Neighbourhood or city</label><button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand hover:underline"><CrosshairIcon size={15} aria-hidden />{geoStatus === "locating" ? "Finding you…" : "Use my location"}</button></div><select id="filter-area" className="field" value={area} onChange={e => handleSelectArea(e.target.value)}><option value="">All areas (Accra, Tema and Kumasi)</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select></div><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Service</legend><select className="field" aria-label="Service" value={service ?? ""} onChange={e => setParam("service", e.target.value || null)}><option value="">Any service</option>{SERVICE_IDS.map(s => <option key={s} value={s}>{SERVICES[s].label}</option>)}</select></fieldset><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Sort results by</legend><div className="flex flex-wrap gap-2">{sorts.map(s => <FilterChip key={s.id} active={sort === s.id} onClick={() => setParam("sort", s.id)}>{s.label}</FilterChip>)}</div></fieldset><div className="flex flex-wrap gap-2 border-t border-line pt-4"><Button variant="secondary" onClick={resetAll}>Clear all</Button><Button className="flex-1" onClick={() => setFilterModalOpen(false)}>Show {results.length} {results.length === 1 ? "pro" : "pros"}</Button></div></div></Dialog>
     </div>
@@ -195,10 +195,10 @@ function SearchRecovery({ reading, query, service, area, onService, onNearby, on
   const who = matched ? pluralWorker(matched) : "pros";
   const title = area ? `No ${who} in ${area} yet.`
     : matched && !anyForTrade ? `No ${who} on Siesie yet.`
-    : query ? `Nothing matches “${query}” yet.` : "No professionals match these filters.";
+      : query ? `Nothing matches “${query}” yet.` : "No professionals match these filters.";
   const body = area ? "Pros from neighbouring areas often travel. See who works closest to you."
     : matched && !anyForTrade ? "We're adding them now. Searches like yours show us where they're needed most."
-    : "Describe the problem in your own words, or try one of these.";
+      : "Describe the problem in your own words, or try one of these.";
   return (
     <div className="search-recovery" role="status">
       <MagnifyingGlassIcon size={28} aria-hidden />

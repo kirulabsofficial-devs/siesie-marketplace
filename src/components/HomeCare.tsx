@@ -199,7 +199,7 @@ export function HomeTodoSection() {
             <li key={t.id} className="todo-item">
               <button type="button" className="todo-check" aria-label={`Mark “${t.title}” done`} onClick={() => void run(() => updateTodo(t.id, { status: "done" }))}><CircleIcon size={22} aria-hidden /></button>
               <span className="todo-text"><span className="todo-name">{t.title}</span>{t.service && <span className="todo-service">{SERVICES[t.service].label}</span>}</span>
-              <LinkButton to={t.service ? `/search?service=${t.service}` : `/search?q=${encodeURIComponent(t.title)}`} size="sm" variant="secondary">Find a pro</LinkButton>
+              <LinkButton to={t.service ? `/search?service=${t.service}` : `/search?q=${encodeURIComponent(t.title)}`} size="sm" variant="secondary">Find a worker</LinkButton>
               <button type="button" className="todo-delete" aria-label={`Remove “${t.title}”`} onClick={() => void run(() => deleteTodo(t.id))}><TrashIcon size={18} aria-hidden /></button>
             </li>
           ))}

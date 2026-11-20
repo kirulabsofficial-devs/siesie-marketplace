@@ -594,8 +594,10 @@ export function answerFeedbackLocally(feedbackId: string, answer: AssistantAnswe
     sayAssistant(d, f.customerId, f.id, "customer", { body: turn.echo });
     for (const line of turn.messages) sayAssistant(d, f.customerId, f.id, "assistant", line);
     const hadReminder = f.answers.reminder;
-    Object.assign(f, { step: turn.patch.step, status: turn.patch.status, answers: { ...f.answers, ...turn.patch.answers }, updatedAt: now(),
-      ...(turn.patch.rating ? { rating: turn.patch.rating } : {}), ...(turn.patch.sentiment ? { sentiment: turn.patch.sentiment } : {}) });
+    Object.assign(f, {
+      step: turn.patch.step, status: turn.patch.status, answers: { ...f.answers, ...turn.patch.answers }, updatedAt: now(),
+      ...(turn.patch.rating ? { rating: turn.patch.rating } : {}), ...(turn.patch.sentiment ? { sentiment: turn.patch.sentiment } : {})
+    });
     // "Want a reminder to book this again?" answered: it goes on the Home Care Schedule.
     const reminder = f.answers.reminder;
     if (reminder && reminder !== "no" && reminder !== hadReminder) upsertReminder(d, f.customerId, job.service, reminder, f.workerId, job.id);
@@ -609,8 +611,10 @@ export function answerFeedbackLocally(feedbackId: string, answer: AssistantAnswe
       d.supportCases ??= [];
       const sc: SupportCase = { id: uid("sc"), reference: caseReference(), customerId: f.customerId, workerId: f.workerId, jobId: f.jobId, feedbackId: f.id, ...turn.supportCase, status: "open", createdAt: now() };
       d.supportCases.unshift(sc);
-      sayAssistant(d, f.customerId, f.id, "assistant", { body: `I've opened support case ${sc.reference}. Our support team will contact you within one working day.`,
-        prompt: { step: "done", kind: "actions", actions: [{ kind: "link", label: "View your booking", href: `/jobs/${f.jobId}` }] } });
+      sayAssistant(d, f.customerId, f.id, "assistant", {
+        body: `I've opened support case ${sc.reference}. Our support team will contact you within one working day.`,
+        prompt: { step: "done", kind: "actions", actions: [{ kind: "link", label: "View your booking", href: `/jobs/${f.jobId}` }] }
+      });
       for (const a of d.admins) d.notices.unshift({ id: uid("n"), to: a.id, text: `${sc.urgency === "high" ? "Urgent support case" : "New support case"} ${sc.reference} (${sc.category}) on “${job.title}”.`, jobId: f.jobId, link: "/admin/insights#cases", at: now(), read: false });
     }
     if (f.status === "done") {
@@ -759,11 +763,13 @@ export function deliverDueRemindersLocally() {
       const wFirst = worker?.verification === "verified" ? firstOf(worker.name) : null;
       sayAssistant(d, me, undefined, "assistant", {
         body: `Hi ${firstOf(findCustomer(d, me)?.name)}! Here's the reminder you asked for: it's time to book ${label} again.${wFirst ? ` ${wFirst} did it last time.` : ""}`,
-        prompt: { step: "done", kind: "actions", actions: [
-          ...(wFirst ? [{ kind: "link" as const, label: `Book ${wFirst} again`, href: `/book/${r.workerId}${r.jobId ? `?again=${r.jobId}` : ""}` }] : []),
-          { kind: "link", label: "Find a pro", href: `/search?service=${r.service}` },
-          { kind: "link", label: "Change reminders", href: "/account#home-care" },
-        ] },
+        prompt: {
+          step: "done", kind: "actions", actions: [
+            ...(wFirst ? [{ kind: "link" as const, label: `Book ${wFirst} again`, href: `/book/${r.workerId}${r.jobId ? `?again=${r.jobId}` : ""}` }] : []),
+            { kind: "link", label: "Find a worker", href: `/search?service=${r.service}` },
+            { kind: "link", label: "Change reminders", href: "/account#home-care" },
+          ]
+        },
       });
       d.notices.unshift({ id: uid("n"), to: me, text: `Reminder: time to book ${label} again.`, link: "/messages/siesie", at: now(), read: false });
       let due = r.nextDue;

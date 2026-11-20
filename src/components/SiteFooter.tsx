@@ -55,7 +55,7 @@ export function SiteFooter({
         <div className="footer-inner">
           <p className="footer-close-title">Your home. Sorted.</p>
           {tagline && <p className="footer-close-copy">{tagline}</p>}
-          <Link to="/search" className="footer-close-cta">Find a pro <ArrowRightIcon size={18} aria-hidden /></Link>
+          <Link to="/search" className="footer-close-cta">Find a worker <ArrowRightIcon size={18} aria-hidden /></Link>
         </div>
       </div>
 
@@ -64,7 +64,7 @@ export function SiteFooter({
           <div className="footer-brand">
             <Brand />
             <p className="footer-description">
-              {LIVE_BACKEND ? "Find Ghana Card–verified home professionals. Request quotes and keep your conversations in one place." : "Ghana's verified home services platform. Every payment is held until you confirm the work."}
+              {LIVE_BACKEND ? "Find Ghana Card–verified workers. Request quotes and keep your conversations in one place." : "Ghana's verified home services platform. Every payment is held until you confirm the work."}
             </p>
             {newsletter && !LIVE_BACKEND && <JournalSignup />}
             <div className="footer-contacts">

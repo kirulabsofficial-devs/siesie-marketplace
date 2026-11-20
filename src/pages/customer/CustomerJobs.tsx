@@ -61,7 +61,7 @@ export function CustomerJobs() {
 
   return (
     <div className="app-page max-w-4xl">
-      <PageHeader title="My bookings" lead="Every request, quote and payment, with what happens next." actions={<LinkButton to={`/search?area=${encodeURIComponent(currentArea)}`}><MagnifyingGlassIcon className="size-4" aria-hidden />Find a pro</LinkButton>} />
+      <PageHeader title="My bookings" lead="Every request, quote and payment, with what happens next." actions={<LinkButton to={`/search?area=${encodeURIComponent(currentArea)}`}><MagnifyingGlassIcon className="size-4" aria-hidden />Find a worker</LinkButton>} />
 
       <div className="bookings-area">
         <MapPinIcon className="size-4 shrink-0 text-brand" aria-hidden />
@@ -95,7 +95,7 @@ export function CustomerJobs() {
       <NextJobCard />
 
       {jobs.length === 0 ? (
-        <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No bookings yet." body="Find a cleaner, tiler, plumber or electrician and send a request. You don't pay anything until you accept their quote." action={<LinkButton to="/search">Find a pro</LinkButton>} />
+        <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No bookings yet." body="Find a cleaner, tiler, plumber or electrician and send a request. You don't pay anything until you accept their quote." action={<LinkButton to="/search">Find a worker</LinkButton>} />
       ) : (
         <>
           {needsYou.length > 0 && (

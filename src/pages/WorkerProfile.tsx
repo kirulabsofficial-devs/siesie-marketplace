@@ -76,7 +76,7 @@ export function WorkerProfile() {
           <ArrowLeftIcon className="size-5" aria-hidden />
         </IconButton>
         <nav aria-label="Breadcrumb" className="profile-crumbs">
-          <Link to="/search">Find a pro</Link>
+          <Link to="/search">Find a worker</Link>
           <span aria-hidden>/</span>
           <Link to={`/search?service=${primary}`}>{SERVICES[primary].label}</Link>
         </nav>

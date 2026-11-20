@@ -252,8 +252,8 @@ export function nextTurn(state: FeedbackState, ctx: FeedbackContext, answer: Ans
       const happy = given >= 4;
       const lead = happy ? `Brilliant, thank you! We'll pass that on to ${ctx.workerFirst}.`
         : ctx.money === "held" || ctx.money === "working" ? `I'm sorry it didn't go well. Don't worry: ${ctx.workerFirst}'s payment${payment(ctx)} is still held by Siesie. Let's work out what went wrong first.`
-        : ctx.money === "on_hold" ? "I'm sorry it didn't go well. This booking is already with our team for review."
-        : "I'm sorry the job didn't go well.";
+          : ctx.money === "on_hold" ? "I'm sorry it didn't go well. This booking is already with our team for review."
+            : "I'm sorry the job didn't go well.";
       const next: Step = happy ? "tidiness" : "issue";
       return {
         echo: `${stars(given)} ${given} out of 5`,
@@ -322,7 +322,7 @@ export function nextTurn(state: FeedbackState, ctx: FeedbackContext, answer: Ans
 export function startReport(state: Pick<FeedbackState, "answers"> | null, ctx: FeedbackContext): Turn {
   const lead = ctx.money === "held" || ctx.money === "working" ? `Sorry to hear that. ${ctx.workerFirst}'s payment${payment(ctx)} is still held by Siesie.`
     : ctx.money === "on_hold" ? "Sorry to hear that. This booking is already with our team for review. Tell me what's wrong and they'll see it."
-    : "Sorry to hear that. Let's get it sorted.";
+      : "Sorry to hear that. Let's get it sorted.";
   return {
     echo: `Report a problem with “${ctx.jobTitle}”`,
     patch: { step: "issue", status: "open", answers: { ...(state?.answers ?? {}), reported: true } },
@@ -367,8 +367,8 @@ export function replyTo(intent: Intent, inbox: Inbox, now = Date.now()): Assista
     case "report_problem": return [{ body: "Sorry to hear something's wrong. Choose the booking and I'll take it from there.", prompt: actions([{ kind: "report", label: "Report an issue" }]) }];
     case "book_again": return last
       ? [{ body: `You can book ${last.workerFirst} again in a couple of taps.`, prompt: actions([{ kind: "link", label: `Book ${last.workerFirst} again`, href: `/workers/${last.workerId}` }]) }]
-      : [{ body: "Here are verified pros you can book.", prompt: actions([{ kind: "link", label: "Find a pro", href: "/search" }]) }];
-    case "find_pro": return [{ body: "Here are verified pros you can book. Every one has had their Ghana Card checked.", prompt: actions([{ kind: "link", label: last?.service ? "Find another pro" : "Find a pro", href: last?.service ? `/search?service=${last.service}` : "/search" }]) }];
+      : [{ body: "Here are verified pros you can book.", prompt: actions([{ kind: "link", label: "Find a worker", href: "/search" }]) }];
+    case "find_pro": return [{ body: "Here are verified pros you can book. Every one has had their Ghana Card checked.", prompt: actions([{ kind: "link", label: last?.service ? "Find another pro" : "Find a worker", href: last?.service ? `/search?service=${last.service}` : "/search" }]) }];
     case "thanks": return [{ body: `You're welcome, ${inbox.customerFirst}! I'm here whenever something at home needs doing.` }];
     default: return [{ body: "I can help with payments, booking a pro again, and problems with a job. For anything else, our support team is on WhatsApp.", prompt: actions([{ kind: "support", label: "Message Siesie support" }]) }];
   }
@@ -565,7 +565,7 @@ export interface AssistantDeps {
   claude?: Claude;
   log(message: string): void;
 }
-export class AssistantError extends Error {}
+export class AssistantError extends Error { }
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const clientIdOf = (body: Record<string, unknown>) => (typeof body.clientId === "string" && body.clientId.length >= 1 && body.clientId.length <= 100 ? body.clientId : "");
@@ -578,10 +578,10 @@ export function parseAnswerRequest(body: Record<string, unknown>): { feedbackId:
   const a = body.answer as Record<string, unknown> | undefined;
   const answer: Answer | null = !a || typeof a !== "object" ? null
     : typeof a.rating === "number" ? { rating: a.rating }
-    : typeof a.choice === "string" ? { choice: a.choice }
-    : Array.isArray(a.tags) && a.tags.every((t) => typeof t === "string") ? { tags: a.tags as string[], ...(typeof a.text === "string" ? { text: a.text } : {}) }
-    : typeof a.text === "string" ? { text: a.text }
-    : a.skip === true ? { skip: true } : null;
+      : typeof a.choice === "string" ? { choice: a.choice }
+        : Array.isArray(a.tags) && a.tags.every((t) => typeof t === "string") ? { tags: a.tags as string[], ...(typeof a.text === "string" ? { text: a.text } : {}) }
+          : typeof a.text === "string" ? { text: a.text }
+            : a.skip === true ? { skip: true } : null;
   if (!feedbackId || !step || !clientId || !answer) throw new AssistantError("Choose an answer and try again.");
   return { feedbackId, step, answer, clientId };
 }

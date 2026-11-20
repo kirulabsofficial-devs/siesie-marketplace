@@ -61,7 +61,7 @@ export function PublicLayout() {
   };
 
   const links = [
-    { to: "/search", label: "Find a pro" },
+    { to: "/search", label: "Find a worker" },
     { to: "/map", label: "Map" },
     { to: "/#how-it-works", label: "How it works" },
     { to: "/join", label: "For professionals" },
@@ -217,7 +217,7 @@ export function PublicLayout() {
             {
               title: "Company",
               links: [
-                { label: "Find a pro", to: "/search" },
+                { label: "Find a worker", to: "/search" },
                 { label: "How it works", to: "/#how-it-works" },
                 ...(LIVE_BACKEND ? [] : [{ label: "Escrow protection", to: "/#how-payment-works" }]),
                 { label: "Terms of Service", to: "/terms" },

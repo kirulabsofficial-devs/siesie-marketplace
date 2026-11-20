@@ -112,7 +112,7 @@ function HomeHero() {
           <p className="hero-proof"><SealCheckIcon size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every pro on Siesie</small></span></p>
         </div>
 
-        <form className="hero-search" onSubmit={search} role="search" aria-label="Find a pro">
+        <form className="hero-search" onSubmit={search} role="search" aria-label="Find a worker">
           <SearchCombobox id="home-need" label="What needs doing?" value={need} onChange={setNeed} area={area || null}
             placeholder="Leaking pipe, sparking socket, overgrown grass…" onSearch={(text) => go(text)} onService={(s, text) => go(text, s)}
             field={(input) => (
@@ -147,7 +147,7 @@ function HomeHero() {
               <CaretDownIcon size={16} aria-hidden />
             </span>
           </div>
-          <button type="submit" className="hero-submit">Find a pro <ArrowRightIcon size={20} aria-hidden /></button>
+          <button type="submit" className="hero-submit">Find a worker <ArrowRightIcon size={20} aria-hidden /></button>
         </form>
         {geoError && <p role="status" className="hero-geo-error">{geoError}</p>}
 
