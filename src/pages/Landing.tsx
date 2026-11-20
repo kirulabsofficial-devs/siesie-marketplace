@@ -374,9 +374,9 @@ function Faq() {
   return (
     <section className="sf-section faq-section" aria-labelledby="faq-title">
       <div>
-        <p className="sf-eyebrow">A few things to know</p>
-        <h2 id="faq-title">Make yourself at home.</h2>
-        <p className="sf-lead">Still wondering? Message us on WhatsApp at <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">{BRAND.supportWhatsApp}</a> or email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p>
+        <p className="sf-eyebrow">Frequently asked questions</p>
+        <h2 id="faq-title">FAQs</h2>
+        {/* <p className="sf-lead">Still wondering? Message us on WhatsApp at <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">{BRAND.supportWhatsApp}</a> or email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>.</p> */}
       </div>
       <div className="faq-list">
         {questions.map((q) => <details key={q.question}><summary>{q.question}<CaretDownIcon size={20} aria-hidden /></summary><p>{q.answer}</p></details>)}
