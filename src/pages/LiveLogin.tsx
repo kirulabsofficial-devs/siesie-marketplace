@@ -55,10 +55,9 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
             >
               <div>
                 <UserIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
-                <p className="eyebrow mt-4 text-ink-faint">For homeowners &amp; renters</p>
                 <h2 className="display-narrow mt-1 text-xl text-ink">Customer</h2>
                 <p className="mt-1.5 text-sm text-ink-soft">
-                  Book verified pros for your home.
+                  Book verified workers.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
@@ -74,14 +73,13 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
             >
               <div>
                 <BriefcaseIcon size={32} weight="duotone" className="icon-duotone text-icon transition-colors group-hover:text-brand" />
-                <p className="eyebrow mt-4 text-ink-faint">For service providers</p>
-                <h2 className="display-narrow mt-1 text-xl text-ink">Professional</h2>
+                <h2 className="display-narrow mt-1 text-xl text-ink">Worker</h2>
                 <p className="mt-1.5 text-sm text-ink-soft">
                   Get job requests, send quotes and get paid.
                 </p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-brand">
-                Continue as professional
+                Continue as worker
                 <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
               </span>
             </button>
@@ -90,10 +88,10 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-5 text-xs text-ink-soft">
             <span className="inline-flex items-center gap-2">
               <ShieldCheckIcon className="size-4 shrink-0 text-celadon" aria-hidden />
-              Verified pros &amp; protected bookings.
+              Verified workers &amp; protected bookings.
             </span>
             <Link to="/login?as=worker&mode=signup&next=/join" className="font-bold text-brand underline underline-offset-4">
-              New pro? Sign up with Google
+              New worker? Sign up with Google
             </Link>
           </div>
         </div>
