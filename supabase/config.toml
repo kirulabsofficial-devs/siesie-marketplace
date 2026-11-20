@@ -1,5 +1,10 @@
 project_id = "siesie-marketplace"
 
+[auth.external.google]
+enabled = true
+client_id = "1064922280267-cn5op3bqs5f5grm2n3rtgdijherrbhib.apps.googleusercontent.com"
+secret = "env(GOOGLE_CLIENT_SECRET)"
+
 [functions.call-ice]
 verify_jwt = true
 
