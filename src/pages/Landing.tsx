@@ -101,7 +101,7 @@ function HomeHero() {
     <section className="home-hero" aria-label="Find help for your home">
       <div className="hero-stage hero-brand on-brand">
         <div className="hero-copy">
-          <p className="hero-eyebrow"><span>Local hands.</span> <span>Good work.</span></p>
+          {/* <p className="hero-eyebrow"><span>Local hands.</span> <span>Good work.</span></p> */}
           <h1>Your home.<br /><span>Sorted.</span></h1>
           <p className="hero-intro"><span></span></p>
         </div>
