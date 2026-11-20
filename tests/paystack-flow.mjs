@@ -400,7 +400,7 @@ try {
     if (outcome !== 'ok') return new Response(JSON.stringify({ message: outcome === 422 ? 'Invalid `to` field.' : 'Internal error' }), { status: outcome });
     return Response.json({ id: `re_${resend.sent.length}` });
   };
-  const mailDeps = { rpc: async (name, input) => (await as('service', 'select public.siesie_mail($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result, fetch: resendFetch, pause: async () => {} };
+  const mailDeps = { rpc: async (name, input) => (await as('service', 'select public.siesie_mail($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result, fetch: resendFetch, pause: async () => { } };
   const mailConfig = { resendKey: 're_test', from: 'Siesie <hello@siesie.app>', replyTo: 'support@siesie.app', site: 'https://siesie.app' };
   assert.deepEqual(await flushEmails(mailDeps, { ...mailConfig, resendKey: undefined }), { claimed: 0, sent: 0, skipped: 0, retry: 0, failed: 0 }, 'Nothing is claimed until Resend is configured');
   await db.query("update auth.users set email=null where id=$1", [ids.other]);
@@ -415,7 +415,7 @@ try {
   assert.equal(mail.filter((r) => r.status === 'queued' && r.attempts === 1).length, 1, 'A 500 goes back in the queue');
   assert.match(mail.find((r) => r.status === 'failed' && r.last_error?.startsWith('Resend 422')).last_error, /Invalid/);
   assert.equal(mail.find((r) => r.kind === 'verification_approved' && Object.keys(r.data).length === 0).status, 'failed', 'Emails older than 3 days are given up on');
-  while ((flushed = await flushEmails(mailDeps, mailConfig)).claimed) {}
+  while ((flushed = await flushEmails(mailDeps, mailConfig)).claimed) { }
   mail = await queue();
   assert.equal(mail.find((r) => r.user_id === ids.other).status, 'skipped');
   assert.equal(mail.find((r) => r.kind === 'mystery').status, 'failed');
@@ -437,7 +437,28 @@ try {
   }
   await db.query("update public.siesie_emails set status='sending', claimed_at=now()-interval '11 minutes' where kind='booking_declined'");
   assert.equal((await flushEmails(mailDeps, mailConfig)).claimed, 1, 'A send that never reported back is picked up again');
-  pass('Customers and pros are emailed once at each key moment, with receipts, retries and nothing sent twice');
+  const arkesel = { sent: [] };
+  const arkeselFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (String(url).includes('arkesel.com')) {
+      arkesel.sent.push({ url, headers: init.headers, body });
+      return Response.json({ status: 'success', data: [{ id: `ark_${arkesel.sent.length}`, recipient: body.recipients?.[0] }] });
+    }
+    return resendFetch(url, init);
+  };
+  await db.query("insert into public.siesie_notices(user_id,job_id,text) values ($1,$2,'Missed voice call from Ama Boateng.')", [ids.worker, j1]);
+  const smsFlushed = await flushEmails({ ...mailDeps, fetch: arkeselFetch }, { ...mailConfig, arkeselKey: 'ark_test', smsSender: 'Siesie' });
+  assert.equal(smsFlushed.sent, 1, 'Missed call notice triggers both email and Arkesel SMS');
+  assert.equal(arkesel.sent.length, 1);
+  assert.equal(arkesel.sent[0].url, 'https://sms.arkesel.com/api/v2/sms/send');
+  assert.equal(arkesel.sent[0].headers['api-key'], 'ark_test');
+  assert.deepEqual(arkesel.sent[0].body.recipients, ['233241000002']);
+  assert.ok(arkesel.sent[0].body.message.includes('Missed voice call from Ama Boateng'));
+  const missedRow = (await db.query("select status, sms_status, sms_provider_id from public.siesie_emails where kind='missed_call'")).rows[0];
+  assert.equal(missedRow.status, 'sent');
+  assert.equal(missedRow.sms_status, 'sent');
+  assert.equal(missedRow.sms_provider_id, 'ark_1');
+  pass('Customers and pros are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

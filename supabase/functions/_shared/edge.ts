@@ -73,13 +73,15 @@ export async function allowedNow(key: string, seconds: number): Promise<boolean>
 /** The site's public address: the first https origin in SITE_ORIGINS. */
 const siteUrl = () => listedOrigins(Deno.env.get("SITE_ORIGINS")).find((s) => s.startsWith("https://")) || "https://siesie.app";
 
-/** Customer and pro emails. Off until RESEND_API_KEY is set. */
+/** Customer and pro emails + Arkesel SMS. */
 export function mailConfig(): MailConfig {
   return {
     resendKey: Deno.env.get("RESEND_API_KEY") || undefined,
     from: Deno.env.get("MAIL_FROM") || "Siesie <hello@siesie.app>",
     replyTo: Deno.env.get("MAIL_REPLY_TO") || SUPPORT_EMAIL,
     site: siteUrl(),
+    arkeselKey: Deno.env.get("ARKESEL_API_KEY") || undefined,
+    smsSender: Deno.env.get("ARKESEL_SENDER_ID") || "Siesie",
   };
 }
 

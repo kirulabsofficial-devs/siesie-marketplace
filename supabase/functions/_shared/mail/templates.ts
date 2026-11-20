@@ -21,6 +21,10 @@ export const MAIL_KINDS = [
   "verification_approved",
   "verification_rejected",
   "team_invite",
+  "waitlist_joined",
+  "missed_call",
+  "support_case_resolved",
+  "care_reminder",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -443,6 +447,192 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
         reason: "You're getting this because a Siesie admin invited this address to the Siesie private preview.",
       };
     }
+    case "waitlist_joined": {
+      const city = String(d.city ?? "Ghana");
+      const area = String(d.area ?? "").trim();
+      const place = [area, city].filter(Boolean).join(", ");
+      const isPro = d.role === "provider";
+      return {
+        subject: "You're on the Siesie waitlist",
+        preheader: `We'll let you know as soon as Siesie opens in ${place}.`,
+        category: "account",
+        title: "You're on the list",
+        greeting: hi(r),
+        body: [
+          `Thank you for joining the Siesie waitlist${place ? ` in ${place}` : ""}.`,
+          isPro
+            ? "Workers on the waitlist are invited to verify their Ghana Card first, so your profile is ready for the first customer bookings when we open in your area."
+            : "We'll message you as soon as verified professionals are ready for bookings in your area, and not before.",
+        ],
+        action: { label: "Visit Siesie", href: site },
+        reason: "You're getting this because you joined the waitlist on siesie.app.",
+      };
+    }
+    case "missed_call": {
+      const text = String(d.text ?? "You missed a call on Siesie.");
+      const convId = String(d.conversationId ?? "").trim();
+      const href = convId ? `${site}/messages/${encodeURIComponent(convId)}` : `${site}/messages`;
+      return {
+        subject: text,
+        preheader: "Open Siesie to read messages or call back.",
+        category: "booking",
+        title: "Missed call",
+        greeting: hi(r),
+        body: [text, "Open your conversation in Siesie to send a message or call back."],
+        action: { label: "Open conversation", href },
+        reason: "You're getting this because someone called you in Siesie.",
+      };
+    }
+    case "support_case_resolved": {
+      const text = String(d.text ?? "Siesie support resolved your case.");
+      return {
+        subject: "Siesie support update",
+        preheader: text,
+        category: "account",
+        title: "Your support case is resolved",
+        greeting: hi(r),
+        body: [text],
+        action: { label: "Open Siesie Assistant", href: `${site}/messages/siesie` },
+        reason: CUSTOMER_REASON,
+      };
+    }
+    case "care_reminder": {
+      const text = String(d.text ?? "Time to book your home service again.");
+      return {
+        subject: text,
+        preheader: "Here's the home care reminder you asked for on Siesie.",
+        category: "booking",
+        title: "Home care reminder",
+        greeting: hi(r),
+        body: [text, "Open Siesie to rebook your trusted pro in a tap."],
+        action: { label: "Open Siesie", href: `${site}/messages/siesie` },
+        reason: "You're getting this because you asked for a home care reminder on Siesie.",
+      };
+    }
   }
   return null;
+}
+
+const gsmClean = (s: string) =>
+  s
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/GH₵\s?/g, "GHS ")
+    .replace(/₵/g, "GHS ")
+    .replace(/…/g, "...")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const ghs = (v: unknown) => `GHS ${num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Concise 160-character GSM-7 SMS text for Arkesel delivery across all Siesie notification kinds.
+ */
+export function composeSms(kind: string, d: Record<string, any>, r: Recipient, site: string): string | null {
+  const host = site.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const title = gsmClean(String(d.title ?? "your booking")).slice(0, 42);
+  const jobId = String(d.jobId ?? "").trim();
+  const cFirst = gsmClean(firstName(d.customerName) || "A customer");
+  const wFirst = gsmClean(firstName(d.workerName) || "Your pro");
+  const rFirst = gsmClean(firstName(r.name));
+  const hiSms = rFirst ? `Hi ${rFirst}, ` : "";
+  const customerUrl = jobId ? `${host}/jobs/${jobId}` : `${host}/jobs`;
+  const proUrl = jobId ? `${host}/work/jobs/${jobId}` : `${host}/work`;
+
+  let raw = "";
+  switch (kind) {
+    case "new_booking": {
+      const area = gsmClean(String(d.area ?? ""));
+      raw = `Siesie: ${hiSms}new job request from ${cFirst}${area ? ` in ${area}` : ""} (${title}). Send your quote: ${proUrl}`;
+      break;
+    }
+    case "quote_received": {
+      const amount = ghs(d.quote?.amount);
+      raw = `Siesie: ${hiSms}${wFirst} quoted ${amount} for "${title}". Review & pay to confirm: ${customerUrl}`;
+      break;
+    }
+    case "booking_declined":
+      raw = `Siesie: ${hiSms}${wFirst} can't take "${title}". You haven't been charged. Find another pro: ${host}/search`;
+      break;
+    case "booking_cancelled":
+      raw = `Siesie: ${hiSms}${cFirst} withdrew "${title}". No payment was made. See your jobs: ${host}/work/jobs`;
+      break;
+    case "payment_receipt": {
+      const amount = ghs(d.payment?.amount);
+      raw = `Siesie: Payment of ${amount} received for "${title}". Held in escrow until you confirm the work: ${customerUrl}`;
+      break;
+    }
+    case "payment_secured": {
+      const amount = ghs(d.payment?.amount);
+      raw = `Siesie: ${cFirst} paid ${amount} for "${title}". Funds are held in escrow - you can start the job: ${proUrl}`;
+      break;
+    }
+    case "work_completed":
+      raw = `Siesie: ${wFirst} marked "${title}" complete. Please inspect and confirm to release payment: ${customerUrl}`;
+      break;
+    case "dispute_opened":
+      raw = `Siesie: ${cFirst} reported an issue on "${title}". Payment is on hold. Add your response: ${proUrl}`;
+      break;
+    case "dispute_resolved": {
+      const forCustomer = d.to !== "worker";
+      raw = `Siesie: Dispute decision recorded for "${title}". View details: ${forCustomer ? customerUrl : proUrl}`;
+      break;
+    }
+    case "payout_receipt": {
+      const net = ghs(d.payout?.net);
+      const dest = gsmClean(String(d.payout?.destination ?? "your account"));
+      raw = `Siesie: Payout of ${net} sent to ${dest} for "${title}". Earnings: ${host}/work/earnings`;
+      break;
+    }
+    case "refund_receipt": {
+      const amount = ghs(d.refund?.amount);
+      raw = `Siesie: Refund of ${amount} processed for "${title}". View booking: ${customerUrl}`;
+      break;
+    }
+    case "payment_unapplied": {
+      const amount = ghs(d.amount);
+      raw = `Siesie: Your unapplied payment of ${amount} for "${title}" is being refunded in full: ${customerUrl}`;
+      break;
+    }
+    case "verification_approved":
+      raw = `Siesie: ${hiSms}your Ghana Card verification is approved! Your profile is now live to customers: ${host}/work`;
+      break;
+    case "verification_rejected":
+      raw = `Siesie: ${hiSms}your verification needs a quick update before approval. Check details: ${host}/work`;
+      break;
+    case "team_invite": {
+      const invitedEmail = String(d.email ?? "").trim();
+      const existing = d.alreadyHasAccount === true;
+      raw = existing
+        ? `Siesie: ${hiSms}your Siesie account now has early access. Sign in at ${host}/login`
+        : `Siesie: ${hiSms}you're invited to Siesie! Create your team account at ${host}/login?invite=1${invitedEmail ? `&email=${encodeURIComponent(invitedEmail)}` : ""}`;
+      break;
+    }
+    case "waitlist_joined": {
+      const city = gsmClean(String(d.city ?? "Ghana"));
+      raw = `Siesie: ${hiSms}you're on the Siesie waitlist for ${city}! We'll message you as soon as early access opens near you. ${host}`;
+      break;
+    }
+    case "missed_call": {
+      const text = gsmClean(String(d.text ?? "You missed a call on Siesie"));
+      raw = `Siesie: ${text}. Open Siesie to reply or call back: ${host}/messages`;
+      break;
+    }
+    case "support_case_resolved": {
+      const text = gsmClean(String(d.text ?? "Your support case has been resolved"));
+      raw = `Siesie: ${text.slice(0, 110)} ${host}/messages/siesie`;
+      break;
+    }
+    case "care_reminder": {
+      const text = gsmClean(String(d.text ?? "Time to book your home service again"));
+      raw = `Siesie: ${hiSms}${text}. Book in a tap: ${host}/messages/siesie`;
+      break;
+    }
+    default:
+      return null;
+  }
+
+  const cleaned = gsmClean(raw);
+  return cleaned.length <= 160 ? cleaned : cleaned.slice(0, 157).trimEnd() + "...";
 }

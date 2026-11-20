@@ -98,9 +98,9 @@ async function sendEmail(f: typeof fetch, config: AlertConfig, admin: AdminNotic
 async function sendSms(f: typeof fetch, config: AlertConfig, admin: AdminNotices, to: string) {
   const res = await f("https://sms.arkesel.com/api/v2/sms/send", {
     method: "POST",
-    headers: { "api-key": config.arkeselKey!, "Content-Type": "application/json" },
-    body: JSON.stringify({ sender: config.smsSender, message: smsFor(admin, config.siteUrl), recipients: [to] }),
-    signal: AbortSignal.timeout(15_000),
+    headers: { "api-key": config.arkeselKey!.trim(), "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ sender: (config.smsSender || "Siesie").trim().slice(0, 11), message: smsFor(admin, config.siteUrl), recipients: [to] }),
+    signal: AbortSignal.timeout(25_000),
   });
   const json = (await res.json().catch(() => null)) as { status?: string; message?: string } | null;
   if (!res.ok || json?.status !== "success") throw new Error(`Arkesel ${res.status}: ${json?.message ?? "no confirmation"}`);

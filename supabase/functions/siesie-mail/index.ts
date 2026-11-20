@@ -1,11 +1,13 @@
+import { sendAdminAlerts } from "../_shared/alerts.ts";
 import { flushEmails } from "../_shared/mail/outbox.ts";
-import { browserHeaders, mailConfig, mailDeps, sameSecret, service, userFrom } from "../_shared/edge.ts";
+import { alertConfig, alertDeps, browserHeaders, mailConfig, mailDeps, sameSecret, service, userFrom } from "../_shared/edge.ts";
 
-// Sends queued customer, pro and team invitation emails through Resend.
+// Sends queued customer, pro, waitlist, and team invitation emails (Resend) and SMS (Arkesel),
+// as well as any pending admin alert emails and SMS.
 // Called by:
-// 1. The pg_net kick whenever an email is queued and every 5 minutes by pg_cron (supabase/mail.sql)
+// 1. The pg_net kick whenever an email/notice is queued and every 5 minutes by pg_cron (supabase/mail.sql)
 //    using the shared SIESIE_CRON_SECRET.
-// 2. An authenticated Siesie admin in the browser right after sending a team invitation.
+// 2. An authenticated Siesie admin in the browser.
 Deno.serve(async (req: Request) => {
   const { allowed, headers } = browserHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -26,9 +28,14 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    return Response.json(await flushEmails(mailDeps(), mailConfig()), { headers });
+    const mail = await flushEmails(mailDeps(), mailConfig());
+    const alerts = await sendAdminAlerts(alertDeps(), alertConfig()).catch((err) => {
+      console.error("Admin alerts failed:", err);
+      return null;
+    });
+    return Response.json(alerts && alerts.admins > 0 ? { ...mail, alerts } : mail, { headers });
   } catch (error) {
     console.error(error);
-    return Response.json({ error: "The email run failed. Queued emails are retried on the next run." }, { status: 500, headers });
+    return Response.json({ error: "The email/SMS run failed. Queued items are retried on the next run." }, { status: 500, headers });
   }
 });
