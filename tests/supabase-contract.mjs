@@ -502,6 +502,10 @@ try {
   await assert.rejects(db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000001', 'stranger@example.com', JSON.stringify({ name: 'Stranger' })]), /private preview/);
   await assert.rejects(platform('admin', 'invite', { email: 'not-an-email' }), /valid email/);
   await platform('admin', 'invite', { email: 'New.Tester@Example.com' });
+  const queuedInvite = (await db.query("select kind, recipient_email, status, data from public.siesie_emails where kind='team_invite' and recipient_email='new.tester@example.com'")).rows[0];
+  assert.ok(queuedInvite, 'Inviting a teammate queues a team_invite email');
+  assert.equal(queuedInvite.status, 'queued');
+  assert.equal(queuedInvite.data.email, 'new.tester@example.com');
   await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000002', 'new.tester@example.com', JSON.stringify({ name: 'New Tester', role: 'worker' })]);
   assert.deepEqual((await db.query("select role,early_access from public.siesie_profiles where id='40000000-0000-4000-8000-000000000002'")).rows[0], { role: 'worker', early_access: true }, 'An invited account is part of the team');
   overview = await platform('admin', 'overview');

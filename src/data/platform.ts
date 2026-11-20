@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { BRAND, SERVICES } from "../config";
 import { LIVE_BACKEND } from "./runtime";
 import { getDb, subscribe } from "./store";
+import { requireSupabase } from "./supabase";
 import { rpc } from "./supabaseStore";
 import type { ServiceId } from "./types";
 
@@ -152,5 +153,11 @@ export async function setAppMode(mode: AppMode) {
   return result.mode;
 }
 export const setEarlyAccess = (userId: string, access: boolean) => rpc("siesie_platform", { action: "set_access", input: { userId, access } });
-export const inviteTeamMember = (email: string) => rpc("siesie_platform", { action: "invite", input: { email } });
+export async function inviteTeamMember(email: string) {
+  await rpc("siesie_platform", { action: "invite", input: { email } });
+  if (LIVE_BACKEND) {
+    // Flush the queued team_invite email straight away so it doesn't wait for the 5-minute cron job.
+    await requireSupabase().functions.invoke("siesie-mail", { body: { action: "flush" } }).catch(() => null);
+  }
+}
 export const removeTeamInvite = (email: string) => rpc("siesie_platform", { action: "uninvite", input: { email } });

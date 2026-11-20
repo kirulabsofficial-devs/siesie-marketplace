@@ -20,6 +20,7 @@ export const MAIL_KINDS = [
   "payment_unapplied",
   "verification_approved",
   "verification_rejected",
+  "team_invite",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -407,6 +408,41 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
         after: ["Send it again from your Siesie dashboard and we'll review it as soon as it arrives."],
         reason: PRO_REASON,
       };
+    case "team_invite": {
+      const invitedEmail = String(d.email ?? "").trim();
+      const invitedBy = firstName(d.invitedBy) || "A Siesie admin";
+      const existing = d.alreadyHasAccount === true;
+      const params = new URLSearchParams({
+        ...(existing ? {} : { invite: "1" }),
+        ...(invitedEmail ? { email: invitedEmail } : {}),
+      });
+      const href = `${site}/login${params.toString() ? `?${params}` : ""}`;
+      return {
+        subject: "You're invited to Siesie",
+        preheader: existing
+          ? `${invitedBy} gave your Siesie account early access.`
+          : `${invitedBy} invited you to create your Siesie account for early access.`,
+        category: "account",
+        title: "You're invited to Siesie",
+        greeting: hi(r),
+        body: existing
+          ? [
+              `${invitedBy} has given your Siesie account early access during our private preview.`,
+              "Sign in with your email address and password below to open the app.",
+            ]
+          : [
+              `${invitedBy} has invited you to join Siesie during our private preview.`,
+              [
+                "Use the button below to create your account with ",
+                { b: invitedEmail || "this email address" },
+                ". Your account will have early access as soon as you sign up.",
+              ],
+            ],
+        action: { label: existing ? "Sign in to Siesie" : "Create your account", href },
+        after: ["If the button doesn't work, paste this link into your browser:", [{ a: href, href }]],
+        reason: "You're getting this because a Siesie admin invited this address to the Siesie private preview.",
+      };
+    }
   }
   return null;
 }

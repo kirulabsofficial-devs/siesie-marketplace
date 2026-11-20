@@ -126,7 +126,17 @@ function TeamAccess({ data, reload }: { data: PlatformOverview; reload: () => Pr
   const [email, setEmail] = useState("");
   const invite = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => inviteTeamMember(email), `Invited ${email.trim()}. They can now create an account from the team sign-in.`)) { setEmail(""); await reload(); }
+    const targetEmail = email.trim().toLowerCase();
+    if (await run(() => inviteTeamMember(targetEmail), `Invited ${targetEmail}. An invitation email has been queued and they can now create an account.`)) {
+      setEmail("");
+      await reload();
+    }
+  };
+  const copyInviteLink = async (invitedEmail: string) => {
+    const link = `${window.location.origin}/login?invite=1&email=${encodeURIComponent(invitedEmail)}`;
+    await run(async () => {
+      await navigator.clipboard.writeText(link);
+    }, `Copied invite link for ${invitedEmail}.`);
   };
   return (
     <section className="mt-8" aria-labelledby="team-h">
@@ -163,7 +173,18 @@ function TeamAccess({ data, reload }: { data: PlatformOverview; reload: () => Pr
             <li key={i.email}>
               <span className="flex-1 font-bold text-ink">{i.email}</span>
               <span className="text-sm text-ink-soft">{i.usedAt ? `Account created ${ago(i.usedAt)}` : `Invited ${ago(i.createdAt)}`}</span>
-              {!i.usedAt && <button type="button" className="availability-icon" aria-label={`Withdraw the invitation to ${i.email}`} onClick={() => void run(async () => { await removeTeamInvite(i.email); await reload(); })}><XIcon size={16} aria-hidden /></button>}
+              {!i.usedAt && (
+                <>
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-brand hover:underline"
+                    onClick={() => void copyInviteLink(i.email)}
+                  >
+                    Copy link
+                  </button>
+                  <button type="button" className="availability-icon" aria-label={`Withdraw the invitation to ${i.email}`} onClick={() => void run(async () => { await removeTeamInvite(i.email); await reload(); })}><XIcon size={16} aria-hidden /></button>
+                </>
+              )}
             </li>
           ))}
         </ul>

@@ -16,7 +16,7 @@ import {
 
 const FORGOT_NOTICE = "If an account exists for this email, a password reset link is on its way.";
 /** A message to show exactly as written, not replaced by a generic one. */
-class Shown extends Error {}
+class Shown extends Error { }
 
 export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" | "worker") => void }) {
   useTitle(`Sign in · ${BRAND.name}`);
@@ -98,15 +98,22 @@ export function LiveLogin() {
   const asParam = params.get("as");
   const nextParam = params.get("next");
   const isReset = params.get("reset") === "1";
+  const isInvite = params.get("invite") === "1" || params.get("mode") === "signup";
+  const emailParam = params.get("email") ?? "";
   // Waitlist mode: this is the team's way in. No account-type picker, no open sign-up.
   const team = useAppMode().mode === "waitlist";
 
-  const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset;
+  const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset || isInvite;
   const role: "customer" | "worker" =
     asParam === "worker" || nextParam?.startsWith("/work") || nextParam === "/join" ? "worker" : "customer";
 
-  const [mode, setMode] = useState<"login" | "signup" | "forgot" | "reset">(isReset ? "reset" : "login");
-  const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot" | "reset">(isReset ? "reset" : isInvite ? "signup" : "login");
+  const [email, setEmail] = useState(emailParam);
+  useEffect(() => {
+    if (isReset) setMode("reset");
+    else if (isInvite) setMode("signup");
+    if (emailParam) setEmail(emailParam);
+  }, [isReset, isInvite, emailParam]);
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -180,10 +187,12 @@ export function LiveLogin() {
         const result = await client.auth.updateUser({ password });
         if (result.error) throw result.error;
       } else if (mode === "signup") {
-        const result = await client.auth.signUp({ email: address, password, options: {
-          emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
-          data: { name: fullName, phone: mobile, area, role },
-        } });
+        const result = await client.auth.signUp({
+          email: address, password, options: {
+            emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
+            data: { name: fullName, phone: mobile, area, role },
+          }
+        });
         // During the waitlist the database refuses sign-ups it wasn't told to expect.
         if (result.error) throw team && /database error saving new user|private preview/i.test(result.error.message) ? new Shown(PRIVATE_PREVIEW_MESSAGE) : result.error;
         // The same words whether or not the address already has an account, so nobody can find out which.
