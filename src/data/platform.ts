@@ -57,7 +57,7 @@ export const setPlatformNotice = (notice: string) => set({ notice });
 
 export interface WaitlistEntry {
   name: string; email: string; phone: string; city: "Accra" | "Tema" | "Kumasi" | "Elsewhere"; area: string;
-  role: "customer" | "provider"; services: ServiceId[]; answer: string; experienceYears: string;
+  role: "customer" | "provider"; services: ServiceId[]; otherService?: string; answer: string; experienceYears: string;
 }
 export interface WaitlistResult { status: "joined" | "already"; saved: boolean; emailed: boolean }
 
@@ -65,13 +65,18 @@ const TRANSIENT = /^(Cannot reach Siesie|Something went wrong on our side|Your s
 
 /** The sign-up, laid out for the support inbox. Never anything secret: no passwords, no tokens. */
 async function emailSupport(entry: WaitlistEntry) {
-  const role = entry.role === "customer" ? "Customer" : "Service provider (artisan)";
+  const role = entry.role === "customer" ? "Customer" : "Worker (artisan)";
+  const other = entry.otherService?.trim() || "";
+  const serviceLabels = [
+    ...entry.services.map((s) => SERVICES[s].label),
+    ...(other ? [`Others (${other})`] : []),
+  ];
   const response = await fetch(`https://formsubmit.co/ajax/${BRAND.supportEmail}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     signal: AbortSignal.timeout(10_000),
     body: JSON.stringify({
-      _subject: `Siesie waitlist: ${entry.name.trim()} (${entry.role === "customer" ? "customer" : "service provider"}, ${entry.city})`,
+      _subject: `Siesie waitlist: ${entry.name.trim()} (${entry.role === "customer" ? "customer" : "worker"}, ${entry.city})`,
       _template: "table",
       _captcha: "false",
       _replyto: entry.email.trim(),
@@ -80,7 +85,8 @@ async function emailSupport(entry: WaitlistEntry) {
       Phone: entry.phone.trim(),
       Location: [entry.area.trim(), entry.city].filter(Boolean).join(", "),
       "Joining as": role,
-      Services: entry.services.map((s) => SERVICES[s].label).join(", ") || "Not chosen",
+      Services: serviceLabels.join(", ") || "Not chosen",
+      ...(other ? { "Other service": other } : {}),
       ...(entry.role === "customer"
         ? { "Home job they need most": entry.answer.trim() || "Not given" }
         : { "Years of experience": entry.experienceYears || "Not given", "About their work": entry.answer.trim() || "Not given" }),
@@ -101,9 +107,17 @@ export async function joinWaitlist(entry: WaitlistEntry, clientId: string): Prom
   let status: WaitlistResult["status"] = "joined";
   let saved = false;
   let failure: Error | null = null;
+  const other = entry.otherService?.trim() || "";
+  const combinedAnswer = [other ? `Other service: ${other}` : "", entry.answer.trim()].filter(Boolean).join(" · ").slice(0, 300);
+  const dbServices: ServiceId[] =
+    entry.role === "provider" && entry.services.length === 0 && other
+      ? ["maintenance"]
+      : entry.services;
   if (LIVE_BACKEND) {
     try {
-      const result = await rpc<{ status: WaitlistResult["status"] }>("siesie_join_waitlist", { input: { ...entry, clientId } });
+      const result = await rpc<{ status: WaitlistResult["status"] }>("siesie_join_waitlist", {
+        input: { ...entry, services: dbServices, answer: combinedAnswer, clientId },
+      });
       status = result.status; saved = true;
     } catch (error) {
       failure = error instanceof Error ? error : new Error(String(error));

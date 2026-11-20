@@ -8,6 +8,8 @@ export const BRAND = {
   name: "Siesie",
   supportWhatsApp: "+233 59 263 6296",
   supportEmail: "support@siesie.app",
+  instagramUrl: "https://www.instagram.com/siesie.app/",
+  instagramHandle: "@siesie.app",
 };
 
 export const SERVICES: Record<ServiceId, { label: string; worker: string; blurb: string; examples: string[] }> = {
