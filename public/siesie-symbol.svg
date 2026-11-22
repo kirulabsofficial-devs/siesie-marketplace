@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 32 300 480" fill="#000000">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 32 300 480" fill="#244d68">
   <defs><mask id="cutouts"><rect x="130" y="32" width="300" height="480" fill="white"/><path d="M249 135H319V196H249Z" fill="black"/><ellipse cx="284" cy="374" rx="43" ry="36.5" fill="black"/></mask></defs>
   <g mask="url(#cutouts)">
   <ellipse cx="285" cy="75" rx="43" ry="36"/>
