@@ -8,6 +8,7 @@ import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
 import { CallOverlay } from "./components/CallOverlay";
 import { NotificationSounds } from "./components/NotificationSounds";
+import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
 import { installSoundUnlock } from "./lib/sounds";
 import { startChatSync } from "./data/chat";
 import { startAssistantSync } from "./data/assistant";
@@ -109,94 +110,94 @@ const createRouter = import.meta.env.VITE_HASH_ROUTER === "1" ? createHashRouter
 
 const router = createRouter([{
   // The call overlay lives in the root route: it never unmounts between pages and can use links.
-  element: <><ModeGate><Outlet /></ModeGate><CallOverlay /><NotificationSounds /></>,
+  element: <><ModeGate><Outlet /></ModeGate><PwaInstallPrompt /><CallOverlay /><NotificationSounds /></>,
   errorElement: <RouteError />,
   children: [
-  // The waitlist page on its own address, so admins can preview it while Siesie is live.
-  { path: "/waitlist", element: <Waitlist /> },
-  {
-    element: <PublicLayout />,
-    children: [
-      { path: "/", element: <Landing /> },
-      { path: "/search", element: <Search /> },
-      { path: "/map", element: <NearbyMap /> },
-      { path: "/workers/:id", element: <WorkerProfile /> },
-      { path: "/login", element: <Login /> },
-      { path: "/join", ...page(workerArea, "WorkerJoin") },
-      { path: "/terms", ...page(legalPages, "TermsOfService") },
-      { path: "/terms-of-service", element: <Navigate to="/terms" replace /> },
-      { path: "/privacy", ...page(legalPages, "PrivacyPolicy") },
-      { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
-      // Not behind RequireRole: signed-out visitors get a log-in prompt, pros and admins are sent to their own profile.
-      { path: "/account", element: <Account /> },
-      { path: "/messages", element: <RequireRole role="customer"><Messages /></RequireRole> },
-      { path: "/messages/:id", element: <RequireRole role="customer"><Messages /></RequireRole> },
-      {
-        path: "/book/:workerId",
-        element: (
-          <RequireRole role="customer">
-            <BookingRequest />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "/jobs",
-        element: (
-          <RequireRole role="customer">
-            <CustomerJobs />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "/jobs/:id",
-        element: (
-          <RequireRole role="customer">
-            <CustomerJob />
-          </RequireRole>
-        ),
-      },
-      { path: "*", element: <NotFound /> },
-    ],
-  },
-  {
-    path: "/work",
-    hydrateFallbackElement: loading,
-    lazy: async () => {
-      const { WorkerLayout } = await workerArea();
-      return { element: <RequireRole role="worker"><WorkerLayout /></RequireRole> };
+    // The waitlist page on its own address, so admins can preview it while Siesie is live.
+    { path: "/waitlist", element: <Waitlist /> },
+    {
+      element: <PublicLayout />,
+      children: [
+        { path: "/", element: <Landing /> },
+        { path: "/search", element: <Search /> },
+        { path: "/map", element: <NearbyMap /> },
+        { path: "/workers/:id", element: <WorkerProfile /> },
+        { path: "/login", element: <Login /> },
+        { path: "/join", ...page(workerArea, "WorkerJoin") },
+        { path: "/terms", ...page(legalPages, "TermsOfService") },
+        { path: "/terms-of-service", element: <Navigate to="/terms" replace /> },
+        { path: "/privacy", ...page(legalPages, "PrivacyPolicy") },
+        { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
+        // Not behind RequireRole: signed-out visitors get a log-in prompt, pros and admins are sent to their own profile.
+        { path: "/account", element: <Account /> },
+        { path: "/messages", element: <RequireRole role="customer"><Messages /></RequireRole> },
+        { path: "/messages/:id", element: <RequireRole role="customer"><Messages /></RequireRole> },
+        {
+          path: "/book/:workerId",
+          element: (
+            <RequireRole role="customer">
+              <BookingRequest />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "/jobs",
+          element: (
+            <RequireRole role="customer">
+              <CustomerJobs />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "/jobs/:id",
+          element: (
+            <RequireRole role="customer">
+              <CustomerJob />
+            </RequireRole>
+          ),
+        },
+        { path: "*", element: <NotFound /> },
+      ],
     },
-    children: [
-      { index: true, ...page(workerArea, "WorkerRequests") },
-      { path: "jobs", ...page(workerArea, "WorkerJobs") },
-      { path: "jobs/:id", ...page(workerArea, "WorkerJob") },
-      { path: "earnings", ...page(workerArea, "WorkerEarnings") },
-      { path: "profile", ...page(workerArea, "WorkerSettings") },
-      { path: "messages", element: <Messages /> },
-      { path: "messages/:id", element: <Messages /> },
-    ],
-  },
-  {
-    path: "/admin",
-    hydrateFallbackElement: loading,
-    lazy: async () => {
-      const { AdminLayout } = await adminArea();
-      return { element: <RequireRole role="admin"><AdminLayout /></RequireRole> };
+    {
+      path: "/work",
+      hydrateFallbackElement: loading,
+      lazy: async () => {
+        const { WorkerLayout } = await workerArea();
+        return { element: <RequireRole role="worker"><WorkerLayout /></RequireRole> };
+      },
+      children: [
+        { index: true, ...page(workerArea, "WorkerRequests") },
+        { path: "jobs", ...page(workerArea, "WorkerJobs") },
+        { path: "jobs/:id", ...page(workerArea, "WorkerJob") },
+        { path: "earnings", ...page(workerArea, "WorkerEarnings") },
+        { path: "profile", ...page(workerArea, "WorkerSettings") },
+        { path: "messages", element: <Messages /> },
+        { path: "messages/:id", element: <Messages /> },
+      ],
     },
-    children: [
-      { index: true, ...page(adminArea, "AdminOverview") },
-      { path: "bookings", ...page(adminArea, "AdminBookings") },
-      { path: "professionals", ...page(adminArea, "AdminProfessionals") },
-      { path: "customers", ...page(adminArea, "AdminCustomers") },
-      { path: "verifications", ...page(adminArea, "AdminVerifications") },
-      { path: "payouts", ...page(adminArea, "AdminPayouts") },
-      { path: "disputes", ...page(adminArea, "AdminDisputes") },
-      { path: "disputes/:id", ...page(adminArea, "AdminDispute") },
-      { path: "transactions", ...page(adminArea, "AdminTransactions") },
-      { path: "settings", ...page(adminArea, "AdminSettings") },
-      { path: "insights", ...page(adminArea, "AdminInsights") },
-      { path: "availability", ...page(adminArea, "AdminAvailability") },
-    ],
-  },
+    {
+      path: "/admin",
+      hydrateFallbackElement: loading,
+      lazy: async () => {
+        const { AdminLayout } = await adminArea();
+        return { element: <RequireRole role="admin"><AdminLayout /></RequireRole> };
+      },
+      children: [
+        { index: true, ...page(adminArea, "AdminOverview") },
+        { path: "bookings", ...page(adminArea, "AdminBookings") },
+        { path: "professionals", ...page(adminArea, "AdminProfessionals") },
+        { path: "customers", ...page(adminArea, "AdminCustomers") },
+        { path: "verifications", ...page(adminArea, "AdminVerifications") },
+        { path: "payouts", ...page(adminArea, "AdminPayouts") },
+        { path: "disputes", ...page(adminArea, "AdminDisputes") },
+        { path: "disputes/:id", ...page(adminArea, "AdminDispute") },
+        { path: "transactions", ...page(adminArea, "AdminTransactions") },
+        { path: "settings", ...page(adminArea, "AdminSettings") },
+        { path: "insights", ...page(adminArea, "AdminInsights") },
+        { path: "availability", ...page(adminArea, "AdminAvailability") },
+      ],
+    },
   ],
 }]);
 

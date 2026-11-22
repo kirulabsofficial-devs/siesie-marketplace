@@ -16,6 +16,35 @@
   .brand-wordmark { color: CanvasText; }
 }
 
+/* -- PWA Install Recommendation Popup Motion --------------------------- */
+@keyframes pwa-popup-spring {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes pwa-icon-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+.pwa-popup-enter {
+  animation: pwa-popup-spring 560ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+.pwa-icon-float {
+  animation: pwa-icon-bob 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pwa-popup-enter, .pwa-icon-float { animation: none; }
+}
+
 /* -- Header ------------------------------------------------------------ */
 .public-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent; background: var(--color-canvas); transition: background-color var(--dur-move) var(--ease-swift), border-color var(--dur-move) var(--ease-swift), box-shadow var(--dur-move) var(--ease-swift); }
 .public-header.is-scrolled { background: color-mix(in srgb, var(--color-canvas) 84%, transparent); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); border-bottom-color: var(--color-line); }
