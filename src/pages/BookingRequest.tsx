@@ -1,15 +1,17 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CrosshairIcon, LockIcon, MapPinIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { Photo, ServiceId } from "../data/types";
-import { BRAND, SERVICES } from "../config";
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CalendarCheckIcon, CrosshairIcon, LightningIcon, LockIcon, MapPinIcon, RepeatIcon, SealCheckIcon, ShieldCheckIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import type { BookingFrequency, Photo, RecurringSchedule, ServiceId } from "../data/types";
+import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, requestBooking, useDb, workerStats } from "../data/store";
+import { useMyHome } from "../data/home";
 import { Avatar, Button, ChoiceChip, Field, Stars } from "../components/ui";
 import { MoneyGlyph } from "../components/MoneyTrack";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { useAction } from "../components/Toast";
 import { firstName } from "../lib/format";
 import { areaCoords, detectLocation, formatDistance, setManualLocation, useGeoState, workerBookableAreas, workerCoversLocation, workerDistanceKm } from "../lib/geo";
+import { evaluateLoyaltyPolicy, FREQUENCY_META } from "../lib/loyaltyPolicy";
 import { priceText } from "../lib/pricing";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
@@ -82,14 +84,47 @@ export function BookingRequest() {
   const [address, setAddress] = useState(again?.address ?? "");
   const [when, setWhen] = useState("");
   const [timeWindow, setTimeWindow] = useState<WindowId>("morning");
+  const [frequency, setFrequency] = useState<BookingFrequency>(() => {
+    const paramFreq = params.get("frequency") as BookingFrequency | null;
+    if (paramFreq && Object.hasOwn(FREQUENCY_META, paramFreq)) return paramFreq;
+    return again?.schedule?.frequency ?? "once";
+  });
+  const [daysOfWeek, setDaysOfWeek] = useState<number[]>(() => again?.schedule?.daysOfWeek ?? [1, 2, 3, 4, 5]);
+  const [autoBackupPro, setAutoBackupPro] = useState<boolean>(again?.schedule?.autoBackupPro ?? true);
+  const [autoBackupMatch, setAutoBackupMatch] = useState<boolean>(true);
   const [submitted, setSubmitted] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const { completed, pros } = useMyHome();
+  const hasWorkedTogether = Boolean(again) || pros.some((p) => p.worker.id === workerId && p.jobs > 0);
 
   if (!worker || worker.verification !== "verified") return <NotFound />;
   const fn = firstName(worker.name);
   const activePoint = pinnedCoords ?? (area ? areaCoords(area) : geoLocation);
   const workerDist = activePoint ? formatDistance(workerDistanceKm(worker, activePoint)) : "";
   const slot = WINDOWS.find((w) => w.id === timeWindow)!;
+  const visitsPerCycle =
+    frequency === "once"
+      ? 1
+      : frequency === "daily" || frequency === "weekly"
+        ? Math.max(1, daysOfWeek.length)
+        : 1;
+  const estimatedCycleTotal = Math.round(worker.pricing.from * visitsPerCycle);
+  const policy = evaluateLoyaltyPolicy({
+    completedBookings: completed,
+    isRepeatWithWorker: hasWorkedTogether,
+    frequency,
+    visitsPerCycle,
+    quoteAmount: Math.max(150, estimatedCycleTotal),
+  });
+
+  const toggleDayOfWeek = (dayIdx: number) => {
+    setDaysOfWeek((prev) => {
+      if (prev.includes(dayIdx)) {
+        return prev.length > 1 ? prev.filter((d) => d !== dayIdx) : prev;
+      }
+      return [...prev, dayIdx].sort((a, b) => a - b);
+    });
+  };
 
   const handleUseCurrentLocation = async () => {
     const loc = await detectLocation();
@@ -121,18 +156,39 @@ export function BookingRequest() {
     }
     let id = "";
     const resolvedCoords = pinnedCoords ?? (areaCoords(area) ? { ...areaCoords(area)!, area } : undefined);
+    const schedule: RecurringSchedule | undefined =
+      frequency === "once"
+        ? undefined
+        : {
+            frequency,
+            daysOfWeek: frequency === "daily" || frequency === "weekly" ? daysOfWeek : [new Date(`${when}T12:00:00`).getDay()],
+            visitsPerCycle,
+            cycleNumber: 1,
+            completedVisits: [],
+            skippedDates: [],
+            autoBackupPro,
+          };
+    const scheduleNote =
+      schedule
+        ? `\nSchedule: ${FREQUENCY_META[frequency].label} (${visitsPerCycle} visit${visitsPerCycle === 1 ? "" : "s"}/cycle${
+            frequency === "daily" || frequency === "weekly" ? ` on ${daysOfWeek.map((d) => WEEKDAYS[d]).join(", ")}` : ""
+          }). Weekly escrow cycle.${autoBackupPro ? " Auto-backup pro within 2 km enabled." : ""}`
+        : "";
     const ok = await run(async () => {
       id = await requestBooking({
         customerId: customer.id,
         workerId: worker!.id,
         service,
         title: title.trim(),
-        scope: `${scope.trim()}\n\nPreferred time: ${slot.label.toLowerCase()} (${slot.detail}).`,
+        scope: `${scope.trim()}\n\nPreferred time: ${slot.label.toLowerCase()} (${slot.detail}).${scheduleNote}`,
         photos,
         area,
         location: resolvedCoords,
         address: `${area}, ${address.trim()}`,
         preferredDate: new Date(`${when}T${slot.hour}:00`).toISOString(),
+        ...(schedule ? { schedule } : {}),
+        autoBackupMatch,
+        repeatBooking: hasWorkedTogether,
       });
     }, `Request sent. ${fn} will review it and send you a quote.`);
     if (ok) navigate(`/jobs/${id}`);
@@ -225,6 +281,127 @@ export function BookingRequest() {
                 ))}
               </div>
             </fieldset>
+
+            {/* Daily & Recurring Maintenance Schedule Selector */}
+            <fieldset className="mt-4 rounded-[var(--radius-card)] border border-line bg-tile-dim p-4">
+              <legend className="px-1 text-sm font-bold text-ink">
+                <span className="inline-flex items-center gap-1.5">
+                  <RepeatIcon className="size-4 text-brand" aria-hidden />
+                  Frequency &amp; recurring maintenance
+                </span>
+              </legend>
+              <p className="mt-1 text-sm text-ink-soft">
+                Need daily upkeep or regular visits? Choose a recurring plan to bundle visits into a single weekly escrow cycle—confirm once a week instead of every day.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {(Object.keys(FREQUENCY_META) as BookingFrequency[]).map((freq) => {
+                  const meta = FREQUENCY_META[freq];
+                  const active = frequency === freq;
+                  return (
+                    <label
+                      key={freq}
+                      className={cn(
+                        "flex cursor-pointer flex-col justify-between rounded-[var(--radius-tile)] border p-3 transition-colors",
+                        active ? "border-brand bg-brand-wash text-ink shadow-[inset_0_0_0_1px_var(--color-brand)]" : "border-line bg-tile hover:border-ink-faint",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="booking-frequency"
+                        className="sr-only"
+                        checked={active}
+                        onChange={() => {
+                          setFrequency(freq);
+                          if (freq === "daily") setDaysOfWeek([1, 2, 3, 4, 5]);
+                          if (freq === "weekly") setDaysOfWeek([1, 4]);
+                        }}
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-[0.9375rem] font-bold">{meta.short}</strong>
+                        {meta.badge && (
+                          <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep">
+                            {meta.badge}
+                          </span>
+                        )}
+                      </div>
+                      <small className="mt-1 text-xs text-ink-soft">{meta.cycleLabel}</small>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {(frequency === "daily" || frequency === "weekly") && (
+                <div className="mt-4 border-t border-line pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-ink">
+                      Which days of the week? ({visitsPerCycle} visit{visitsPerCycle === 1 ? "" : "s"}/week)
+                    </span>
+                    {frequency === "daily" && (
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDaysOfWeek([1, 2, 3, 4, 5])}
+                          className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
+                        >
+                          Mon–Fri (5d)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDaysOfWeek([1, 2, 3, 4, 5, 6])}
+                          className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
+                        >
+                          Mon–Sat (6d)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDaysOfWeek([0, 1, 2, 3, 4, 5, 6])}
+                          className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
+                        >
+                          Every day (7d)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Maintenance days of the week">
+                    {WEEKDAYS.map((dayLabel, idx) => {
+                      const picked = daysOfWeek.includes(idx);
+                      return (
+                        <button
+                          key={dayLabel}
+                          type="button"
+                          aria-pressed={picked}
+                          onClick={() => toggleDayOfWeek(idx)}
+                          className={cn(
+                            "min-h-10 min-w-12 rounded-full border px-3 text-sm font-bold transition-colors",
+                            picked ? "border-brand bg-brand-fill text-on-brand" : "border-line bg-tile text-ink-mid hover:bg-grout",
+                          )}
+                        >
+                          {dayLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2.5 text-xs text-ink-soft">
+                    <CalendarCheckIcon className="mr-1 inline size-3.5 text-brand" aria-hidden />
+                    <strong>How weekly escrow works:</strong> {fn} stamps each daily visit in the app. You only confirm once at the end of the week, and you can skip or roll over any day with 24h notice.
+                  </p>
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-tile)] bg-tile p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 accent-[var(--color-brand)]"
+                      checked={autoBackupPro}
+                      onChange={(e) => setAutoBackupPro(e.target.checked)}
+                    />
+                    <span>
+                      <strong className="font-bold text-ink">Automatic 2 km Backup Pro coverage</strong>
+                      <span className="block text-xs text-ink-soft">
+                        If {fn} is ever sick or unavailable on a scheduled day, Siesie can dispatch a verified backup pro near {area || worker.baseArea} covered by your same escrow balance.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
+            </fieldset>
           </section>
 
           <section className="book-step" aria-labelledby="step-where">
@@ -247,6 +424,25 @@ export function BookingRequest() {
             <Field id="book-address" label="Address or landmark" error={show("address")} hint="House number and street, or a landmark your pro can find.">
               {(p) => <input {...p} className="field" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House 14, Lagos Avenue, near the Shell station" autoComplete="street-address" />}
             </Field>
+
+            {/* Time-to-First-Quote Fast Backup Guarantee */}
+            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-brand-edge bg-brand-wash/70 p-4">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-[var(--color-brand)]"
+                checked={autoBackupMatch}
+                onChange={(e) => setAutoBackupMatch(e.target.checked)}
+              />
+              <span className="text-sm">
+                <strong className="inline-flex items-center gap-1.5 font-bold text-ink">
+                  <LightningIcon className="size-4 text-brand" weight="fill" aria-hidden />
+                  Fast-quote guarantee (30-minute backup match)
+                </strong>
+                <span className="mt-0.5 block text-ink-mid">
+                  If {fn} is busy and doesn't reply within 30 minutes, let Siesie share this request with up to 2 other Ghana Card–verified pros near {area || worker.baseArea} so you aren't kept waiting.
+                </span>
+              </span>
+            </label>
           </section>
 
           {/* Desktop submit. On phones the sticky bar below owns this action. */}
@@ -269,9 +465,36 @@ export function BookingRequest() {
             <dl className="book-facts">
               <div><dt>Based in</dt><dd><MapPinIcon className="size-4 text-brand" aria-hidden />{worker.baseArea}{workerDist ? ` · ${workerDist}` : ""}</dd></div>
               <div><dt>Prices</dt><dd className="figure">{priceText(worker)}</dd></div>
+              {frequency !== "once" && (
+                <div>
+                  <dt>Schedule</dt>
+                  <dd className="font-bold text-brand">
+                    {FREQUENCY_META[frequency].short} · {visitsPerCycle} visit{visitsPerCycle === 1 ? "" : "s"}/cycle
+                  </dd>
+                </div>
+              )}
               {title.trim() && <div><dt>Your job</dt><dd>{title.trim()}</dd></div>}
               {when && <div><dt>Preferred</dt><dd>{new Date(`${when}T12:00:00`).toLocaleDateString("en-GH", { weekday: "short", day: "numeric", month: "short" })} · {slot.label.toLowerCase()}</dd></div>}
             </dl>
+          </div>
+
+          {/* Simple Unified Siesie Loyalty & Referral Policy Card */}
+          <div className="book-card border-brand-edge bg-brand-wash/60">
+            <div className="flex items-center gap-2">
+              <SparkleIcon className="size-5 shrink-0 text-brand" weight="fill" aria-hidden />
+              <h2 className="font-display text-base font-bold text-ink">
+                Siesie Loyalty &amp; Referral
+              </h2>
+            </div>
+            <p className="mt-2 text-sm font-bold text-brand">{policy.headline}</p>
+            <ul className="mt-3 flex flex-col gap-2 text-xs text-ink-mid">
+              {policy.perks.map((perk) => (
+                <li key={perk} className="flex items-start gap-1.5">
+                  <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-celadon-deep" weight="fill" aria-hidden />
+                  <span>{perk}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="book-card">

@@ -5,6 +5,7 @@ import { BRAND, DISPUTE_REASONS } from "../../config";
 import { cancelRequest, confirmCompletion, findCustomer, findJob, findWorker, leaveReview, openDispute, recordPayment, refreshSession, useDb, workerStats } from "../../data/store";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
 import { DisputeDialog, JobDetails, Receipt, ReviewForm, Timeline } from "../../components/JobParts";
+import { EscrowWarrantyShieldCard, FastQuoteBackupPanel, PostJobRetentionCard, RecurringScheduleCard } from "../../components/HomeCare";
 import { PaystackCheckout } from "../../components/PaystackCheckout";
 import { Avatar, Button, Dialog, Gallery, LinkButton, Stars, StatusPill, Tile, VerifiedBadge } from "../../components/ui";
 import { MessageLink } from "../../components/MessageLink";
@@ -222,11 +223,17 @@ export function CustomerJob() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start">
         <div className="flex flex-col gap-5">
           {panel}
+          <FastQuoteBackupPanel job={job} />
+          <RecurringScheduleCard job={job} perspective="customer" />
           {job.status !== "declined" && job.status !== "cancelled" && (
             <Tile className="p-5 sm:p-6">
               <JobMoneyTrack job={job} worker={worker} perspective="customer" confirmWindowHours={settings.confirmWindowHours} />
             </Tile>
           )}
+          {job.status !== "declined" && job.status !== "cancelled" && (
+            <EscrowWarrantyShieldCard job={job} />
+          )}
+          <PostJobRetentionCard job={job} />
           <JobDetails job={job} showAddress />
           <Timeline job={job} />
         </div>

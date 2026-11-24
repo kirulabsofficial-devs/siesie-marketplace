@@ -4,7 +4,7 @@ import { BRAND, DISPUTE_REASONS } from "../../config";
 import { findCustomer, findWorker, jobCommissionPct, leaveReview, useDb } from "../../data/store";
 import { MessageLink } from "../../components/MessageLink";
 import { CallButton } from "../../components/CallButton";
-import { CustomerTierTag } from "../../components/HomeCare";
+import { CustomerTierTag, RecurringScheduleCard } from "../../components/HomeCare";
 import { JobDetails, Receipt, ReviewForm, Timeline } from "../../components/JobParts";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
 import { Button, Gallery, PageHeader, Stars, StatusPill, Tile } from "../../components/ui";
@@ -39,6 +39,7 @@ export function WorkerJob() {
           {job.status === "confirmed" && <p className="mt-4 font-bold text-celadon">Your payout of {money(job.payout?.net ?? net)} is queued for admin release.</p>}
           {job.declineReason && <p className="mt-3">Reason: {job.declineReason}</p>}
         </Tile>
+        <RecurringScheduleCard job={job} perspective="worker" />
         {job.completedAt && <Tile flat className="p-5"><h2 className="text-lg font-bold">Work submitted</h2><p className="text-sm text-ink-soft">{dateTime(job.completedAt)}</p><p className="mt-3 whitespace-pre-line">{job.completionNote || "Marked complete."}</p><Gallery className="mt-3" photos={job.completionPhotos ?? []} /></Tile>}
         {job.dispute && <Tile flat className="p-5 ring-2 ring-kiln/30"><h2 className="text-xl font-bold">{job.dispute.resolution ? "Dispute decision" : "Payment on hold"}</h2><p className="mt-3 font-bold">{DISPUTE_REASONS[job.dispute.reason]}</p><p className="mt-2 whitespace-pre-line">{job.dispute.details}</p><Gallery photos={job.dispute.evidence} className="mt-3" />
           {job.dispute.workerResponse && <div className="mt-5 border-t border-grout pt-4"><h3 className="font-bold">Your response</h3><p className="mt-2 whitespace-pre-line">{job.dispute.workerResponse.text}</p><Gallery photos={job.dispute.workerResponse.evidence} className="mt-3" /></div>}

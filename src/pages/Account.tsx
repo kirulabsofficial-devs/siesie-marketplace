@@ -6,7 +6,7 @@ import { findCustomer, liveAccountEmail, refreshSession, signOut, updateAccount,
 import { LIVE_BACKEND } from "../data/runtime";
 import { Button, EmptyState, Field, LinkButton, PageHeader, Tile } from "../components/ui";
 import { ThemeToggle } from "../components/ThemeSwitcher";
-import { CareScheduleSection, HomeTodoSection, TierCard, TrustedProsSection } from "../components/HomeCare";
+import { CareScheduleSection, HomeTodoSection, PropertyMaintenancePassport, ShareProAndReferralCard, TierCard, TrustedProsSection } from "../components/HomeCare";
 import { useToast } from "../components/Toast";
 import { ProfilePhoto } from "../components/ProfilePhoto";
 import { date, phone as formatPhone } from "../lib/format";
@@ -207,9 +207,11 @@ function HomeSections() {
   return (
     <div className="mt-4 grid gap-4">
       <TierCard />
+      <ShareProAndReferralCard />
       <TrustedProsSection />
       <HomeTodoSection />
       <CareScheduleSection />
+      <PropertyMaintenancePassport />
     </div>
   );
 }

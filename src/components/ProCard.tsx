@@ -65,6 +65,11 @@ export function ProCard({ worker, rating, reviews, distanceKm, service: matched,
         </div>
         <p className="pro-card-meta">
           <span><MapPinIcon size={14} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</span>
+          {worker.availableNow && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep" title="Online and responds quickly to new requests">
+              ⚡ Fast reply
+            </span>
+          )}
           <span className="pro-card-rating">
             {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><StarIcon size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
           </span>

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRightIcon, ArrowUpRightIcon, CaretDownIcon, ChatsCircleIcon, CheckIcon, CrosshairIcon, IdentificationCardIcon, LockKeyIcon, MagnifyingGlassIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowUpRightIcon, CaretDownIcon, CheckIcon, CopyIcon, CrosshairIcon, GiftIcon, LockKeyIcon, MagnifyingGlassIcon, MapPinIcon, SealCheckIcon, ShareNetworkIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { ServiceIcon } from "../components/ServiceRail";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import type { EscrowState, ServiceId } from "../data/types";
-import { useDb, workerStats } from "../data/store";
+import { findCustomer, useDb, workerStats } from "../data/store";
 import { SERVICE_PHOTOS } from "../data/serviceData";
 import { Button, FilterChip, LinkButton } from "../components/ui";
 import { ProCard } from "../components/ProCard";
 import { MoneyTrack } from "../components/MoneyTrack";
 import { KenteBand } from "../components/Kente";
+import { useToast } from "../components/Toast";
+import { customerReferralCode } from "../lib/loyaltyPolicy";
 import { detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
 import { readQuery } from "../lib/serviceSearch";
@@ -163,26 +165,66 @@ function HomeHero() {
 }
 
 function SiesieStandard() {
-  const pillars = [
-    { icon: IdentificationCardIcon, title: "Verified people", text: "Every pro's Ghana Card is checked by our team." },
-    { icon: ReceiptIcon, title: "Upfront prices", text: "See starting prices and agree a quote before you pay." },
-    LIVE_BACKEND
-      ? { icon: MapPinIcon, title: "Local to you", text: "Pros who already work in your neighbourhood." }
-      : { icon: ShieldCheckIcon, title: "Escrow protection", text: "Money only moves when the work is done." },
-    { icon: ChatsCircleIcon, title: "Stay connected", text: "Your messages, dates and quote stay together." },
-  ];
+  const toast = useToast();
+  const customer = useDb((d) => (d.session?.role === "customer" ? findCustomer(d, d.session.userId) : undefined));
+  const code = customer ? customerReferralCode(customer) : "SIESIE25";
+  const shareUrl = `${typeof window !== "undefined" ? window.location.origin : "https://siesie.app"}/?ref=${encodeURIComponent(code)}`;
+  const whatsappText = `Book a verified plumber, cleaner, tiler or electrician on Siesie and get GH₵ 25 off your first booking with my link: ${shareUrl}`;
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast(`Referral link copied! Share it to give GH₵ 25 and get GH₵ 25.`);
+    } catch {
+      toast(`Use code ${code} for GH₵ 25 off.`);
+    }
+  };
+
   return (
-    <section className="sf-standard" aria-labelledby="standard-title">
+    <section className="sf-standard" aria-labelledby="loyalty-ad-title">
       <div className="sf-section">
-        <h2 id="standard-title" className="sr-only">The Siesie standard</h2>
-        <ul>
-          {pillars.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} data-reveal style={{ "--i": i } as React.CSSProperties}>
-              <Icon size={26} weight="duotone" className="sf-standard-icon icon-duotone" />
-              <span><strong>{title}</strong><small>{text}</small></span>
-            </li>
-          ))}
-        </ul>
+        <div
+          data-reveal
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] border border-brand-edge bg-brand-wash/75 p-4 sm:p-5"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand">
+              <GiftIcon size={22} weight="fill" aria-hidden />
+            </span>
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-brand">
+                Siesie Loyalty &amp; Referral
+              </p>
+              <h2 id="loyalty-ad-title" className="font-display text-lg font-bold leading-snug text-ink sm:text-xl">
+                Get <span className="figure">GH₵ 25</span> off when you refer a friend or book again.
+              </h2>
+              <p className="mt-1 text-sm text-ink-mid">
+                Refer a friend to give them <span className="figure font-bold">GH₵ 25</span> off their first booking and get <span className="figure font-bold">GH₵ 25</span> off yours—or book twice to get <span className="figure font-bold">GH₵ 25</span> off your next job.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-sm font-bold text-on-brand hover:bg-brand-hover"
+            >
+              <ShareNetworkIcon size={16} weight="bold" aria-hidden />
+              Refer &amp; get GH₵ 25
+            </a>
+            <button
+              type="button"
+              onClick={() => void copyLink()}
+              className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong bg-tile px-3.5 text-sm font-bold text-ink hover:bg-grout"
+            >
+              <CopyIcon size={15} aria-hidden />
+              Copy link
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

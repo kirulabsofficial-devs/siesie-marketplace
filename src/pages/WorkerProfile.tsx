@@ -5,7 +5,7 @@ import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
 import { Avatar, EmptyState, IconButton, Segmented, Stars, Tile } from "../components/ui";
-import { FavoriteButton } from "../components/HomeCare";
+import { FavoriteButton, ShareProAndReferralCard } from "../components/HomeCare";
 import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
 import { PortfolioGallery } from "../components/Lightbox";
 import { SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
@@ -178,6 +178,8 @@ export function WorkerProfile() {
               </div>
             </div>
           </Tile>
+
+          <ShareProAndReferralCard workerId={worker.id} workerName={worker.name} serviceLabel={SERVICES[primary].label} />
 
           <section data-reveal className="profile-section">
             <div className="profile-section-head">

@@ -190,6 +190,34 @@ export interface Review {
   at: string;
 }
 
+export type BookingFrequency = "once" | "daily" | "weekly" | "biweekly" | "monthly";
+
+export interface RecurringVisitLog {
+  id: string;
+  date: string;
+  note: string;
+  at: string;
+  byWorkerId: string;
+}
+
+export interface RecurringSchedule {
+  frequency: BookingFrequency;
+  /** Days of week (0 = Sun .. 6 = Sat) for daily or weekly maintenance schedules. */
+  daysOfWeek: number[];
+  /** Number of visits included in each weekly/monthly escrow cycle (e.g. 5 for Mon–Fri daily maintenance). */
+  visitsPerCycle: number;
+  /** Current escrow billing cycle (1, 2, 3…). */
+  cycleNumber: number;
+  /** Visits logged by the worker during the current escrow cycle. */
+  completedVisits: RecurringVisitLog[];
+  /** ISO dates skipped by the customer (credit automatically rolls over to the next visit). */
+  skippedDates: string[];
+  /** Whether Siesie may dispatch a verified backup pro within 2 km if the primary pro is unavailable on a scheduled day. */
+  autoBackupPro: boolean;
+  /** Whether the recurring plan is currently paused while the customer is away. */
+  paused?: boolean;
+}
+
 export interface Job {
   id: string;
   customerId: string;
@@ -203,7 +231,7 @@ export interface Job {
   preferredDate: string;
   photos: Photo[];
   status: JobStatus;
-  quote?: { amount: number; date: string; note: string; at: string; commissionPct?: number };
+  quote?: { amount: number; date: string; note: string; at: string; commissionPct?: number; originalAmount?: number; loyaltySavingsCedis?: number };
   declineReason?: string;
   payment?: Payment;
   completedAt?: string;
@@ -217,6 +245,12 @@ export interface Job {
   refund?: Refund;
   customerReview?: Review; // customer rating the worker
   workerReview?: Review; // worker rating the customer
+  /** Optional recurring or daily maintenance schedule (weekly escrow tranches + daily visit stamps). */
+  schedule?: RecurringSchedule;
+  /** Time-to-First-Quote protection: share with up to 2 verified backup pros nearby if no reply in 30 mins. */
+  autoBackupMatch?: boolean;
+  /** Set when booked through "Book again" or a repeat loyalty flow. */
+  repeatBooking?: boolean;
   createdAt: string;
   events: JobEvent[];
 }

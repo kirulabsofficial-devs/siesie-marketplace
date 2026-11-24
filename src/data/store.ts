@@ -14,6 +14,7 @@ import type {
   Notice,
   Payment,
   Photo,
+  RecurringSchedule,
   Role,
   ServiceId,
   Settings,
@@ -493,6 +494,9 @@ export interface BookingInput {
   location?: { lat: number; lng: number; area?: string };
   preferredDate: string;
   photos: Photo[];
+  schedule?: RecurringSchedule;
+  autoBackupMatch?: boolean;
+  repeatBooking?: boolean;
 }
 
 export function updateCustomerLocation(customerId: string, input: { area: string; lat?: number; lng?: number }) {
@@ -907,13 +911,185 @@ export function requestBooking(input: BookingInput) {
     }
     if (input.title.trim().length < 4 || input.scope.trim().length < 20 || input.address.trim().length < 4) throw new ActionError("Add a job title, details and address.");
     if (!Number.isFinite(Date.parse(input.preferredDate)) || Date.parse(input.preferredDate) < new Date().setHours(0, 0, 0, 0)) throw new ActionError("Choose today or a later date.");
-    const job: Job = { ...input, ...(cleanLocation ? { location: cleanLocation } : {}), id, status: "requested", createdAt: now(), events: [] };
-    log(job, "customer", "Booking requested");
+    const job: Job = {
+      ...input,
+      ...(cleanLocation ? { location: cleanLocation } : {}),
+      id,
+      status: "requested",
+      createdAt: now(),
+      events: [],
+    };
+    log(
+      job,
+      "customer",
+      input.schedule && input.schedule.frequency !== "once"
+        ? `Booking requested (${input.schedule.frequency} maintenance plan · ${input.schedule.visitsPerCycle} visits/cycle)`
+        : input.repeatBooking
+          ? "Repeat booking requested (Book Again loyalty perk active)"
+          : "Booking requested",
+    );
     d.jobs.push(job);
     const c = findCustomer(d, input.customerId)!;
     notify(d, input.workerId, `New request from ${c.name.split(" ")[0]}: ${input.title}`, id);
   });
   return id;
+}
+
+/**
+ * Worker logs a daily/recurring visit on an in-progress recurring maintenance booking.
+ * Each visit is stamped on the current weekly/monthly escrow cycle so the customer only has to confirm once per cycle.
+ */
+export function logRecurringVisit(jobId: string, note: string) {
+  if (LIVE_BACKEND) return remoteAction("log_recurring_visit", { jobId, note });
+  commit((d) => {
+    const job = mustJob(d, jobId);
+    jobActor(d, job, "worker");
+    guard(job, ["in_progress"], "log a visit");
+    if (!job.schedule || job.schedule.frequency === "once") {
+      throw new ActionError("This booking is a one-time job.");
+    }
+    const cleanNote = note.trim() || "Scheduled maintenance visit completed.";
+    const visitNum = job.schedule.completedVisits.length + 1;
+    const total = job.schedule.visitsPerCycle;
+    job.schedule.completedVisits.push({
+      id: uid("vis"),
+      date: new Date().toISOString().slice(0, 10),
+      note: cleanNote,
+      at: now(),
+      byWorkerId: job.workerId,
+    });
+    log(job, "worker", `Logged visit ${visitNum} of ${total} (Cycle #${job.schedule.cycleNumber}): ${cleanNote}`);
+    const w = findWorker(d, job.workerId)!;
+    notify(
+      d,
+      job.customerId,
+      `${w.name.split(" ")[0]} completed visit ${visitNum} of ${total} on “${job.title}”.`,
+      jobId,
+    );
+  });
+}
+
+/**
+ * Customer skips an upcoming scheduled day on a daily/weekly maintenance plan.
+ * The skipped day's visit credit automatically rolls over within the escrow cycle.
+ */
+export function skipRecurringVisit(jobId: string, dateIso: string) {
+  if (LIVE_BACKEND) return remoteAction("skip_recurring_visit", { jobId, dateIso });
+  commit((d) => {
+    const job = mustJob(d, jobId);
+    jobActor(d, job, "customer");
+    if (!job.schedule || job.schedule.frequency === "once") {
+      throw new ActionError("This booking does not have a recurring schedule.");
+    }
+    if (!job.schedule.skippedDates.includes(dateIso)) {
+      job.schedule.skippedDates.push(dateIso);
+      log(job, "customer", `Skipped scheduled visit on ${dateIso} (escrow visit credit rolled over)`);
+      notify(d, job.workerId, `Customer skipped the visit on ${dateIso} for “${job.title}”. Visit credit rolls over.`, jobId);
+    }
+  });
+}
+
+/** Customer pauses or resumes a recurring maintenance schedule while travelling. */
+export function toggleRecurringPause(jobId: string) {
+  if (LIVE_BACKEND) return remoteAction("toggle_recurring_pause", { jobId });
+  commit((d) => {
+    const job = mustJob(d, jobId);
+    jobActor(d, job, "customer");
+    if (!job.schedule || job.schedule.frequency === "once") {
+      throw new ActionError("This booking does not have a recurring schedule.");
+    }
+    job.schedule.paused = !job.schedule.paused;
+    log(job, "customer", job.schedule.paused ? "Paused recurring maintenance schedule" : "Resumed recurring maintenance schedule");
+    notify(
+      d,
+      job.workerId,
+      job.schedule.paused
+        ? `Customer paused the recurring schedule for “${job.title}”.`
+        : `Customer resumed the recurring schedule for “${job.title}”.`,
+      jobId,
+    );
+  });
+}
+
+/**
+ * 1-Tap Weekly/Monthly Escrow Cycle Renewal: creates the next cycle's booking pre-quoted at the agreed cycle rate
+ * so the customer can fund the next weekly escrow tranche in seconds without waiting for a new quote.
+ */
+export function renewRecurringCycle(jobId: string) {
+  const nextId = `SS-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+  if (LIVE_BACKEND) return remoteAction<string>("renew_recurring_cycle", { jobId, nextId });
+  commit((d) => {
+    const prev = mustJob(d, jobId);
+    jobActor(d, prev, "customer");
+    if (!prev.schedule || prev.schedule.frequency === "once") {
+      throw new ActionError("Only recurring maintenance plans can be renewed as a cycle.");
+    }
+    const nextCycleNum = prev.schedule.cycleNumber + 1;
+    const nextDate = new Date(Date.now() + 86400_000).toISOString();
+    const quoteAmount = prev.quote?.amount ?? prev.payment?.amount ?? 250;
+    const nextSchedule: RecurringSchedule = {
+      ...prev.schedule,
+      cycleNumber: nextCycleNum,
+      completedVisits: [],
+      skippedDates: [],
+      paused: false,
+    };
+    const nextJob: Job = {
+      id: nextId,
+      customerId: prev.customerId,
+      workerId: prev.workerId,
+      service: prev.service,
+      title: `${prev.title.replace(/ · Cycle #\d+$/, "")} · Cycle #${nextCycleNum}`,
+      scope: prev.scope,
+      address: prev.address,
+      area: prev.area,
+      ...(prev.location ? { location: prev.location } : {}),
+      preferredDate: nextDate,
+      photos: prev.photos,
+      status: "quoted",
+      quote: {
+        amount: quoteAmount,
+        date: nextDate,
+        note: `Recurring ${prev.schedule.frequency} maintenance plan (Cycle #${nextCycleNum} · ${prev.schedule.visitsPerCycle} visits). Pay to fund this cycle's escrow.`,
+        at: now(),
+        commissionPct: prev.quote?.commissionPct ?? d.settings.commissionPct,
+      },
+      schedule: nextSchedule,
+      autoBackupMatch: prev.autoBackupMatch,
+      repeatBooking: true,
+      createdAt: now(),
+      events: [],
+    };
+    log(nextJob, "customer", `Renewed recurring maintenance plan for Cycle #${nextCycleNum} at ${money(quoteAmount)}`);
+    d.jobs.push(nextJob);
+    notify(d, prev.workerId, `Customer renewed Cycle #${nextCycleNum} for “${prev.title}”.`, nextId);
+  });
+  return nextId;
+}
+
+/**
+ * Time-to-First-Quote Fast Backup Switch: when a requested pro hasn't sent a quote yet (or is unavailable on a recurring plan),
+ * the customer can switch the request in 1 tap to a verified backup pro covering the same service and area.
+ */
+export function switchJobToBackupWorker(jobId: string, backupWorkerId: string) {
+  if (LIVE_BACKEND) return remoteAction("switch_backup_worker", { jobId, backupWorkerId });
+  commit((d) => {
+    const job = mustJob(d, jobId);
+    jobActor(d, job, "customer");
+    guard(job, ["requested"], "switch to a backup professional");
+    const nextWorker = findWorker(d, backupWorkerId);
+    if (!nextWorker || nextWorker.verification !== "verified" || !nextWorker.services.includes(job.service)) {
+      throw new ActionError("Choose a verified backup professional in this service.");
+    }
+    const oldWorker = findWorker(d, job.workerId);
+    job.workerId = nextWorker.id;
+    log(
+      job,
+      "customer",
+      `Switched request to verified backup pro ${nextWorker.name.split(" ")[0]}${oldWorker ? ` (was waiting on ${oldWorker.name.split(" ")[0]})` : ""}`,
+    );
+    notify(d, nextWorker.id, `Fast-quote backup request: “${job.title}” in ${job.area}. Reply quickly to win the booking!`, jobId);
+  });
 }
 
 /** POST /jobs/:id/cancel — only before money moves. */

@@ -9,7 +9,7 @@ import { firstName, money, timeLeft } from "../../lib/format";
 import { detectLocation, setManualLocation, useGeoState } from "../../lib/geo";
 import { useNow, useTitle } from "../../lib/hooks";
 import { cn } from "../../lib/cn";
-import { NextJobCard } from "../../components/HomeCare";
+import { NextJobCard, TrustedProsStrip } from "../../components/HomeCare";
 
 /** Which tab each booking lives under. "Needs you" sits above the tabs and repeats anything waiting on the customer. */
 const TABS: { id: string; label: string; statuses: JobStatus[]; empty: string }[] = [
@@ -93,6 +93,7 @@ export function CustomerJobs() {
       </div>
 
       <NextJobCard />
+      <TrustedProsStrip />
 
       {jobs.length === 0 ? (
         <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No bookings yet." body="Find a cleaner, tiler, plumber or electrician and send a request. You don't pay anything until you accept their quote." action={<LinkButton to="/search">Find a worker</LinkButton>} />
