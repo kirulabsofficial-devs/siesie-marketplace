@@ -17,7 +17,7 @@ export function ProfilePhoto({ person, subtitle, note, save }: {
   person: { id: string; name: string; avatar?: string };
   subtitle: string;
   /** Who can see the photo, in a sentence. */
-  note: string;
+  note?: string;
   /** Saves the new photo (a data URL), or removes it (null). */
   save: (avatar: string | null) => Promise<unknown>;
 }) {
@@ -94,7 +94,7 @@ export function ProfilePhoto({ person, subtitle, note, save }: {
           </div>
         </div>
       </div>
-      <p id={`${inputId}-hint`} className="mt-4 text-sm text-ink-soft">JPG, PNG or WebP, up to 5 MB. {note}</p>
+      {note && <p id={`${inputId}-hint`} className="mt-3 text-xs text-ink-soft">{note}</p>}
       {error && <p id={`${inputId}-error`} role="alert" className="animate-rise mt-2 text-sm font-bold text-kiln-deep">{error}</p>}
     </Tile>
   );
