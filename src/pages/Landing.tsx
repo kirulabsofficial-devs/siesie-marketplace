@@ -52,9 +52,7 @@ export function Landing() {
           ))}
         </div>
       </section>
-      <FeaturedServices />
       <FeaturedPros />
-      <HowItWorks />
       {!LIVE_BACKEND && <PaymentProtection />}
       <ForPros />
       <Faq />
@@ -99,6 +97,20 @@ function HomeHero() {
     const loc = await detectLocation();
     if (loc) setArea(loc.area);
   };
+  // Only show "Popular:" chips for services that are frequently booked (at least 3 real bookings).
+  const frequentlyBooked = useDb((d) => {
+    const counts = new Map<ServiceId, number>();
+    for (const j of d.jobs) {
+      if (j.status !== "cancelled" && j.status !== "declined") {
+        counts.set(j.service, (counts.get(j.service) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .filter(([, count]) => count >= 3)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([service]) => service);
+  });
   return (
     <section className="home-hero" aria-label="Find help for your home">
       <div className="hero-stage hero-brand on-brand">
@@ -153,12 +165,14 @@ function HomeHero() {
         </form>
         {geoError && <p role="status" className="hero-geo-error">{geoError}</p>}
 
-        <div className="hero-popular">
-          <span>Popular:</span>
-          <Link to="/search?service=cleaning">Deep cleaning</Link>
-          <Link to="/search?service=tiling">Bathroom tiling</Link>
-          <Link to="/search?service=plumbing">Plumbing</Link>
-        </div>
+        {frequentlyBooked.length > 0 && (
+          <div className="hero-popular">
+            <span>Popular:</span>
+            {frequentlyBooked.map((s) => (
+              <Link key={s} to={`/search?service=${s}`}>{SERVICES[s].label}</Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -166,6 +180,7 @@ function HomeHero() {
 
 function SiesieStandard() {
   const toast = useToast();
+  const [more, setMore] = useState(false);
   const customer = useDb((d) => (d.session?.role === "customer" ? findCustomer(d, d.session.userId) : undefined));
   const code = customer ? customerReferralCode(customer) : "SIESIE25";
   const shareUrl = `${typeof window !== "undefined" ? window.location.origin : "https://siesie.app"}/?ref=${encodeURIComponent(code)}`;
@@ -197,11 +212,21 @@ function SiesieStandard() {
                 Siesie Loyalty &amp; Referral
               </p>
               <h2 id="loyalty-ad-title" className="font-display text-lg font-bold leading-snug text-ink sm:text-xl">
-                Get <span className="figure">GH₵ 25</span> off when you refer a friend or book again.
+                Get <span className="figure">GH₵ 25</span> off when you refer a friend or book again.{" "}
+                <button
+                  type="button"
+                  aria-expanded={more}
+                  onClick={() => setMore((v) => !v)}
+                  className="inline-flex items-center font-sans text-sm font-bold text-brand underline underline-offset-4 hover:text-brand-hover"
+                >
+                  {more ? "Show less" : "Read more"}
+                </button>
               </h2>
-              <p className="mt-1 text-sm text-ink-mid">
-                Refer a friend to give them <span className="figure font-bold">GH₵ 25</span> off their first booking and get <span className="figure font-bold">GH₵ 25</span> off yours—or book twice to get <span className="figure font-bold">GH₵ 25</span> off your next job.
-              </p>
+              {more && (
+                <p className="mt-1.5 text-sm text-ink-mid">
+                  Refer a friend to give them <span className="figure font-bold">GH₵ 25</span> off their first booking and get <span className="figure font-bold">GH₵ 25</span> off yours—or book twice to get <span className="figure font-bold">GH₵ 25</span> off your next job.
+                </p>
+              )}
             </div>
           </div>
 
@@ -225,28 +250,6 @@ function SiesieStandard() {
             </button>
           </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function FeaturedServices() {
-  const items = [
-    { service: "cleaning", label: "A fresh start", detail: "Home cleaning", photo: "svc-cleaning", alt: "A professional cleaning a bright living room" },
-    { service: "tiling", label: "A finer finish", detail: "Tiling & finishes", photo: "svc-tiling", alt: "A bathroom finished with carefully laid tiles" },
-    { service: "maintenance", label: "Back to brilliant", detail: "Repairs & maintenance", photo: "svc-maintenance", alt: "A tradesperson repairing a home electrical installation" },
-  ];
-  return (
-    <section className="sf-section featured-services" aria-labelledby="featured-title">
-      <SectionHeading eyebrow="Make room for better" title="Little upgrades. Big smiles." id="featured-title" link={{ to: "/search", label: "Explore services" }} />
-      <div className="featured-grid">
-        {items.map((s, i) => (
-          <Link className="featured-card" key={s.service} to={`/search?service=${s.service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
-            <span className="featured-photo"><img src={SERVICE_PHOTOS[s.photo]} alt={s.alt} loading="lazy" decoding="async" /></span>
-            <span className="featured-copy"><small>{s.detail}</small><strong>{s.label}</strong></span>
-            <span className="featured-go" aria-hidden><ArrowUpRightIcon size={18} /></span>
-          </Link>
-        ))}
       </div>
     </section>
   );
@@ -301,32 +304,6 @@ function FeaturedPros() {
         )}
         {!LIVE_BACKEND && <p className="sf-note">These are sample profiles in this preview.</p>}
       </div>
-    </section>
-  );
-}
-
-function HowItWorks() {
-  const steps = [
-    { title: "Find your person", text: "Explore services, compare profiles and read reviews from real customers. Choose a pro who fits your home." },
-    LIVE_BACKEND
-      ? { title: "Make a plan", text: "Tell them what you need and when. Your pro reviews the request and sends a clear quote." }
-      : { title: "Make a plan", text: "Tell them what you need and when, agree a quote, then secure the booking with Mobile Money or card." },
-    LIVE_BACKEND
-      ? { title: "Stay in touch", text: "Message your pro, ask questions and keep the scope, date and quote together in one place." }
-      : { title: "Enjoy the result", text: "Your pro gets to work. Check the finished job, then confirm so their payment is released." },
-  ];
-  return (
-    <section className="sf-section how-section" id="how-it-works" aria-labelledby="how-title">
-      <SectionHeading eyebrow="Less organising. More living." title="A better home, in three steps." id="how-title" />
-      <ol className="how-grid">
-        {steps.map((step, i) => (
-          <li key={step.title} data-reveal style={{ "--i": i } as React.CSSProperties}>
-            <span className="step-number" aria-hidden>0{i + 1}</span>
-            <h3>{step.title}</h3>
-            <p>{step.text}</p>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
