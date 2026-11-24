@@ -38,7 +38,7 @@ export function Landing() {
       <HomeHero />
       <SiesieStandard />
       <section className="sf-section" id="services" aria-labelledby="services-title">
-        <SectionHeading eyebrow="A little help goes a long way" title="One home. Every service." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
+        <SectionHeading eyebrow="" title="Services." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
         <div className="category-grid">
           {CATEGORIES.map(({ label, service }, i) => (
             <Link key={service} className="category-tile group" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
@@ -284,13 +284,13 @@ function FeaturedPros() {
     <section className="sf-band" aria-labelledby="pros-title">
       <div className="sf-section">
         <SectionHeading
-          eyebrow="Meet your next helping hand"
-          title="Good people. Great work."
+          eyebrow=""
+          title="Find Workers."
           id="pros-title"
-          lead={location ? `Verified professionals near ${location.area}, and across Ghana.` : "Get to know the professionals behind a job well done."}
-          link={{ to: "/search", label: "Meet all professionals" }}
+          lead={location ? `Verified workers near ${location.area}, and across Ghana.` : "Get to know the workers behind a job well done."}
+          link={{ to: "/search", label: "Meet all workers" }}
         />
-        <div className="pro-filters" role="group" aria-label="Filter professionals by service">
+        <div className="pro-filters" role="group" aria-label="Filter workers by service">
           {PRO_FILTERS.map((f) => <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</FilterChip>)}
         </div>
         <div className="pro-grid pro-rail" aria-live="polite">
@@ -298,7 +298,7 @@ function FeaturedPros() {
         </div>
         {!filtered.length && (
           <div className="sf-empty">
-            <p><strong>No verified {filter === "all" ? "professionals" : `${SERVICES[filter].label.toLowerCase()} pros`} yet.</strong> New pros are verified every week.</p>
+            <p><strong>No verified {filter === "all" ? "professionals" : `${SERVICES[filter].label.toLowerCase()} pros`} yet.</strong> New workers are verified every week.</p>
             <button type="button" onClick={() => setFilter("all")}>Show all services</button>
           </div>
         )}
@@ -381,7 +381,7 @@ function ForPros() {
 function Faq() {
   const hours = useDb((d) => d.settings.confirmWindowHours);
   const questions = [
-    { question: "Where can I book a service?", answer: "Siesie connects you with professionals across Accra, Tema and Kumasi. Choose your neighbourhood when you search, or allow location access to see the pros closest to you." },
+    { question: "Where can I book a service?", answer: "Siesie connects you with workers across Accra, Tema and Kumasi. Choose your neighbourhood when you search, or allow location access to see the pros closest to you." },
     { question: "How do I choose the right professional?", answer: "Compare each professional's work, service packages, experience and customer reviews. Verified profiles have passed the Ghana Card identity check. Send a booking request to agree on the scope and final quote." },
     LIVE_BACKEND
       ? { question: "Can I pay through Siesie?", answer: "Yes. Create an account, request a booking, receive a quote, message your professional and pay for the service securely in the app." }
