@@ -38,7 +38,7 @@ export function Landing() {
       <HomeHero />
       <SiesieStandard />
       <section className="sf-section" id="services" aria-labelledby="services-title">
-        <SectionHeading eyebrow="" title="Services." id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
+        <SectionHeading eyebrow="" title="" id="services-title" link={{ to: "/search", label: `All ${SERVICE_IDS.length} services` }} />
         <div className="category-grid">
           {CATEGORIES.map(({ label, service }, i) => (
             <Link key={service} className="category-tile group" to={`/search?service=${service}`} data-reveal style={{ "--i": i } as React.CSSProperties}>
