@@ -258,14 +258,14 @@ a.account-row:hover { background: var(--color-tile-dim); }
 .trusted-meta { font-size: 13px; color: var(--color-ink-soft); }
 .trusted-card .mt-auto { margin-top: 10px; }
 
-.home-section { padding: 20px; }
-@media (min-width: 640px) { .home-section { padding: 24px; } }
-.home-section-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-ink); }
+.home-section { padding: 18px 20px; min-width: 0; max-width: 100%; overflow: hidden; }
+@media (min-width: 640px) { .home-section { padding: 20px 24px; } }
+.home-section-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-ink); }
 /* A home section's title row that folds it open and shut, with a summary while folded. */
-.home-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: -8px 0; padding: 0; border-radius: 10px; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+.home-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 44px; margin: -8px 0; padding: 0; border-radius: 10px; text-align: left; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
 .home-fold:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; }
-.home-fold-name { flex: 1 0 auto; }
-.home-fold-summary { flex: 0 1 auto; min-width: 0; overflow: hidden; font-family: var(--font-sans); font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--color-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.home-fold-name { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-fold-summary { flex: 0 0 auto; max-width: 45%; overflow: hidden; font-family: var(--font-sans); font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--color-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
 .home-fold-caret { flex-shrink: 0; color: var(--color-ink-soft); transition: transform var(--dur-quick) var(--ease-swift); }
 .home-fold[aria-expanded="true"] .home-fold-caret { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .home-fold-caret { transition: none; } }

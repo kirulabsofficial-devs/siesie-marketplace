@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CalendarCheckIcon, CrosshairIcon, LightningIcon, LockIcon, MapPinIcon, RepeatIcon, SealCheckIcon, ShieldCheckIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CrosshairIcon, LockIcon, MapPinIcon, RepeatIcon, SealCheckIcon, ShieldCheckIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { BookingFrequency, Photo, RecurringSchedule, ServiceId } from "../data/types";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, requestBooking, useDb, workerStats } from "../data/store";
@@ -287,13 +287,10 @@ export function BookingRequest() {
               <legend className="px-1 text-sm font-bold text-ink">
                 <span className="inline-flex items-center gap-1.5">
                   <RepeatIcon className="size-4 text-brand" aria-hidden />
-                  Frequency &amp; recurring maintenance
+                  How often?
                 </span>
               </legend>
-              <p className="mt-1 text-sm text-ink-soft">
-                Need daily upkeep or regular visits? Choose a recurring plan to bundle visits into a single weekly escrow cycle—confirm once a week instead of every day.
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {(Object.keys(FREQUENCY_META) as BookingFrequency[]).map((freq) => {
                   const meta = FREQUENCY_META[freq];
                   const active = frequency === freq;
@@ -301,7 +298,7 @@ export function BookingRequest() {
                     <label
                       key={freq}
                       className={cn(
-                        "flex cursor-pointer flex-col justify-between rounded-[var(--radius-tile)] border p-3 transition-colors",
+                        "flex cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-tile)] border p-3 transition-colors",
                         active ? "border-brand bg-brand-wash text-ink shadow-[inset_0_0_0_1px_var(--color-brand)]" : "border-line bg-tile hover:border-ink-faint",
                       )}
                     >
@@ -316,15 +313,12 @@ export function BookingRequest() {
                           if (freq === "weekly") setDaysOfWeek([1, 4]);
                         }}
                       />
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-[0.9375rem] font-bold">{meta.short}</strong>
-                        {meta.badge && (
-                          <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep">
-                            {meta.badge}
-                          </span>
-                        )}
-                      </div>
-                      <small className="mt-1 text-xs text-ink-soft">{meta.cycleLabel}</small>
+                      <strong className="text-[0.9375rem] font-bold">{meta.short}</strong>
+                      {meta.badge && (
+                        <span className="rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep">
+                          {meta.badge}
+                        </span>
+                      )}
                     </label>
                   );
                 })}
@@ -334,7 +328,7 @@ export function BookingRequest() {
                 <div className="mt-4 border-t border-line pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-bold text-ink">
-                      Which days of the week? ({visitsPerCycle} visit{visitsPerCycle === 1 ? "" : "s"}/week)
+                      Days ({visitsPerCycle}/week)
                     </span>
                     {frequency === "daily" && (
                       <div className="flex gap-1.5">
@@ -343,21 +337,21 @@ export function BookingRequest() {
                           onClick={() => setDaysOfWeek([1, 2, 3, 4, 5])}
                           className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
                         >
-                          Mon–Fri (5d)
+                          Mon–Fri
                         </button>
                         <button
                           type="button"
                           onClick={() => setDaysOfWeek([1, 2, 3, 4, 5, 6])}
                           className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
                         >
-                          Mon–Sat (6d)
+                          Mon–Sat
                         </button>
                         <button
                           type="button"
                           onClick={() => setDaysOfWeek([0, 1, 2, 3, 4, 5, 6])}
                           className="rounded-full bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid hover:bg-grout-deep"
                         >
-                          Every day (7d)
+                          Every day
                         </button>
                       </div>
                     )}
@@ -381,22 +375,15 @@ export function BookingRequest() {
                       );
                     })}
                   </div>
-                  <p className="mt-2.5 text-xs text-ink-soft">
-                    <CalendarCheckIcon className="mr-1 inline size-3.5 text-brand" aria-hidden />
-                    <strong>How weekly escrow works:</strong> {fn} stamps each daily visit in the app. You only confirm once at the end of the week, and you can skip or roll over any day with 24h notice.
-                  </p>
-                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-tile)] bg-tile p-3 text-sm">
+                  <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-tile)] bg-tile p-3 text-sm">
                     <input
                       type="checkbox"
-                      className="mt-1 size-4 accent-[var(--color-brand)]"
+                      className="size-4 accent-[var(--color-brand)]"
                       checked={autoBackupPro}
                       onChange={(e) => setAutoBackupPro(e.target.checked)}
                     />
-                    <span>
-                      <strong className="font-bold text-ink">Automatic 2 km Backup Pro coverage</strong>
-                      <span className="block text-xs text-ink-soft">
-                        If {fn} is ever sick or unavailable on a scheduled day, Siesie can dispatch a verified backup pro near {area || worker.baseArea} covered by your same escrow balance.
-                      </span>
+                    <span className="font-semibold text-ink">
+                      Send a backup pro if {fn} is unavailable on a scheduled day
                     </span>
                   </label>
                 </div>
@@ -426,21 +413,15 @@ export function BookingRequest() {
             </Field>
 
             {/* Time-to-First-Quote Fast Backup Guarantee */}
-            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-brand-edge bg-brand-wash/70 p-4">
+            <label className="mt-2 flex cursor-pointer items-center gap-3 rounded-[var(--radius-card)] border border-brand-edge bg-brand-wash/70 p-3.5 text-sm">
               <input
                 type="checkbox"
-                className="mt-1 size-4 accent-[var(--color-brand)]"
+                className="size-4 accent-[var(--color-brand)]"
                 checked={autoBackupMatch}
                 onChange={(e) => setAutoBackupMatch(e.target.checked)}
               />
-              <span className="text-sm">
-                <strong className="inline-flex items-center gap-1.5 font-bold text-ink">
-                  <LightningIcon className="size-4 text-brand" weight="fill" aria-hidden />
-                  Fast-quote guarantee (30-minute backup match)
-                </strong>
-                <span className="mt-0.5 block text-ink-mid">
-                  If {fn} is busy and doesn't reply within 30 minutes, let Siesie share this request with up to 2 other Ghana Card–verified pros near {area || worker.baseArea} so you aren't kept waiting.
-                </span>
+              <span className="font-semibold text-ink">
+                Share with a backup pro if {fn} doesn't reply in 30 mins
               </span>
             </label>
           </section>
