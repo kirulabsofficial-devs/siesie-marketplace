@@ -209,10 +209,10 @@ function SiesieStandard() {
             </span>
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-brand">
-                Siesie Loyalty &amp; Referral
+                Siesie Rewards
               </p>
               <h2 id="loyalty-ad-title" className="font-display text-lg font-bold leading-snug text-ink sm:text-xl">
-                Get <span className="figure">GH₵ 25</span> off when you refer a friend or book again.{" "}
+                Get <span className="figure">GH₵ 25</span> off!{" "}
                 <button
                   type="button"
                   aria-expanded={more}
@@ -238,7 +238,7 @@ function SiesieStandard() {
               className="press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-sm font-bold text-on-brand hover:bg-brand-hover"
             >
               <ShareNetworkIcon size={16} weight="bold" aria-hidden />
-              Refer &amp; get GH₵ 25
+              Refer
             </a>
             <button
               type="button"
