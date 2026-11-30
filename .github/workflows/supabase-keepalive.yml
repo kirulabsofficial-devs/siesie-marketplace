@@ -1,0 +1,23 @@
+name: Supabase Keep-Alive
+
+# Prevents the free-tier Supabase project from pausing after 7 days of database inactivity.
+# Runs every 3 days at 08:00 UTC and can also be triggered manually from the Actions tab.
+on:
+  schedule:
+    - cron: '0 8 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Query Postgres to prevent pause
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Supabase Postgres keep-alive
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run supabase:keepalive

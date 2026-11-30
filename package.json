@@ -32,7 +32,8 @@
     "email:preview": "node scripts/preview-emails.mjs --shots",
     "email:auth": "node scripts/build-auth-emails.mjs",
     "test:auth": "node --test tests/auth-security.test.mjs",
-    "supabase:auth": "node --env-file=.env scripts/supabase-auth-hardening.mjs"
+    "supabase:auth": "node --env-file=.env scripts/supabase-auth-hardening.mjs",
+    "supabase:keepalive": "node scripts/supabase-keepalive.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",
