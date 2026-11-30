@@ -127,6 +127,7 @@ export function diditConfig(): DiditConfig {
   return {
     apiKey: apiKey.trim(),
     workflowId: Deno.env.get("DIDIT_WORKFLOW_ID")?.trim() || undefined,
+    webhookSecret: Deno.env.get("DIDIT_WEBHOOK_SECRET")?.trim() || undefined,
   };
 }
 

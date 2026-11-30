@@ -1,5 +1,5 @@
-import { createDiditSession, DiditError, verifyDiditSession } from "../_shared/didit.ts";
-import { alertConfig, alertDeps, allowedNow, browserHeaders, diditConfig, diditDeps, failure, mailConfig, mailDeps, readJson, userFrom } from "../_shared/edge.ts";
+import { createDiditSession, DiditError, diditSignatureValid, verifyDiditSession } from "../_shared/didit.ts";
+import { alertConfig, alertDeps, allowedNow, browserHeaders, DbError, diditConfig, diditDeps, failure, mailConfig, mailDeps, userFrom } from "../_shared/edge.ts";
 import { sendAdminAlerts } from "../_shared/alerts.ts";
 import { flushEmails } from "../_shared/mail/outbox.ts";
 
@@ -21,18 +21,39 @@ Deno.serve(async (req: Request) => {
     const config = diditConfig();
     const deps = diditDeps();
     const user = await userFrom(req);
-    const body = await readJson(req, 50_000);
+    const raw = await req.text();
+    if (raw.length > 50_000) throw new DbError("Request is too large.", false);
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(raw || "{}");
+      body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      throw new DbError("Send a JSON request.", false);
+    }
 
     // Webhook call from Didit (no browser user session, or explicit webhook payload with session_id)
     if (!user && typeof body.session_id === "string") {
-      const result = await verifyDiditSession(deps, config, { sessionId: body.session_id });
+      if (config.webhookSecret) {
+        const sig = req.headers.get("x-signature") ?? req.headers.get("x-didit-signature");
+        if (!(await diditSignatureValid(config.webhookSecret, raw, sig))) {
+          return Response.json({ error: "Invalid webhook signature." }, { status: 401 });
+        }
+      }
+      const cleanSessionId = body.session_id.trim();
+      if (!/^[A-Za-z0-9-]{8,100}$/.test(cleanSessionId)) {
+        return Response.json({ error: "Invalid verification session ID." }, { status: 400 });
+      }
+      if (!(await allowedNow(`didit-webhook:${cleanSessionId}`, 10))) {
+        return Response.json({ ok: true, throttled: true }, { status: 200 });
+      }
+      const result = await verifyDiditSession(deps, config, { sessionId: cleanSessionId });
       if (result.verification === "verified" || result.verification === "rejected") {
         await Promise.allSettled([
           flushEmails(mailDeps(), mailConfig()),
           sendAdminAlerts(alertDeps(), alertConfig()),
         ]);
       }
-      return Response.json({ ok: true, ...result }, { status: 200 });
+      return Response.json({ ok: true, verification: result.verification, diditStatus: result.diditStatus }, { status: 200 });
     }
 
     if (!allowed) return reply(403, { error: "Origin is not allowed." });

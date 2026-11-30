@@ -80,7 +80,7 @@ export async function sendViaResend(
         from: msg.from,
         to: [msg.to],
         ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
-        subject: msg.subject,
+        subject: msg.subject.replace(/[\r\n]+/g, " ").trim(),
         html: msg.html,
         text: msg.text,
         tags: [{ name: "kind", value: msg.tag }],

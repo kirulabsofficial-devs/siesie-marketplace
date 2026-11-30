@@ -14,6 +14,22 @@ export const DIDIT_BASE_URL = "https://verification.didit.me";
 export interface DiditConfig {
   apiKey: string;
   workflowId?: string;
+  webhookSecret?: string;
+}
+
+/** Validates Didit's X-Signature HMAC-SHA256 webhook header in constant time when a webhook secret is configured. */
+export async function diditSignatureValid(secret: string, rawBody: string, signature: string | null): Promise<boolean> {
+  if (!signature) return false;
+  const clean = signature.trim().replace(/^sha256=/i, "");
+  if (!/^[0-9a-f]{64}$/i.test(clean)) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody)));
+  const expected = Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
+  const given = clean.toLowerCase();
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
 }
 
 export interface DiditDeps {
@@ -203,7 +219,7 @@ export async function verifyDiditSession(
   }
 
   const vendorWorkerId = decision.vendor_data?.trim() || undefined;
-  if (input.expectedWorkerId && vendorWorkerId && vendorWorkerId !== input.expectedWorkerId) {
+  if (input.expectedWorkerId && (!vendorWorkerId || vendorWorkerId !== input.expectedWorkerId)) {
     throw new DiditError("This verification session belongs to another account.", 403);
   }
 

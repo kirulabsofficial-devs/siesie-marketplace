@@ -492,6 +492,9 @@ try {
   const adminView = await snapshot('admin');
   assert.equal(adminView.session.access, true); assert.equal(adminView.mode, 'waitlist'); assert.ok(adminView.jobs.length > 0, 'Admins keep the whole app');
   await assert.rejects(action('customer', 'request_booking', { ...booking, id: 'SS-WAITLIST01-0001' }), /private preview/, 'No booking without early access');
+  await assert.rejects(chat('customer', '/contacts'), /private preview/, 'No chat contact enumeration without early access (CBH-02)');
+  await assert.rejects(home('customer', 'save_pro', { workerId: ids.worker, saved: true }), /private preview/, 'No home-care mutations without early access (CBH-02)');
+  await assert.rejects(profile('customer', { area: 'Osu' }), /private preview/, 'No profile updates without early access (CBH-02)');
   await platform('admin', 'set_access', { userId: ids.customer, access: true });
   assert.equal((await snapshot('customer')).session.access, true, 'Early access opens the app');
   assert.ok((await snapshot('customer')).jobs.length > 0);
@@ -529,6 +532,7 @@ try {
   await assert.rejects(join({ ...entry, clientId: 'wl-8', email: 'r@example.com', phone: '0201112225', city: 'Lagos' }, '10.0.0.9'), /where you are/);
   assert.deepEqual(await join({ ...entry, clientId: 'wl-9', name: 'Kojo Mensah', email: 'kojo@example.com', phone: '0551234567', role: 'provider', services: ['tiling'], experienceYears: '7', answer: '' }, '10.0.0.10'), { status: 'joined' });
   await assert.rejects(join({ ...entry, clientId: 'wl-10', email: 's@example.com', phone: '0201112226' }, '10.0.0.10'), /One moment/, 'One sign-up every few seconds from one address');
+  await assert.rejects(join({ ...entry, clientId: 'wl-10b', email: 'spoof@example.com', phone: '0201112227' }, '198.51.100.99, 10.0.0.10'), /One moment/, 'Prepending a fake X-Forwarded-For IP cannot bypass the throttle (CBH-03)');
   await assert.rejects(as('customer', 'select * from public.siesie_waitlist'), /permission denied/);
   await assert.rejects(as(null, 'select * from public.siesie_waitlist'), /permission denied/);
   await assert.rejects(platform('customer', 'waitlist'), /Admin access/);
