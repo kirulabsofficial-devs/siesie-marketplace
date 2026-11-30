@@ -1,0 +1,11 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: Siesie Documentation
+  structure:
+    - type: space
+      key: siesie-docs
+      title: Siesie Documentation
+      path: docs
+      default: true
+      content:
+        directory: /docs
