@@ -1,0 +1,17 @@
+# Table of contents
+
+* [Introduction to Siesie](README.md)
+* [The Story Behind Siesie](the-story-behind-siesie.md)
+* [What Is the Problem](what-is-the-problem.md)
+* [Who Does It Affect](who-does-it-affect.md)
+* [What Is Our Solution](what-is-our-solution.md)
+* [How Does It Work](how-does-it-work.md)
+* [How the Tech Works](how-the-tech-works.md)
+* [Who Is Our Targeted Audience](who-is-our-targeted-audience.md)
+* [Our Validation & Traction](our-validation-and-traction.md)
+* [How To Get Started](how-to-get-started.md)
+* [Our Neighbourhood Guild Model](our-neighbourhood-guild-model.md)
+* [Our Expansion Plans](our-expansion-plans.md)
+* [About the Founders](about-the-founders.md)
+* [What Siesie Is Not!!!](what-siesie-is-not.md)
+* [Connect With Us](connect-with-us.md)
