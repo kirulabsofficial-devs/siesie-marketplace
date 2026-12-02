@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { CheckCircleIcon, DeviceMobileIcon, DesktopTowerIcon, DownloadSimpleIcon, ExportIcon, PlusSquareIcon, SparkleIcon, XIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, XIcon } from "@phosphor-icons/react";
 import { BRAND } from "../config";
-import { KenteBand } from "./Kente";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -144,156 +143,113 @@ export function PwaInstallPrompt() {
   return (
     <aside
       aria-label={`Install ${BRAND.name} web app`}
-      className="pwa-popup-enter fixed right-3 bottom-20 left-3 z-50 mx-auto max-w-md sm:right-5 sm:bottom-5 sm:left-auto sm:mx-0 sm:w-[23.5rem]"
+      className="pwa-popup-enter fixed right-3 bottom-20 left-3 z-50 mx-auto max-w-sm sm:right-5 sm:bottom-5 sm:left-auto sm:mx-0 sm:w-[21.5rem]"
     >
-      <div className="overflow-hidden rounded-[var(--radius-card)] border border-brand-edge bg-tile text-ink shadow-[var(--shadow-lift)] ring-1 ring-black/5">
-        <KenteBand className="h-2 w-full" />
-
-        <div className="p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="pwa-icon-float relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-grout-deep bg-white shadow-[var(--shadow-flush)]">
-                <img src="/icon-192.png" alt={`${BRAND.name} app icon`} className="size-10 object-contain" />
-              </div>
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-wash px-2.5 py-0.5 text-[11px] font-extrabold text-brand">
-                  <SparkleIcon weight="fill" className="size-3" aria-hidden />
-                  Highly recommended
-                </span>
-                <h2 className="display-narrow mt-1 text-base leading-snug text-ink">
-                  {isMobile ? `Add ${BRAND.name} to Home Screen` : `Install ${BRAND.name} Web App`}
-                </h2>
-              </div>
+      <div className="rounded-2xl border border-line bg-tile p-4 text-ink shadow-[var(--shadow-lift)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-white">
+              <img src="/icon-192.png" alt={`${BRAND.name} app icon`} className="size-8 object-contain" />
             </div>
-
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Dismiss install recommendation"
-              className="press -mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-grout hover:text-ink"
-            >
-              <XIcon className="size-4" aria-hidden />
-            </button>
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-soft">
+                <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+                Recommended
+              </span>
+              <h2 className="mt-0.5 text-sm font-bold leading-snug text-ink">
+                {isMobile ? `Add ${BRAND.name} to Home Screen` : `Install ${BRAND.name}`}
+              </h2>
+            </div>
           </div>
 
-          {installed ? (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-celadon-wash px-3.5 py-2.5 text-xs font-bold text-celadon-deep">
-              <CheckCircleIcon weight="fill" className="size-4 shrink-0" aria-hidden />
-              <span>{BRAND.name} is installed on your device!</span>
-            </div>
-          ) : (
-            <>
-              <p className="mt-2.5 text-xs leading-relaxed text-ink-soft">
-                {platform === "ios"
-                  ? "Launch Siesie full-screen from your iPhone or iPad Home Screen for 1-tap booking & instant job updates."
-                  : platform === "android"
-                    ? "Install the Siesie app on your phone for 1-tap access, faster loading & real-time booking updates."
-                    : "Add Siesie to your desktop or dock for instant 1-click access and a distraction-free app window."}
-              </p>
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Dismiss install prompt"
+            className="press -mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-grout hover:text-ink"
+          >
+            <XIcon className="size-4" aria-hidden />
+          </button>
+        </div>
 
-              {showSteps && (
-                <div className="mt-3.5 rounded-xl border border-grout-deep bg-grout/70 p-3 text-xs text-ink-mid">
-                  {platform === "ios" ? (
-                    <ol className="flex flex-col gap-2">
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">1</span>
-                        <span>
-                          Tap the <strong className="text-ink">Share</strong> button{" "}
-                          <ExportIcon className="inline size-3.5 text-brand" aria-hidden /> in Safari&apos;s bar.
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">2</span>
-                        <span>
-                          Choose <strong className="text-ink">Add to Home Screen</strong>{" "}
-                          <PlusSquareIcon className="inline size-3.5 text-brand" aria-hidden />.
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">3</span>
-                        <span>
-                          Tap <strong className="text-ink">Add</strong> in the top corner.
-                        </span>
-                      </li>
-                    </ol>
-                  ) : platform === "android" ? (
-                    <ol className="flex flex-col gap-2">
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">1</span>
-                        <span>
-                          Tap your browser menu <strong className="text-ink">⋮</strong> in the top corner.
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">2</span>
-                        <span>
-                          Tap <strong className="text-ink">Add to Home screen</strong> or <strong className="text-ink">Install app</strong>.
-                        </span>
-                      </li>
-                    </ol>
-                  ) : (
-                    <ol className="flex flex-col gap-2">
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">1</span>
-                        <span>
-                          Click the <strong className="text-ink">Install</strong> icon in your browser&apos;s address bar (or menu <strong className="text-ink">⋮</strong>).
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-fill text-[11px] font-bold text-white">2</span>
-                        <span>
-                          Select <strong className="text-ink">Install Siesie</strong> or <strong className="text-ink">Add to Dock</strong>.
-                        </span>
-                      </li>
-                    </ol>
-                  )}
-                </div>
-              )}
+        {installed ? (
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-celadon-wash px-3 py-2 text-xs font-semibold text-celadon-deep">
+            <CheckCircleIcon weight="fill" className="size-4 shrink-0" aria-hidden />
+            <span>{BRAND.name} is installed on your device.</span>
+          </div>
+        ) : (
+          <>
+            <p className="mt-2.5 text-xs leading-relaxed text-ink-soft">
+              {isMobile
+                ? "Open Siesie from your home screen for faster booking."
+                : "Open Siesie in its own window from your desktop."}
+            </p>
 
-              <div className="mt-3.5 flex items-center gap-2">
-                {!showSteps ? (
-                  <button
-                    type="button"
-                    onClick={handlePrimaryAction}
-                    className="press inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-brand-fill px-4 text-xs font-extrabold text-white shadow-[var(--shadow-brand)] transition-colors hover:bg-brand-hover"
-                  >
-                    {isMobile ? (
-                      <DeviceMobileIcon weight="bold" className="size-4" aria-hidden />
-                    ) : (
-                      <DesktopTowerIcon weight="bold" className="size-4" aria-hidden />
-                    )}
-                    <span>
-                      {deferredPrompt
-                        ? isMobile
-                          ? "Add to Home Screen"
-                          : "Install Web App"
-                        : isMobile
-                          ? "Add to Home Screen"
-                          : "Install Web App"}
-                    </span>
-                    <DownloadSimpleIcon weight="bold" className="size-3.5" aria-hidden />
-                  </button>
+            {showSteps && (
+              <div className="mt-3 rounded-xl border border-line bg-canvas p-3 text-xs leading-relaxed text-ink-mid">
+                {platform === "ios" ? (
+                  <ol className="list-decimal space-y-1.5 pl-4">
+                    <li>
+                      Tap <strong className="text-ink">Share</strong> in Safari&apos;s toolbar.
+                    </li>
+                    <li>
+                      Choose <strong className="text-ink">Add to Home Screen</strong>.
+                    </li>
+                    <li>
+                      Tap <strong className="text-ink">Add</strong>.
+                    </li>
+                  </ol>
+                ) : platform === "android" ? (
+                  <ol className="list-decimal space-y-1.5 pl-4">
+                    <li>
+                      Tap the browser menu (<strong className="text-ink">⋮</strong>) in the top corner.
+                    </li>
+                    <li>
+                      Tap <strong className="text-ink">Add to Home screen</strong> or <strong className="text-ink">Install app</strong>.
+                    </li>
+                  </ol>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={dismiss}
-                    className="press inline-flex min-h-10 flex-1 items-center justify-center rounded-full bg-brand-fill px-4 text-xs font-extrabold text-white shadow-[var(--shadow-brand)] hover:bg-brand-hover"
-                  >
-                    Got it
-                  </button>
+                  <ol className="list-decimal space-y-1.5 pl-4">
+                    <li>
+                      Click the <strong className="text-ink">Install</strong> icon in your address bar (or menu <strong className="text-ink">⋮</strong>).
+                    </li>
+                    <li>
+                      Select <strong className="text-ink">Install Siesie</strong> or <strong className="text-ink">Add to Dock</strong>.
+                    </li>
+                  </ol>
                 )}
+              </div>
+            )}
 
+            <div className="mt-3.5 flex items-center gap-2">
+              {!showSteps ? (
+                <button
+                  type="button"
+                  onClick={handlePrimaryAction}
+                  className="press inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-brand-fill px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+                >
+                  {isMobile ? "Add to Home Screen" : "Install"}
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={dismiss}
-                  className="press inline-flex min-h-10 items-center justify-center rounded-full border border-line-strong bg-tile px-3.5 text-xs font-bold text-ink-soft hover:bg-grout hover:text-ink"
+                  className="press inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-brand-fill px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
                 >
-                  Later
+                  Done
                 </button>
-              </div>
-            </>
-          )}
-        </div>
+              )}
+
+              <button
+                type="button"
+                onClick={dismiss}
+                className="press inline-flex min-h-9 items-center justify-center rounded-xl px-3 text-xs font-semibold text-ink-soft transition-colors hover:bg-grout hover:text-ink"
+              >
+                Later
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </aside>
   );
