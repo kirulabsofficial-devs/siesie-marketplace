@@ -53,6 +53,7 @@ export function WorkerJoin() {
           }
         } catch (e) {
           toast((e as Error).message, "error");
+          throw e;
         }
       }}
     />

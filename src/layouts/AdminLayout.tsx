@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { ArrowSquareOutIcon, BroadcastIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, BroadcastIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UserPlusIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
 import { SiteFooter } from "../components/SiteFooter";
 import { ThemeToggle } from "../components/ThemeSwitcher";
-import { getDb, signOut, useDb } from "../data/store";
+import { getDb, refreshSession, signOut, useDb } from "../data/store";
 import { cn } from "../lib/cn";
 import type { Notice } from "../data/types";
 
@@ -45,6 +45,7 @@ export function AdminLayout() {
   useEffect(() => {
     setOpen(false);
     window.scrollTo(0, 0);
+    void refreshSession();
   }, [pathname]);
 
   const groups: { title: string; items: Item[] }[] = [
@@ -61,6 +62,7 @@ export function AdminLayout() {
     {
       title: "Records",
       items: [
+        { to: "/admin/signups", label: "Sign-ups", icon: UserPlusIcon },
         { to: "/admin/bookings", label: "Bookings", icon: CalendarCheckIcon },
         { to: "/admin/professionals", label: "Professionals", icon: HardHatIcon },
         { to: "/admin/customers", label: "Customers", icon: UsersIcon },

@@ -1,9 +1,50 @@
 import { Link } from "react-router";
-import type { Job } from "../../data/types";
+import type { Db, Job } from "../../data/types";
 import { findCustomer, findWorker, useDb } from "../../data/store";
 import { Gallery, StatCard, StatusPill, Tile } from "../../components/ui";
 import { DISPUTE_REASONS } from "../../config";
 import { dateTime, money } from "../../lib/format";
+import { normalizeDocNumber, normalizeEmail, normalizeName, normalizePayoutKey, normalizePhone } from "../../lib/validation";
+
+export function findDuplicateMatches(db: Db, accountId: string): string[] {
+  const targetWorker = db.workers.find((w) => w.id === accountId);
+  const targetCustomer = db.customers.find((c) => c.id === accountId);
+  const target = targetWorker ?? targetCustomer;
+  if (!target) return [];
+
+  const warnings: string[] = [];
+  const phoneKey = normalizePhone(target.phone);
+  const emailKey = target.email ? normalizeEmail(target.email) : "";
+  const docKey = targetWorker ? normalizeDocNumber(targetWorker.ghanaCard?.number) : "";
+  const payoutKey = targetWorker ? normalizePayoutKey(targetWorker.payout) : "";
+  const nameKey = normalizeName(target.name);
+
+  const others = [
+    ...db.customers.filter((c) => c.id !== accountId).map((c) => ({ kind: "customer", ...c, worker: undefined as typeof targetWorker })),
+    ...db.workers.filter((w) => w.id !== accountId).map((w) => ({ kind: "professional", ...w, worker: w })),
+  ];
+
+  for (const other of others) {
+    if (phoneKey && normalizePhone(other.phone) === phoneKey) {
+      warnings.push(`Same phone number as ${other.name} (${other.kind})`);
+    }
+    if (emailKey && other.email && normalizeEmail(other.email) === emailKey) {
+      warnings.push(`Same email address as ${other.name} (${other.kind})`);
+    }
+    if (other.worker) {
+      if (docKey && normalizeDocNumber(other.worker.ghanaCard?.number) === docKey) {
+        warnings.push(`Same Ghana Card / ID as ${other.name}`);
+      }
+      if (payoutKey && normalizePayoutKey(other.worker.payout) === payoutKey) {
+        warnings.push(`Same payout account as ${other.name}`);
+      }
+      if (targetWorker && nameKey && normalizeName(other.name) === nameKey) {
+        warnings.push(`Same full name as ${other.name}`);
+      }
+    }
+  }
+  return warnings;
+}
 
 export interface MetricItem {
   label: string;

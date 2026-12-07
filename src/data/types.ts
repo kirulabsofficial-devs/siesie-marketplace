@@ -62,6 +62,7 @@ export interface Worker {
   id: string;
   name: string;
   phone: string;
+  email?: string;
   services: ServiceId[];
   baseArea: string;
   areas: string[];

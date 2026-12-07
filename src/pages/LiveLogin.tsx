@@ -4,10 +4,12 @@ import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, Identifica
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
 import { claimWorkerRole, getDb, refreshSession, signOut, useDb } from "../data/store";
+import { checkLiveSignup } from "../data/supabaseStore";
 import { PRIVATE_PREVIEW_MESSAGE, setPlatformNotice, useAppMode } from "../data/platform";
 import { Button, Field, Tile } from "../components/ui";
 import { KenteBand } from "../components/Kente";
 import { detectLocation, useGeoState } from "../lib/geo";
+import { normalizePhone } from "../lib/validation";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
 import {
@@ -246,7 +248,7 @@ export function LiveLogin() {
       if (problem) { setError(problem); return; }
     }
     const fullName = cleanName(name);
-    const mobile = phone.replace(/\D/g, "").replace(/^233/, "0");
+    const mobile = normalizePhone(phone);
     if (mode === "signup" && (fullName.length < 2 || !AREAS.includes(area) || !/^0[235]\d{8}$/.test(mobile))) { setError("Add your name, area and a valid Ghana mobile number."); return; }
     setBusy(true);
     try {
@@ -270,6 +272,10 @@ export function LiveLogin() {
         const result = await client.auth.updateUser({ password });
         if (result.error) throw result.error;
       } else if (mode === "signup") {
+        if (!team) {
+          const check = await checkLiveSignup({ email: address, phone: mobile });
+          if (!check.ok) throw new Shown(check.message || "An account with these details already exists. Log in instead.");
+        }
         const result = await client.auth.signUp({
           email: address, password, options: {
             emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
@@ -277,7 +283,14 @@ export function LiveLogin() {
           }
         });
         // During the waitlist the database refuses sign-ups it wasn't told to expect.
-        if (result.error) throw team && /database error saving new user|private preview/i.test(result.error.message) ? new Shown(PRIVATE_PREVIEW_MESSAGE) : result.error;
+        if (result.error) {
+          if (team && /database error saving new user|private preview/i.test(result.error.message)) throw new Shown(PRIVATE_PREVIEW_MESSAGE);
+          if (!team && /database error saving new user/i.test(result.error.message)) throw new Shown("An account with this email or phone number already exists. Log in instead.");
+          throw result.error;
+        }
+        if (!team && result.data.user && Array.isArray(result.data.user.identities) && result.data.user.identities.length === 0) {
+          throw new Shown("This email address is already registered. Log in instead.");
+        }
         // The same words whether or not the address already has an account, so nobody can find out which.
         if (!result.data.session) { setNotice("Check your email to confirm your account, then return here to log in."); setMode("login"); setPassword(""); return; }
       } else {

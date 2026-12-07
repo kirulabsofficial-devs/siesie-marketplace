@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ClockIcon, MagnifyingGlassIcon, SealCheckIcon, ShieldSlashIcon } from "@phosphor-icons/react";
+import { ClockIcon, MagnifyingGlassIcon, SealCheckIcon, ShieldSlashIcon, WarningIcon } from "@phosphor-icons/react";
 import type { Job, JobStatus, VerificationStatus } from "../../data/types";
 import { BRAND, SERVICES } from "../../config";
 import { findCustomer, findWorker, useDb, workerStats } from "../../data/store";
@@ -8,6 +8,7 @@ import { EmptyState, PageHeader, StatusPill } from "../../components/ui";
 import { date, money, phone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { cn } from "../../lib/cn";
+import { findDuplicateMatches } from "./shared";
 
 /*
  * Read-only records for the operations team: every booking, professional and
@@ -110,12 +111,12 @@ export function AdminProfessionals() {
   const rows = useMemo(() => {
     const words = q.toLowerCase().trim();
     return [...db.workers]
-      .filter((w) => !words || [w.name, w.baseArea, w.phone, ...w.services.map((s) => SERVICES[s].label)].join(" ").toLowerCase().includes(words))
-      .sort((a, b) => (a.verification === "pending" ? -1 : 0) - (b.verification === "pending" ? -1 : 0) || a.name.localeCompare(b.name));
+      .filter((w) => !words || [w.name, w.baseArea, w.phone, w.email, w.ghanaCard?.number, ...w.services.map((s) => SERVICES[s]?.label ?? s)].filter(Boolean).join(" ").toLowerCase().includes(words))
+      .sort((a, b) => (b.joinedAt ?? "").localeCompare(a.joinedAt ?? "") || a.name.localeCompare(b.name));
   }, [db, q]);
   return (
     <div>
-      <PageHeader title="Professionals" lead="Everyone who has joined as a pro, with their verification status." actions={<Link to="/admin/verifications" className="message-link">Open verification queue</Link>} />
+      <PageHeader title="Professionals" lead="Everyone who has joined as a pro, newest first, with their verification status." actions={<Link to="/admin/verifications" className="message-link">Open verification queue</Link>} />
       <div className="admin-toolbar"><SearchBox value={q} onChange={setQ} label="Search name, service, area or phone" /></div>
       {rows.length ? (
         <div className="admin-table" role="table" aria-label="Professionals">
@@ -125,14 +126,22 @@ export function AdminProfessionals() {
           {rows.map((w) => {
             const stats = workerStats(db, w.id);
             const jobs = db.jobs.filter((j) => j.workerId === w.id).length;
+            const warnings = findDuplicateMatches(db, w.id);
             return (
               <div key={w.id} role="row" className="admin-table-row admin-cols-pros">
                 <span role="cell" className="min-w-0">
-                  {w.verification === "verified" ? <Link to={`/workers/${w.id}`} className="font-bold text-brand hover:underline">{w.name}</Link> : <span className="font-bold">{w.name}</span>}
-                  <span className="figure block text-sm text-ink-soft">{phone(w.phone)}</span>
+                  {w.verification === "verified" ? <Link to={`/workers/${w.id}`} className="font-bold text-brand hover:underline">{w.name}</Link> : <Link to={`/admin/verifications?worker=${w.id}`} className="font-bold text-ink hover:text-brand hover:underline">{w.name}</Link>}
+                  <span className="figure block text-sm text-ink-soft">{w.phone ? phone(w.phone) : "No phone yet"}</span>
+                  {w.email && <span className="block truncate text-xs text-ink-faint">{w.email}</span>}
+                  {warnings.length > 0 && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-kiln-wash px-2 py-0.5 text-[11px] font-bold text-kiln-deep" title={warnings.join("; ")}>
+                      <WarningIcon className="size-3" aria-hidden />
+                      Duplicate detail
+                    </span>
+                  )}
                 </span>
-                <span role="cell" className="text-ink-mid">{w.services.map((s) => SERVICES[s].label).join(", ")}</span>
-                <span role="cell" className="text-ink-soft">{w.baseArea}</span>
+                <span role="cell" className="text-ink-mid">{w.services.length ? w.services.map((s) => SERVICES[s]?.label ?? s).join(", ") : "Profile incomplete"}</span>
+                <span role="cell" className="text-ink-soft">{w.baseArea || "Not added yet"}</span>
                 <span role="cell" className="figure">{jobs} · {stats.rating === null ? "New" : `${stats.rating.toFixed(1)} ★`}</span>
                 <span role="cell"><VerificationPill status={w.verification} /></span>
               </div>
@@ -151,7 +160,7 @@ export function AdminCustomers() {
   const rows = useMemo(() => {
     const words = q.toLowerCase().trim();
     return [...db.customers]
-      .filter((c) => !words || [c.name, c.area, c.phone].join(" ").toLowerCase().includes(words))
+      .filter((c) => !words || [c.name, c.area, c.phone, c.email].filter(Boolean).join(" ").toLowerCase().includes(words))
       .sort((a, b) => (b.joinedAt ?? "").localeCompare(a.joinedAt ?? ""));
   }, [db, q]);
   return (
@@ -166,9 +175,20 @@ export function AdminCustomers() {
           {rows.map((c) => {
             const jobs = db.jobs.filter((j) => j.customerId === c.id);
             const paid = jobs.reduce((sum, j) => sum + (j.payment?.amount ?? 0), 0);
+            const warnings = findDuplicateMatches(db, c.id);
             return (
               <div key={c.id} role="row" className="admin-table-row admin-cols-customers">
-                <span role="cell" className="min-w-0"><span className="font-bold">{c.name}</span><span className="figure block text-sm text-ink-soft">{c.phone ? phone(c.phone) : "No phone yet"}</span></span>
+                <span role="cell" className="min-w-0">
+                  <span className="font-bold">{c.name}</span>
+                  <span className="figure block text-sm text-ink-soft">{c.phone ? phone(c.phone) : "No phone yet"}</span>
+                  {c.email && <span className="block truncate text-xs text-ink-faint">{c.email}</span>}
+                  {warnings.length > 0 && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-kiln-wash px-2 py-0.5 text-[11px] font-bold text-kiln-deep" title={warnings.join("; ")}>
+                      <WarningIcon className="size-3" aria-hidden />
+                      Duplicate detail
+                    </span>
+                  )}
+                </span>
                 <span role="cell" className="text-ink-soft">{c.area || "Not added yet"}</span>
                 <span role="cell" className="text-ink-soft">{c.joinedAt ? date(c.joinedAt, true) : "—"}</span>
                 <span role="cell" className="figure">{jobs.length}</span>

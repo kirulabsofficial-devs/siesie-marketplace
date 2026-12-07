@@ -1,5 +1,5 @@
 import { requireSupabase } from "./supabase";
-import type { Db, Photo } from "./types";
+import type { Db, PayoutAccount, Photo } from "./types";
 import { explainDbError } from "../../supabase/functions/_shared/errors";
 
 export const emptyLiveDb = (): Db => ({ version: 3, customers: [], workers: [], admins: [], jobs: [], notices: [], settings: { commissionPct: 10, confirmWindowHours: 48 }, session: null, feedback: [], supportCases: [], savedPros: [], todos: [], reminders: [] });
@@ -16,6 +16,14 @@ export async function rpc<T>(name: string, args: Record<string, unknown> = {}): 
   if (error) throw new Error(rpcMessage(error, status));
   return data as T;
 }
+export async function checkLiveSignup(input: {
+  email?: string;
+  phone?: string;
+  ghanaCardNumber?: string;
+  payout?: PayoutAccount;
+}): Promise<{ ok: boolean; field?: string; message?: string }> {
+  return rpc<{ ok: boolean; field?: string; message?: string }>("siesie_check_signup", { input });
+}
 // Storage paths are kept in the database. Expiring signed URLs exist only in memory.
 const signed = new Map<string, { url: string; expires: number }>();
 const original = new Map<string, string>();
@@ -30,15 +38,23 @@ async function resolveImage(value: string): Promise<string> {
   }
   const cached = signed.get(value);
   if (cached && cached.expires > Date.now()) return cached.url;
-  const { data, error } = await requireSupabase().storage.from(bucket).createSignedUrl(path, 300);
-  if (error) throw new Error("An attached photo could not be loaded. Please try again.");
-  signed.set(value, { url: data.signedUrl, expires: Date.now() + 240_000 });
-  original.set(data.signedUrl, value);
-  return data.signedUrl;
+  try {
+    const { data, error } = await requireSupabase().storage.from(bucket).createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) {
+      console.warn("Unable to sign private image:", path, error?.message);
+      return "";
+    }
+    signed.set(value, { url: data.signedUrl, expires: Date.now() + 240_000 });
+    original.set(data.signedUrl, value);
+    return data.signedUrl;
+  } catch (err) {
+    console.warn("Unable to sign private image:", path, err);
+    return "";
+  }
 }
 async function hydrate(value: unknown, field = ""): Promise<unknown> {
   // A profile photo that can't be signed shows initials instead; it must never block the whole snapshot.
-  if (typeof value === "string" && field === "avatar") return resolveImage(value).catch(() => undefined);
+  if (typeof value === "string" && field === "avatar") return resolveImage(value).then((url) => url || undefined).catch(() => undefined);
   if (typeof value === "string") return ["src", "frontPhoto", "selfie"].includes(field) ? resolveImage(value) : value;
   if (Array.isArray(value)) return Promise.all(value.map((item) => hydrate(item)));
   if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([key, item]) => [key, await hydrate(item, key)])));

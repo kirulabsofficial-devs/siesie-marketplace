@@ -117,13 +117,14 @@ try {
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
   // A fresh database starts in waitlist mode; this test exercises the open marketplace.
   await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
-  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$3,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: '0241234567', area: 'East Legon' }), `${who}@example.com`]);
+  const phones = { customer: '0241234561', other: '0241234562', worker: '0241234563', admin: '0241234567' };
+  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$3,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: phones[who], area: 'East Legon' }), `${who}@example.com`]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
   for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
   await action('worker', 'register_worker', {
-    name: 'Kwame Mensah', phone: '0241234567', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
+    name: 'Kwame Mensah', phone: '0241234563', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
     pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' },
-    payout: { type: 'momo', network: 'mtn', number: '0241234567', name: 'Kwame Mensah' },
+    payout: { type: 'momo', network: 'mtn', number: '0241234563', name: 'Kwame Mensah' },
     ghanaCardNumber: 'GHA-123456789-0', frontPhoto: `storage://siesie-private/${ids.worker}/verification/front.jpg`, selfie: `storage://siesie-private/${ids.worker}/verification/portrait.jpg`,
   });
   await action('admin', 'verify_worker', { workerId: ids.worker, approve: true, note: 'Documents checked' });
@@ -190,16 +191,16 @@ try {
   let summary = await processPayouts(deps);
   assert.equal(summary.processing, 1);
   const recipient = paystack.calls.find((c) => c.path === '/transferrecipient').body;
-  assert.deepEqual(recipient, { type: 'mobile_money', name: 'Kwame Mensah', account_number: '0241234567', bank_code: 'MTN', currency: 'GHS' });
+  assert.deepEqual(recipient, { type: 'mobile_money', name: 'Kwame Mensah', account_number: '0241234563', bank_code: 'MTN', currency: 'GHS' });
   const transfer = paystack.calls.find((c) => c.path === '/transfer').body;
   assert.deepEqual(transfer, { source: 'balance', amount: 18000, recipient: 'RCP_1', reference: `${j1.toLowerCase()}-p1`, currency: 'GHS', reason: `Siesie payout for ${j1}` });
   row = await job(j1);
-  assert.equal(row.status, 'confirmed'); assert.equal(row.data.payout.status, 'sending'); assert.equal(row.data.payout.destination, 'MoMo 024 ••• 567');
+  assert.equal(row.status, 'confirmed'); assert.equal(row.data.payout.status, 'sending'); assert.equal(row.data.payout.destination, 'MoMo 024 ••• 563');
   assert.equal((await processPayouts(deps)).claimed, 0, 'A transfer in flight is not sent twice');
   assert.equal(await webhook('transfer.success', { reference: `${j1.toLowerCase()}-p1`, transfer_code: 'TRF_1' }), 200);
   row = await job(j1);
   assert.equal(row.status, 'closed'); assert.equal(row.data.payout.status, 'sent');
-  assert.ok((await notices('worker')).some((t) => t.startsWith('GH₵ 180.00 sent to MoMo 024 ••• 567')));
+  assert.ok((await notices('worker')).some((t) => t.startsWith('GH₵ 180.00 sent to MoMo 024 ••• 563')));
   assert.equal(await webhook('transfer.success', { reference: `${j1.toLowerCase()}-p1` }), 200);
   assert.equal((await job(j1)).data.events.filter((e) => e.text.startsWith('Payout of')).length, 1);
   pass('Confirming queues 90% for the worker; Siesie keeps 10% and the transfer closes the job once, on Paystack\'s word');
@@ -453,7 +454,7 @@ try {
   assert.equal(arkesel.sent.length, 1);
   assert.equal(arkesel.sent[0].url, 'https://sms.arkesel.com/api/v2/sms/send');
   assert.equal(arkesel.sent[0].headers['api-key'], 'ark_test');
-  assert.deepEqual(arkesel.sent[0].body.recipients, ['233241234567']);
+  assert.deepEqual(arkesel.sent[0].body.recipients, ['233241234563']);
   assert.ok(arkesel.sent[0].body.message.includes('Missed voice call from Ama Boateng'));
   const missedRow = (await db.query("select status, sms_status, sms_provider_id from public.siesie_emails where kind='missed_call'")).rows[0];
   assert.equal(missedRow.status, 'sent');

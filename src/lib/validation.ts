@@ -1,7 +1,51 @@
-import type { Worker } from "../data/types";
+import type { PayoutAccount, Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
 import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
+
+const DIDIT_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID"]);
+
+export function normalizePhone(raw?: string | null): string {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (/^00233\d{9}$/.test(digits)) return `0${digits.slice(5)}`;
+  if (/^233\d{9}$/.test(digits)) return `0${digits.slice(3)}`;
+  return digits;
+}
+
+export function normalizeGhanaCard(raw?: string | null): string {
+  return (raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[–—−]/g, "-")
+    .replace(/\s+/g, "")
+    .replace(/^GHA-?(\d{9})-?(\d)$/, "GHA-$1-$2");
+}
+
+export function normalizeDocNumber(raw?: string | null): string {
+  const norm = (raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return !norm || DIDIT_PLACEHOLDERS.has(norm) ? "" : norm;
+}
+
+export function normalizeEmail(raw?: string | null): string {
+  return (raw ?? "").trim().toLowerCase();
+}
+
+export function normalizeName(raw?: string | null): string {
+  return (raw ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function normalizePayoutKey(payout?: Partial<PayoutAccount> | null): string {
+  if (!payout || typeof payout !== "object" || typeof payout.number !== "string") return "";
+  if (payout.type === "momo") {
+    const phone = normalizePhone(payout.number);
+    return phone ? `momo:${phone}` : "";
+  }
+  if (payout.type === "bank") {
+    const digits = payout.number.replace(/\D/g, "");
+    return digits ? `bank:${(payout.bank ?? "").trim().toLowerCase()}:${digits}` : "";
+  }
+  return "";
+}
 
 export interface AccountFields { name: string; phone: string; email: string; area: string }
 export type AccountErrors = Partial<Record<keyof AccountFields, string>>;
@@ -28,6 +72,7 @@ export function validateWorkerProfile(p: ProfileFields): string | null {
   if (p.name.trim().length < 2) return "Add your full name.";
   if (!isValidGhanaMobile(p.phone)) return "Enter a valid Ghana mobile number.";
   if (!p.services.length || p.services.some((s) => !SERVICE_IDS.includes(s))) return "Choose at least one service.";
+  if (p.services.length > 5) return "Choose up to 5 services.";
   if (!AREAS.includes(p.baseArea) || !p.areas.includes(p.baseArea) || p.areas.some((a) => !AREAS.includes(a))) return "Choose your base area and include it in your service areas.";
   if (p.serviceRadiusKm !== undefined && (!Number.isFinite(p.serviceRadiusKm) || p.serviceRadiusKm < 1 || p.serviceRadiusKm > 100)) return "Choose an operating radius between 1 km and 100 km.";
   if (p.serviceCenter !== undefined && !isValidCoords(p.serviceCenter)) return "Choose a valid service location.";

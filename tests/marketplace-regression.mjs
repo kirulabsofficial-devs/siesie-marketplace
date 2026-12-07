@@ -56,13 +56,20 @@ try {
   await page.waitForURL(base + '/work');
   const { session } = await (await page.request.get(base + '/api/session')).json();
   assert.equal(session.role, 'worker');
-  await role('admin'); await visit('/admin/verifications');
+  await role('admin');
+  await visit('/admin');
+  await page.getByRole('heading', { name: 'Recent sign-ups', exact: true }).waitFor();
+  await page.getByText('QA Sample Worker', { exact: true }).first().waitFor();
+  await visit('/admin/signups');
+  await page.getByRole('heading', { name: 'Sign-ups & accounts', exact: true }).waitFor();
+  await page.getByText('QA Sample Worker', { exact: true }).first().waitFor();
+  await visit('/admin/verifications');
   const application = page.locator('section').filter({ has: page.getByRole('heading', { name: 'QA Sample Worker', exact: true }) });
   await application.getByRole('button', { name: 'View verification record' }).click();
   await page.getByText('Didit Automated KYC (Biometric Liveness + ID OCR)').waitFor();
   await visit('/workers/' + session.userId);
   await page.getByRole('heading', { name: 'QA Sample Worker', exact: true }).waitFor();
-  console.log('PASS Worker registration, automated Didit verification, admin dashboard notification and public profile journey');
+  console.log('PASS Worker registration, automated Didit verification, admin dashboard sign-ups & verification journey');
 
   await role('pro'); await visit('/work/profile');
   await page.getByLabel('About your work').fill('Updated tiling profile with bathroom and kitchen installation experience.');
@@ -157,7 +164,7 @@ try {
 
   const routes = {
     pro: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
-    admin: ['/admin', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],
+    admin: ['/admin', '/admin/signups', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],
     customer: ['/', '/search', '/map', '/workers/w_kwame', '/book/w_kwame', '/jobs', '/join', '/login'],
   };
   for (const width of [1440, 390]) {

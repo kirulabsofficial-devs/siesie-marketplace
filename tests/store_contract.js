@@ -9,12 +9,12 @@ async () => {
     assert(threw, message);
     assert(JSON.stringify(s.getDb()) === before, `Rejected action mutated state: ${message}`);
   }
-  const actor = (role, id) => s.signIn(role, id ?? ({customer:'c_ama',worker:'w_kwame',admin:'a_adjoa'})[role]);
+  const actor = (role, id) => s.signIn(role, id ?? ({ customer: 'c_ama', worker: 'w_kwame', admin: 'a_adjoa' })[role]);
   const tomorrow = new Date(Date.now() + 86400_000).toISOString();
-  const input = { customerId:'c_ama',workerId:'w_kwame',service:'tiling',title:'Contract test tiling',scope:'Install tiles on the kitchen wall and finish the grout.',address:'East Legon, sample house',area:'East Legon',preferredDate:tomorrow,photos:[] };
+  const input = { customerId: 'c_ama', workerId: 'w_kwame', service: 'tiling', title: 'Contract test tiling', scope: 'Install tiles on the kitchen wall and finish the grout.', address: 'East Legon, sample house', area: 'East Legon', preferredDate: tomorrow, photos: [] };
   const job = (id) => s.getDb().jobs.find((j) => j.id === id);
   let reference = 0;
-  function payment(id, amount = 1000) { s.recordPayment(id, {reference:`test-pay-${++reference}`,amount,channel:'momo',network:'mtn',payer:'024 *** 456'}); }
+  function payment(id, amount = 1000) { s.recordPayment(id, { reference: `test-pay-${++reference}`, amount, channel: 'momo', network: 'mtn', payer: '024 *** 456' }); }
   async function paidJob() {
     await actor('customer'); const id = s.requestBooking(input);
     await actor('worker'); s.acceptRequest(id, 1000, tomorrow, 'Labour included.');
@@ -23,20 +23,20 @@ async () => {
 
   s.resetDemo();
   await actor('customer');
-  await fails(() => s.requestBooking({...input, workerId:'missing'}), 'Unknown worker accepted');
-  await fails(() => s.requestBooking({...input, area:'Unknown town'}), 'Unsupported area accepted');
-  await fails(() => s.requestBooking({...input, customerId:'c_kojo'}), 'Customer impersonation accepted');
-  await fails(() => s.requestBooking({...input, preferredDate:'2000-01-01'}), 'Past booking date accepted');
+  await fails(() => s.requestBooking({ ...input, workerId: 'missing' }), 'Unknown worker accepted');
+  await fails(() => s.requestBooking({ ...input, area: 'Unknown town' }), 'Unsupported area accepted');
+  await fails(() => s.requestBooking({ ...input, customerId: 'c_kojo' }), 'Customer impersonation accepted');
+  await fails(() => s.requestBooking({ ...input, preferredDate: '2000-01-01' }), 'Past booking date accepted');
   const id = s.requestBooking(input);
   await fails(() => s.acceptRequest(id, 1000, tomorrow, ''), 'Customer accepted worker request');
-  await actor('worker','w_yaw');
+  await actor('worker', 'w_yaw');
   await fails(() => s.acceptRequest(id, 1000, tomorrow, ''), 'Another worker accepted the request');
   await actor('worker');
   for (const amount of [NaN, Infinity, 0, -1, 0.001, 1_000_001]) await fails(() => s.acceptRequest(id, amount, tomorrow, ''), `Invalid price ${amount}`);
   await fails(() => s.acceptRequest(id, 1000, 'not-a-date', ''), 'Invalid quote date accepted');
   const originalPct = s.getDb().settings.commissionPct;
   s.acceptRequest(id, 1000, tomorrow, 'Includes labour.');
-  await actor('admin'); s.updateSettings({commissionPct:20,confirmWindowHours:72});
+  await actor('admin'); s.updateSettings({ commissionPct: 20, confirmWindowHours: 72 });
   await actor('customer');
   await fails(() => payment(id, 999), 'Mismatched payment accepted');
   payment(id);
@@ -45,7 +45,7 @@ async () => {
   await actor('admin'); await fails(() => s.releasePayout(id, 'early-transfer'), 'Early payout released');
   await actor('worker'); s.markComplete(id, 'Finished and cleaned the site.', []);
   const deadline = job(id).confirmBy;
-  await actor('admin'); s.updateSettings({commissionPct:25,confirmWindowHours:24});
+  await actor('admin'); s.updateSettings({ commissionPct: 25, confirmWindowHours: 24 });
   assert(job(id).confirmBy === deadline, 'Existing inspection deadline changed');
   await actor('customer'); s.confirmCompletion(id);
   assert(job(id).payout.commission === 1000 * originalPct / 100, 'Agreed fee changed after settings update');
@@ -74,7 +74,7 @@ async () => {
   await fails(() => s.resolveDispute(disputeId, 700, 'Repeat the earlier decision.', 't3'), 'Dispute resolved twice');
   passed.push('Dispute freeze, worker response, split reconciliation and repeat-resolution rejection');
 
-  for (const [amount, expected] of [[0,'refunded'],[1000,'released']]) {
+  for (const [amount, expected] of [[0, 'refunded'], [1000, 'released']]) {
     const j = await paidJob();
     s.openDispute(j, 'unfinished', 'A decision is needed after inspecting the work.', []);
     await actor('admin');
@@ -96,23 +96,29 @@ async () => {
   passed.push('Inspection expiry queues once and leaves disputed funds frozen');
 
   await actor('admin');
-  for (const settings of [{commissionPct:NaN,confirmWindowHours:48},{commissionPct:31,confirmWindowHours:48},{commissionPct:12,confirmWindowHours:0},{commissionPct:12,confirmWindowHours:24.5}]) await fails(() => s.updateSettings(settings), 'Invalid settings accepted');
+  for (const settings of [{ commissionPct: NaN, confirmWindowHours: 48 }, { commissionPct: 31, confirmWindowHours: 48 }, { commissionPct: 12, confirmWindowHours: 0 }, { commissionPct: 12, confirmWindowHours: 24.5 }]) await fails(() => s.updateSettings(settings), 'Invalid settings accepted');
   const pending = s.getDb().workers.find((w) => w.verification === 'pending');
   if (pending && !pending.ghanaCard?.frontPhoto) await fails(() => s.reviewVerification(pending.id, true, ''), 'Applicant approved without documents');
   const profile = structuredClone(s.getDb().workers.find((w) => w.id === 'w_kwame'));
-  const registration = {...profile, phone:'024' + String(Date.now()).slice(-7),name:'Test Applicant',serviceRadiusKm:15,serviceCenter:{lat:5.635291,lng:-0.159482},ghanaCardNumber:'GHA-123456789-0',frontPhoto:'data:image/png;base64,test',selfie:'data:image/png;base64,test'};
-  await fails(() => s.registerWorker({...registration,phone:profile.phone}), 'Duplicate phone registered');
-  await fails(() => s.registerWorker({...registration,serviceRadiusKm:150}), 'Out-of-bounds operating radius accepted');
+  const registration = { ...profile, phone: '024' + String(Date.now()).slice(-7), name: 'Test Applicant', serviceRadiusKm: 15, serviceCenter: { lat: 5.635291, lng: -0.159482 }, ghanaCardNumber: 'GHA-777666555-0', payout: { ...profile.payout, number: '024' + String(Date.now()).slice(-7) }, frontPhoto: 'data:image/png;base64,test', selfie: 'data:image/png;base64,test' };
+  await fails(() => s.registerWorker({ ...registration, phone: profile.phone }), 'Duplicate phone registered');
+  if (profile.ghanaCard?.number) await fails(() => s.registerWorker({ ...registration, ghanaCardNumber: profile.ghanaCard.number.toLowerCase().replace(/-/g, ' ') }), 'Duplicate Ghana Card registered');
+  if (profile.payout?.number) await fails(() => s.registerWorker({ ...registration, payout: { ...profile.payout } }), 'Duplicate payout registered');
+  await fails(() => s.registerWorker({ ...registration, serviceRadiusKm: 150 }), 'Out-of-bounds operating radius accepted');
   const newId = await s.registerWorker(registration);
   const createdWorker = s.getDb().workers.find((w) => w.id === newId);
-  assert(createdWorker.verification === 'pending', 'New worker not pending');
+  assert(createdWorker.verification === 'verified' && createdWorker.ghanaCard?.provider === 'didit', 'New worker not verified by local Didit flow');
+  assert(createdWorker.ghanaCard?.number === 'GHA-777666555-0', 'Worker Ghana Card number not formatted cleanly');
   assert(createdWorker.serviceCenter.lat === 5.64 && createdWorker.serviceCenter.lng === -0.16, 'Worker GPS coordinates not coarsened');
-  await fails(() => s.updateWorker('w_kwame',{bio:'Trying to change another worker profile.'}), 'Another worker profile updated');
-  await fails(() => s.updateWorker(newId,{pricing:{mode:'quote',from:500,to:50,unit:'per job'}}), 'Reversed price range accepted');
-  await actor('admin'); s.reviewVerification(newId, false, 'Please provide a clearer identity photo.');
-  await actor('worker',newId); s.resubmitVerification(newId,'GHA-123456789-0');
-  await actor('admin'); s.reviewVerification(newId,true,'Identity documents reviewed.');
-  assert(s.getDb().workers.find((w) => w.id === newId).verification === 'verified', 'Verification did not complete');
+  await fails(() => s.updateWorker('w_kwame', { bio: 'Trying to change another worker profile.' }), 'Another worker profile updated');
+  await fails(() => s.updateWorker(newId, { pricing: { mode: 'quote', from: 500, to: 50, unit: 'per job' } }), 'Reversed price range accepted');
+  if (profile.payout?.number) await fails(() => s.updateWorker(newId, { payout: { ...profile.payout } }), 'Duplicate payout updated');
+  await actor('admin'); s.reviewVerification(pending.id, false, 'Please provide a clearer identity photo.');
+  await actor('worker', pending.id);
+  if (profile.ghanaCard?.number) await fails(() => s.resubmitVerification(pending.id, profile.ghanaCard.number.toLowerCase()), 'Duplicate Ghana Card resubmitted');
+  await s.resubmitVerification(pending.id, pending.ghanaCard?.number || 'GHA-610238847-7', { frontPhoto: 'data:image/png;base64,test', selfie: 'data:image/png;base64,test' });
+  await actor('admin'); s.reviewVerification(pending.id, true, 'Identity documents reviewed.');
+  assert(s.getDb().workers.find((w) => w.id === pending.id).verification === 'verified', 'Verification did not complete');
   await actor('customer');
   s.updateCustomerLocation('c_ama', { area: 'Spintex', lat: 5.6295, lng: -0.1014 });
   assert(s.getDb().customers.find((c) => c.id === 'c_ama').location?.lat === 5.6295, 'Customer location not persisted');

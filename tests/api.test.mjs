@@ -174,14 +174,22 @@ test('durable sessions and scoped messaging contract', async (t) => {
     });
     await t.test('demo login and registration can be disabled; unknown users cannot become admins', async () => {
       const tester = client(app);
+      assert.equal((await tester.request('/test/users')).status, 401);
       assert.equal((await tester.request('/test/register', { role: 'admin', name: 'No', phone: '0201000000', area: 'Osu', code: '123456' })).status, 400);
       assert.equal((await tester.request('/test/login', { phone: '0244123456', code: 'wrong' })).status, 401);
       const r = await tester.request('/test/register', { role: 'customer', name: 'Test Customer', phone: '0201000000', area: 'Osu', code: '123456' });
       assert.equal(r.status, 200); assert.equal(r.data.session.role, 'customer');
+      assert.equal((await tester.request('/test/register', { role: 'customer', name: 'Dup Customer', phone: '+233 20 100 0000', area: 'Osu', code: '123456' })).status, 409);
+      assert.equal((await tester.request('/test/users')).status, 403);
       assert.equal((await tester.request('/test/login', { phone: '0201000000', code: '123456' })).data.session.userId, r.data.session.userId);
+      const adminClient = client(app);
+      await adminClient.login('admin', 'a_adjoa');
+      const dir = await adminClient.request('/test/users');
+      assert.equal(dir.status, 200);
+      assert.ok(dir.data.users.some((u) => u.name === 'Test Customer' && u.phone === '0201000000'));
       await app.close(); app = await serve(path, { testMode: false });
       const disabled = client(app);
-      for (const route of ['/test/session','/test/login','/test/register']) assert.equal((await disabled.request(route, {})).status, 404);
+      for (const route of ['/test/session','/test/login','/test/register','/test/users']) assert.equal((await disabled.request(route, route === '/test/users' ? undefined : {})).status, 404);
     });
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });

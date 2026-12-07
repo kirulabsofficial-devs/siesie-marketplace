@@ -36,10 +36,10 @@ import {
   workerCoversLocation,
   workerMapCoords,
 } from "../lib/geo";
-import { validateAccount, validateWorkerProfile } from "../lib/validation";
+import { normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
-import { emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
+import { checkLiveSignup, emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
 import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
 import { analyzeWithRules, cedis, intentWithRules, nextTurn, openingMessages, paymentsSummary, replyTo, startReport, validateAnswer, writtenPart, type Answer as AssistantAnswer, type AssistantLine, type FeedbackContext, type FeedbackState, type Inbox } from "../../supabase/functions/_shared/assistant";
@@ -351,6 +351,16 @@ interface SessionResponse {
   user: { id: string; role: Role; name: string; phone: string; area: string; services: ServiceId[]; joinedAt: string } | null;
   testMode: boolean;
 }
+interface DirectoryUser {
+  id: string;
+  role: Role;
+  name: string;
+  phone: string;
+  area: string;
+  services: ServiceId[];
+  verified: boolean;
+  joinedAt: string;
+}
 let sessionState = { ready: false, pending: false, testMode: !LIVE_BACKEND, error: "" };
 const sessionListeners = new Set<() => void>();
 const sessionSubscribe = (fn: () => void) => { sessionListeners.add(fn); return () => { sessionListeners.delete(fn); }; };
@@ -358,7 +368,7 @@ function setSessionState(next: Partial<typeof sessionState>) { sessionState = { 
 export const useSessionState = () => useSyncExternalStore(sessionSubscribe, () => sessionState);
 let sessionGeneration = 0;
 let liveRefresh: { generation: number; promise: Promise<void> } | null = null;
-function applySession(result: SessionResponse) {
+function applySession(result: SessionResponse, directoryUsers?: DirectoryUser[]) {
   const changed = db.session?.userId !== result.session?.userId;
   commit((d) => {
     const u = result.user;
@@ -368,10 +378,33 @@ function applySession(result: SessionResponse) {
       bio: "", pricing: { mode: "quote", from: 100, to: 500, unit: "per job" }, availability: { days: [], note: "" },
       verification: "pending", payout: { type: "momo", network: "mtn", number: u.phone, name: u.name }, portfolio: [], joinedAt: u.joinedAt, yearsExperience: 0,
     });
+    if (directoryUsers) {
+      for (const item of directoryUsers) {
+        if (item.role === "customer" && !d.customers.some((c) => c.id === item.id)) {
+          d.customers.push({ id: item.id, name: item.name, phone: item.phone, area: item.area, joinedAt: item.joinedAt });
+        } else if (item.role === "worker" && !d.workers.some((w) => w.id === item.id)) {
+          d.workers.push({
+            id: item.id, name: item.name, phone: item.phone, baseArea: item.area, areas: item.area ? [item.area] : [], services: item.services,
+            bio: "", pricing: { mode: "quote", from: 100, to: 500, unit: "per job" }, availability: { days: [], note: "" },
+            verification: item.verified ? "verified" : "not_submitted",
+            payout: { type: "momo", network: "mtn", number: item.phone, name: item.name }, portfolio: [], joinedAt: item.joinedAt, yearsExperience: 0,
+          });
+        }
+      }
+    }
     d.session = result.session;
   });
   setSessionState({ ready: true, testMode: result.testMode, error: "" });
   if (changed) window.dispatchEvent(new Event("siesie:account-changed"));
+}
+async function loadDirectoryIfAdmin(result: SessionResponse): Promise<DirectoryUser[] | undefined> {
+  if (result.session?.role !== "admin") return undefined;
+  try {
+    const list = await api<{ users: DirectoryUser[] }>("/test/users");
+    return list.users;
+  } catch {
+    return undefined;
+  }
 }
 export async function refreshSession() {
   if (sessionState.pending) return;
@@ -396,7 +429,11 @@ export async function refreshSession() {
     try { await promise; } finally { if (liveRefresh?.promise === promise) liveRefresh = null; }
     return;
   }
-  try { const result = await api<SessionResponse>("/session"); if (generation === sessionGeneration) applySession(result); }
+  try {
+    const result = await api<SessionResponse>("/session");
+    const directoryUsers = await loadDirectoryIfAdmin(result);
+    if (generation === sessionGeneration) applySession(result, directoryUsers);
+  }
   catch (error) { if (generation === sessionGeneration) setSessionState({ ready: true, error: (error as Error).message }); }
 }
 async function sessionAction(path: string, input: unknown) {
@@ -405,7 +442,8 @@ async function sessionAction(path: string, input: unknown) {
   setSessionState({ pending: true, error: "" });
   try {
     const result = await api<SessionResponse>(path, input);
-    applySession(result);
+    const directoryUsers = await loadDirectoryIfAdmin(result);
+    applySession(result, directoryUsers);
     return result;
   } finally { setSessionState({ pending: false }); }
 }
@@ -455,20 +493,22 @@ window.addEventListener("siesie:session-expired", () => {
 });
 
 export function findAccountByPhone(d: Db, phoneDigits: string): { role: Role; id: string } | null {
-  const norm = (p: string) => p.replace(/\D/g, "").replace(/^233/, "0");
-  const target = norm(phoneDigits);
-  const c = d.customers.find((x) => norm(x.phone) === target);
+  const target = normalizePhone(phoneDigits);
+  if (!target) return null;
+  const c = d.customers.find((x) => normalizePhone(x.phone) === target);
   if (c) return { role: "customer", id: c.id };
-  const w = d.workers.find((x) => norm(x.phone) === target);
+  const w = d.workers.find((x) => normalizePhone(x.phone) === target);
   if (w) return { role: "worker", id: w.id };
-  const a = d.admins.find((x) => norm(x.phone) === target);
+  const a = d.admins.find((x) => normalizePhone(x.phone) === target);
   if (a) return { role: "admin", id: a.id };
   return null;
 }
 
 export async function registerCustomer(input: Omit<Customer, "id" | "joinedAt">) {
   if (LIVE_BACKEND) throw new Error("Create your account using the secure sign-up form.");
-  const result = await sessionAction("/test/register", { ...input, role: "customer", code: "123456" });
+  const phone = normalizePhone(input.phone);
+  if (findAccountByPhone(db, phone)) throw new ActionError("This phone number already has an account. Log in instead.");
+  const result = await sessionAction("/test/register", { ...input, phone, role: "customer", code: "123456" });
   return result.session!.userId;
 }
 
@@ -1329,15 +1369,39 @@ export async function checkDiditVerification(sessionId?: string): Promise<{ veri
 
 /** POST /workers (registration + Didit verification onboarding) */
 export async function registerWorker(input: WorkerProfileInput) {
+  const normalizedPhone = normalizePhone(input.phone);
+  const normalizedCard = input.ghanaCardNumber ? normalizeGhanaCard(input.ghanaCardNumber) : "";
+  const normalizedPayout = input.payout.type === "momo"
+    ? { ...input.payout, number: normalizePhone(input.payout.number) }
+    : input.payout;
   const sanitized: WorkerProfileInput = {
     ...input,
+    phone: normalizedPhone,
+    payout: normalizedPayout,
+    ...(normalizedCard ? { ghanaCardNumber: normalizedCard } : {}),
     ...(input.serviceCenter && isValidCoords(input.serviceCenter) ? { serviceCenter: coarsenCoords(input.serviceCenter) } : {}),
   };
-  if (LIVE_BACKEND) return remoteAction<string>("register_worker", { ...sanitized });
   const error = validateWorkerProfile(sanitized);
   if (error) throw new ActionError(error);
-  const cardNumber = sanitized.ghanaCardNumber?.trim().toUpperCase() || "";
-  if (cardNumber && !/^GHA-\d{9}-\d$/.test(cardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  const docNumber = normalizeDocNumber(normalizedCard);
+  if (normalizedCard && !/^GHA-\d{9}-\d$/.test(normalizedCard)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  if (LIVE_BACKEND) {
+    const check = await checkLiveSignup({
+      phone: sanitized.phone,
+      ...(docNumber ? { ghanaCardNumber: docNumber } : {}),
+      payout: sanitized.payout,
+    });
+    if (!check.ok) throw new ActionError(check.message || "These details are already registered to another account.");
+    return remoteAction<string>("register_worker", { ...sanitized });
+  }
+  if (findAccountByPhone(db, sanitized.phone)) throw new ActionError("This phone number already has an account. Log in instead.");
+  if (docNumber && db.workers.some((w) => normalizeDocNumber(w.ghanaCard?.number) === docNumber)) {
+    throw new ActionError("This Ghana Card or ID number is already registered to another account.");
+  }
+  const payoutKey = normalizePayoutKey(sanitized.payout);
+  if (payoutKey && db.workers.some((w) => normalizePayoutKey(w.payout) === payoutKey)) {
+    throw new ActionError("This payout account is already linked to another professional.");
+  }
   const result = await sessionAction("/test/register", { role: "worker", name: sanitized.name, phone: sanitized.phone, area: sanitized.baseArea, services: sanitized.services, code: "123456" });
   const id = result.session!.userId;
   commit((d) => {
@@ -1364,7 +1428,7 @@ export async function registerWorker(input: WorkerProfileInput) {
         diditSessionId: sessionId,
         diditStatus: "Approved",
         documentType: "Government ID",
-        number: cardNumber || "DIDIT-VERIFIED-ID",
+        number: normalizedCard || "DIDIT-VERIFIED-ID",
         submittedAt: verifiedAt,
         verifiedAt,
         verifiedName: rest.name,
@@ -1395,6 +1459,7 @@ export function updateWorker(
 ) {
   const sanitized = {
     ...patch,
+    ...(patch.payout ? { payout: patch.payout.type === "momo" ? { ...patch.payout, number: normalizePhone(patch.payout.number) } : patch.payout } : {}),
     ...(patch.serviceCenter && isValidCoords(patch.serviceCenter) ? { serviceCenter: coarsenCoords(patch.serviceCenter) } : {}),
   };
   if (LIVE_BACKEND) return remoteAction("update_worker", { workerId, ...sanitized });
@@ -1404,6 +1469,12 @@ export function updateWorker(
     if (!w) throw new ActionError("Worker not found.");
     const error = validateWorkerProfile({ ...w, ...sanitized });
     if (error) throw new ActionError(error);
+    if (sanitized.payout) {
+      const payoutKey = normalizePayoutKey(sanitized.payout);
+      if (payoutKey && d.workers.some((other) => other.id !== workerId && normalizePayoutKey(other.payout) === payoutKey)) {
+        throw new ActionError("This payout account is already linked to another professional.");
+      }
+    }
     Object.assign(w, sanitized);
     if (sanitized.availableNow !== undefined) w.availability = { ...w.availability, online: sanitized.availableNow };
     if (sanitized.locationSharing !== undefined) w.availability = { ...w.availability, locationSharing: sanitized.locationSharing };
@@ -1495,16 +1566,25 @@ export function reviewVerification(workerId: string, approve: boolean, note: str
   });
 }
 
-export function resubmitVerification(workerId: string, ghanaCardNumber: string, documents?: { frontPhoto?: string; selfie?: string }) {
-  if (LIVE_BACKEND) return remoteAction("resubmit_verification", { workerId, ghanaCardNumber, ...documents });
+export async function resubmitVerification(workerId: string, ghanaCardNumber: string, documents?: { frontPhoto?: string; selfie?: string }) {
+  const normalizedCard = normalizeGhanaCard(ghanaCardNumber);
+  if (!/^GHA-\d{9}-\d$/.test(normalizedCard)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  if (LIVE_BACKEND) {
+    const check = await checkLiveSignup({ ghanaCardNumber: normalizedCard });
+    if (!check.ok) throw new ActionError(check.message || "This Ghana Card or ID number is already registered to another account.");
+    return remoteAction("resubmit_verification", { workerId, ghanaCardNumber: normalizedCard, ...documents });
+  }
   commit((d) => {
     requireActor(d, "worker", workerId);
     const w = findWorker(d, workerId)!;
     if (w.verification !== "rejected" && w.verification !== "not_submitted") throw new ActionError("Only rejected submissions can be resubmitted.");
-    if (!/^GHA-\d{9}-\d$/.test(ghanaCardNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+    const docNumber = normalizeDocNumber(normalizedCard);
+    if (docNumber && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docNumber)) {
+      throw new ActionError("This Ghana Card or ID number is already registered to another account.");
+    }
     w.verification = "pending";
     w.verificationNote = undefined;
-    w.ghanaCard = { ...(w.ghanaCard ?? {}), ...documents, number: ghanaCardNumber, submittedAt: now() };
+    w.ghanaCard = { ...(w.ghanaCard ?? {}), ...documents, number: normalizedCard, submittedAt: now() };
   });
 }
 

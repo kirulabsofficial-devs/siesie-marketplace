@@ -29,7 +29,7 @@ const fresh = (): State => ({
 let memory = fresh();
 const fail = (status: number, message: string): never => { throw new ApiError(message, status); };
 const now = () => new Date().toISOString();
-const normalizePhone = (phone: string) => phone.replace(/\D/g, "").replace(/^233/, "0");
+const normalizePhone = (phone: string) => phone.replace(/\D/g, "").replace(/^00233/, "0").replace(/^233/, "0");
 function text(value: unknown, name: string, max = 100): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) return fail(400, `Enter a valid ${name} (1–${max} characters).`);
   return value.trim();
@@ -101,6 +101,17 @@ function handle(path: string, data?: unknown): unknown {
   if (route === "/health" && !writing) return { ok: true, testMode: true };
   if (route === "/session" && !writing) return sessionResult(currentUser(state));
   if (route === "/session/logout" && writing) { state.session = null; save(state); return { ok: true }; }
+  if (route === "/test/users" && !writing) {
+    const admin = currentUser(state);
+    if (!admin) return fail(401, "Your session has ended. Choose a prototype account to continue.");
+    if (admin.role !== "admin") return fail(403, "Admin access required.");
+    return {
+      users: state.users
+        .filter((person) => person.role !== "admin")
+        .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+        .map((person) => ({ ...contact(person), phone: person.phone, verified: person.verified, joinedAt: person.joinedAt })),
+    };
+  }
   if (route === "/test/session" && writing) {
     const user = state.users.find((person) => person.id === input.userId && person.role === input.role);
     if (!user) return fail(401, "Account not found.");

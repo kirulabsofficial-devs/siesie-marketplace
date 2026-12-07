@@ -43,7 +43,8 @@ try {
   // A fresh database starts in waitlist mode. These groups exercise the open marketplace; the waitlist group switches back.
   assert.equal((await db.query('select public.siesie_mode() as m')).rows[0].m, 'waitlist', 'Waitlist is the default');
   await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
-  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [id, JSON.stringify({ role: who.includes('Worker') || who === 'worker' ? 'worker' : who === 'admin' ? 'admin' : 'customer', name: who, phone: '0241234567', area: 'East Legon' })]);
+  const phones = { customer: '0241000001', other: '0241000002', worker: '0241000003', otherWorker: '0241000004', admin: '0241000005' };
+  for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [id, JSON.stringify({ role: who.includes('Worker') || who === 'worker' ? 'worker' : who === 'admin' ? 'admin' : 'customer', name: who, phone: phones[who], area: 'East Legon' })]);
   assert.equal((await snapshot('admin')).session.role, 'customer', 'User metadata cannot grant admin access');
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
   const guest = await snapshot(null);
@@ -54,133 +55,164 @@ try {
   pass('Fresh database has no demo identities; guests and users cannot read tables or promote themselves');
   const photo = (user, folder, file) => `storage://siesie-private/${ids[user]}/${folder}/${file}.jpg`;
   const workerInput = {
-    name: 'Real Worker', phone: '0241234567', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], serviceRadiusKm: 15, serviceCenter: { lat: 5.635291, lng: -0.159482 }, bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
-    pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1,2,3], note: '' },
-    payout: { type: 'momo', network: 'mtn', number: '0241234567', name: 'Real Worker' },
-    ghanaCardNumber: 'GHA-123456789-0', frontPhoto: photo('worker','verification','front'), selfie: photo('worker','verification','portrait'),
+    name: 'Real Worker', phone: '0241000003', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], serviceRadiusKm: 15, serviceCenter: { lat: 5.635291, lng: -0.159482 }, bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
+    pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' },
+    payout: { type: 'momo', network: 'mtn', number: '0241000003', name: 'Real Worker' },
+    ghanaCardNumber: 'GHA-123456789-0', frontPhoto: photo('worker', 'verification', 'front'), selfie: photo('worker', 'verification', 'portrait'),
   };
-  for (const name of ['front','portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
-  await assert.rejects(action('customer','register_worker',workerInput));
-  await action('worker','register_worker',workerInput);
-  assert.equal((await snapshot('worker')).workers[0].verification,'pending');
-  assert.deepEqual((await snapshot(null)).workers,[]);
-  await assert.rejects(action('worker','verify_worker',{workerId:ids.worker,approve:true,note:''}), /Admin/);
-  await action('admin','verify_worker',{workerId:ids.worker,approve:true,note:'Documents checked'});
-  const publicWorker=(await snapshot(null)).workers[0];
-  assert.equal(publicWorker.verification,'verified'); assert.equal(publicWorker.phone,''); assert.equal(publicWorker.ghanaCard,null); assert.equal(publicWorker.payout.number,'');
+  for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
+  await assert.rejects(action('customer', 'register_worker', workerInput));
+  await action('worker', 'register_worker', workerInput);
+  assert.equal((await snapshot('worker')).workers[0].verification, 'pending');
+  assert.deepEqual((await snapshot(null)).workers, []);
+  await assert.rejects(action('worker', 'verify_worker', { workerId: ids.worker, approve: true, note: '' }), /Admin/);
+  await action('admin', 'verify_worker', { workerId: ids.worker, approve: true, note: 'Documents checked' });
+  const publicWorker = (await snapshot(null)).workers[0];
+  assert.equal(publicWorker.verification, 'verified'); assert.equal(publicWorker.phone, ''); assert.equal(publicWorker.ghanaCard, null); assert.equal(publicWorker.payout.number, '');
   assert.equal(publicWorker.serviceRadiusKm, 15);
   assert.deepEqual(publicWorker.serviceCenter, { lat: 5.64, lng: -0.16 }, 'Worker serviceCenter is coarsened to 2 decimal places publicly');
   await action('customer', 'set_location', { area: 'Spintex', location: { lat: 5.629512, lng: -0.101423, area: 'Spintex' } });
   const customerSelf = (await snapshot('customer')).customers.find((c) => c.id === ids.customer);
   assert.equal(customerSelf.area, 'Spintex');
   assert.equal(customerSelf.location.lat, 5.6295);
-  assert.equal((await as('other', "select * from storage.objects where bucket_id='siesie-private'")).length,0);
-  assert.equal((await as('admin', "select * from storage.objects where bucket_id='siesie-private'")).length,2);
+  assert.equal((await as('other', "select * from storage.objects where bucket_id='siesie-private'")).length, 0);
+  assert.equal((await as('admin', "select * from storage.objects where bucket_id='siesie-private'")).length, 2);
   await assert.rejects(as('other', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/forged.jpg`]), /row-level security/);
   pass('Worker registration and admin verification keep identity images, phone, payout and exact GPS data private');
-  const jid='SS-ABCDEF12-3456';
-  const booking={id:jid,workerId:ids.worker,customerId:ids.other,service:'tiling',title:'Retile the bathroom',scope:'Install new bathroom floor tiles and finish all edges.',area:'East Legon',address:'Private customer street address',location:{lat:5.6352,lng:-0.1594,area:'East Legon'},preferredDate:new Date(Date.now()+86400000).toISOString(),photos:[]};
-  assert.equal(await action('customer','request_booking',booking),jid);
-  assert.equal((await snapshot('customer')).jobs[0].customerId,ids.customer);
-  assert.equal((await snapshot('customer')).jobs[0].location.lat,5.6352);
-  assert.equal((await snapshot('worker')).jobs[0].address,'Shared after payment');
-  assert.equal((await snapshot('worker')).jobs[0].location,undefined,'Exact customer booking location is hidden from worker before payment');
-  assert.deepEqual((await snapshot('other')).jobs,[]);
-  await assert.rejects(action('other','cancel',{jobId:jid}), /Booking unavailable/);
-  await assert.rejects(action('customer','accept',{jobId:jid,amount:200,date:booking.preferredDate}), /not allowed/);
-  await action('worker','accept',{jobId:jid,amount:200,date:booking.preferredDate,note:'Materials included'});
-  assert.equal((await snapshot('customer')).jobs[0].status,'quoted');
-  await assert.rejects(action('customer','recordPayment',{jobId:jid,amount:200}), /not allowed/);
-  await assert.rejects(action('worker','complete',{jobId:jid,note:'Fake completion',photos:[]}), /not allowed/);
-  await action('customer','cancel',{jobId:jid});
-  assert.equal((await snapshot('worker')).jobs[0].status,'cancelled');
-  await assert.rejects(action('worker','accept',{jobId:jid,amount:200,date:booking.preferredDate}), /not allowed/);
+
+  // Duplicate sign-up & verification prevention, Didit placeholder non-collision, and admin sign-up visibility
+  const checkSignup = async (who, input) => (await as(who, 'select public.siesie_check_signup($1::jsonb) as r', [JSON.stringify(input)]))[0].r;
+  assert.equal((await checkSignup(null, { phone: '+233 24 100 0003' })).ok, false);
+  assert.equal((await checkSignup(null, { ghanaCardNumber: 'gha 123456789 0' })).ok, false);
+  assert.equal((await checkSignup(null, { payout: { type: 'momo', network: 'mtn', number: '+233241000003', name: 'Dup' } })).ok, false);
+  assert.equal((await checkSignup(null, { phone: '0241999001', ghanaCardNumber: 'GHA-999000111-2', payout: { type: 'momo', network: 'mtn', number: '0241999001', name: 'Fresh' } })).ok, true);
+  await assert.rejects(db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', ['40000000-0000-4000-8000-000000000099', JSON.stringify({ name: 'Dup Phone', phone: '+233 24 100 0001', role: 'customer' })]), /already registered/);
+  for (const name of ['front', 'portrait']) await as('otherWorker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.otherWorker}/verification/${name}.jpg`]);
+  const otherWorkerBase = {
+    name: 'Other Worker', phone: '0241000004', services: ['plumbing'], baseArea: 'Osu', areas: ['Osu'], serviceRadiusKm: 10, serviceCenter: { lat: 5.56, lng: -0.18 },
+    bio: 'Experienced plumber covering Osu and Airport Residential.', yearsExperience: 5,
+    pricing: { mode: 'quote', from: 100, to: 400, unit: 'per job' }, availability: { days: [1, 2], note: '' },
+    payout: { type: 'momo', network: 'mtn', number: '0241000004', name: 'Other Worker' },
+    ghanaCardNumber: 'GHA-222333444-5', frontPhoto: photo('otherWorker', 'verification', 'front'), selfie: photo('otherWorker', 'verification', 'portrait'),
+  };
+  await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, ghanaCardNumber: 'gha 123456789 0' }), /Ghana Card or ID/);
+  await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, phone: '+233 24 100 0003' }), /phone number/);
+  await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, payout: { type: 'momo', network: 'mtn', number: '0241000003', name: 'Other Worker' } }), /payout account/);
+  const diditCall = async (act, input) => db.transaction(async (tx) => {
+    await tx.exec('set local role service_role');
+    return (await tx.query('select public.siesie_didit($1,$2::jsonb) as r', [act, JSON.stringify(input)])).rows[0].r;
+  });
+  await diditCall('record_session', { workerId: ids.otherWorker, sessionId: 'didit-ph-1', sessionUrl: 'https://verify.didit.me/1', workflowId: 'wf', status: 'In Progress' });
+  await assert.rejects(diditCall('apply_decision', { workerId: ids.otherWorker, sessionId: 'didit-ph-1', diditStatus: 'Approved', documentType: 'Identity Card', documentNumber: 'GHA 123456789 0' }), /Ghana Card or ID/);
+  await db.query("update public.siesie_workers set verification='not_submitted', verification_note=null where id=$1", [ids.otherWorker]);
+  await db.query("update public.siesie_worker_private set documents='{}'::jsonb where id=$1", [ids.otherWorker]);
+  const adminSnapshot = await snapshot('admin');
+  assert.ok(adminSnapshot.workers.some((w) => w.id === ids.otherWorker && w.verification === 'not_submitted'), 'Admins see unsubmitted new worker sign-ups');
+  assert.ok(adminSnapshot.customers.some((c) => c.id === ids.customer) && adminSnapshot.customers.some((c) => c.id === ids.other), 'Admins see all customer sign-ups');
+  pass('Duplicate sign-up/ID/phone/payout guards and admin dashboard sign-up visibility work cleanly');
+  const jid = 'SS-ABCDEF12-3456';
+  const booking = { id: jid, workerId: ids.worker, customerId: ids.other, service: 'tiling', title: 'Retile the bathroom', scope: 'Install new bathroom floor tiles and finish all edges.', area: 'East Legon', address: 'Private customer street address', location: { lat: 5.6352, lng: -0.1594, area: 'East Legon' }, preferredDate: new Date(Date.now() + 86400000).toISOString(), photos: [] };
+  assert.equal(await action('customer', 'request_booking', booking), jid);
+  assert.equal((await snapshot('customer')).jobs[0].customerId, ids.customer);
+  assert.equal((await snapshot('customer')).jobs[0].location.lat, 5.6352);
+  assert.equal((await snapshot('worker')).jobs[0].address, 'Shared after payment');
+  assert.equal((await snapshot('worker')).jobs[0].location, undefined, 'Exact customer booking location is hidden from worker before payment');
+  assert.deepEqual((await snapshot('other')).jobs, []);
+  await assert.rejects(action('other', 'cancel', { jobId: jid }), /Booking unavailable/);
+  await assert.rejects(action('customer', 'accept', { jobId: jid, amount: 200, date: booking.preferredDate }), /not allowed/);
+  await action('worker', 'accept', { jobId: jid, amount: 200, date: booking.preferredDate, note: 'Materials included' });
+  assert.equal((await snapshot('customer')).jobs[0].status, 'quoted');
+  await assert.rejects(action('customer', 'recordPayment', { jobId: jid, amount: 200 }), /not allowed/);
+  await assert.rejects(action('worker', 'complete', { jobId: jid, note: 'Fake completion', photos: [] }), /not allowed/);
+  await action('customer', 'cancel', { jobId: jid });
+  assert.equal((await snapshot('worker')).jobs[0].status, 'cancelled');
+  await assert.rejects(action('worker', 'accept', { jobId: jid, amount: 200, date: booking.preferredDate }), /not allowed/);
   pass('Bookings use the authenticated owner, enforce participant/state rules and reject client-forged payments');
-  const c=(await chat('customer','/conversations',{peerId:ids.worker})).conversation;
-  assert.equal((await chat('customer','/conversations',{peerId:ids.worker})).conversation.id,c.id);
-  const message=(await chat('customer',`/conversations/${c.id}/messages`,{body:'Hello from a customer',clientId:'retry-1',senderId:ids.worker})).message;
-  assert.equal(message.senderId,ids.customer);
-  assert.equal((await chat('customer',`/conversations/${c.id}/messages`,{body:'Hello from a customer',clientId:'retry-1'})).message.id,message.id);
-  await assert.rejects(chat('customer',`/conversations/${c.id}/messages`,{body:'Different retry',clientId:'retry-1'}), /already used/);
-  await assert.rejects(chat('other',`/conversations/${c.id}/messages`), /unavailable/);
-  await assert.rejects(chat('admin',`/conversations/${c.id}/messages`), /customer or professional/);
-  assert.equal((await chat('worker','/conversations')).conversations[0].unreadCount,1);
-  await chat('worker',`/conversations/${c.id}/read`,{messageId:message.id});
-  assert.equal((await chat('worker','/conversations')).conversations[0].unreadCount,0);
-  assert.equal((await chat('customer','/conversations')).conversations[0].peerReadCursor,message.sequence);
-  await chat('worker',`/conversations/${c.id}/messages`,{body:'Hello from a professional',clientId:'reply'});
-  const page=await chat('customer',`/conversations/${c.id}/messages`,null,0,1);
-  assert.equal(page.messages.length,1); assert.equal(page.hasMore,true);
+  const c = (await chat('customer', '/conversations', { peerId: ids.worker })).conversation;
+  assert.equal((await chat('customer', '/conversations', { peerId: ids.worker })).conversation.id, c.id);
+  const message = (await chat('customer', `/conversations/${c.id}/messages`, { body: 'Hello from a customer', clientId: 'retry-1', senderId: ids.worker })).message;
+  assert.equal(message.senderId, ids.customer);
+  assert.equal((await chat('customer', `/conversations/${c.id}/messages`, { body: 'Hello from a customer', clientId: 'retry-1' })).message.id, message.id);
+  await assert.rejects(chat('customer', `/conversations/${c.id}/messages`, { body: 'Different retry', clientId: 'retry-1' }), /already used/);
+  await assert.rejects(chat('other', `/conversations/${c.id}/messages`), /unavailable/);
+  await assert.rejects(chat('admin', `/conversations/${c.id}/messages`), /customer or professional/);
+  assert.equal((await chat('worker', '/conversations')).conversations[0].unreadCount, 1);
+  await chat('worker', `/conversations/${c.id}/read`, { messageId: message.id });
+  assert.equal((await chat('worker', '/conversations')).conversations[0].unreadCount, 0);
+  assert.equal((await chat('customer', '/conversations')).conversations[0].peerReadCursor, message.sequence);
+  await chat('worker', `/conversations/${c.id}/messages`, { body: 'Hello from a professional', clientId: 'reply' });
+  const page = await chat('customer', `/conversations/${c.id}/messages`, null, 0, 1);
+  assert.equal(page.messages.length, 1); assert.equal(page.hasMore, true);
   pass('Shared messages enforce membership and sender identity, retries, unread counts, receipts and pagination');
-  const callId=crypto.randomUUID();
-  await assert.rejects(call('other','create',{callId,conversationId:c.id,mode:'voice'}), /conversation/);
-  await assert.rejects(call('admin','sync'), /customer or pro/);
-  const created=(await call('customer','create',{callId,conversationId:c.id,mode:'video'})).call;
-  assert.equal(created.callerId,ids.customer); assert.equal(created.calleeId,ids.worker);
-  assert.equal(created.deliveredAt,null,'Calling, not yet ringing on the other device');
-  assert.equal((await call('customer','create',{callId,conversationId:c.id,mode:'video'})).call.id,callId);
-  await assert.rejects(call('worker','create',{callId:crypto.randomUUID(),conversationId:c.id,mode:'voice'}), /already on a call/);
-  assert.equal((await call('customer','sync',{callId})).call.deliveredAt,null,"The caller's own sync does not make it ring");
-  assert.equal((await call('worker','sync')).call.id,callId);
-  assert.ok((await call('customer','sync',{callId})).call.deliveredAt,'Once the callee has it, the caller sees it ringing');
-  await assert.rejects(call('customer','accept',{callId}), /already been/);
-  await assert.rejects(call('other','sync',{callId}), /unavailable/);
-  const signal={callId,kind:'offer',clientId:crypto.randomUUID(),payload:{type:'offer',sdp:'test-offer'}};
-  await call('customer','signal',signal); await call('customer','signal',signal);
-  assert.equal((await call('worker','sync',{callId})).signals.length,0,'SDP is not exposed before accepting');
-  await call('worker','accept',{callId});
-  assert.equal((await call('worker','sync',{callId})).signals.length,1);
-  assert.equal((await call('worker','sync',{callId,device:ids.otherWorker})).owned,false);
-  assert.equal((await call('worker','sync',{callId,device:ids.otherWorker})).signals.length,0);
-  await assert.rejects(call('worker','end',{callId,device:ids.otherWorker}), /another device/);
-  await assert.rejects(call('worker','signal',{...signal,clientId:crypto.randomUUID()}), /sender/);
-  await call('worker','signal',{callId,kind:'answer',clientId:crypto.randomUUID(),payload:{type:'answer',sdp:'test-answer'}});
-  assert.equal((await call('customer','sync',{callId})).signals[0].kind,'answer');
-  for(let i=0;i<3;i++) assert.equal((await call('customer','relay',{callId})).allowed,true);
-  await assert.rejects(call('customer','relay',{callId}), /limit reached/);
-  await call('worker','end',{callId});
-  assert.equal((await call('customer','sync',{callId})).call.state,'ended');
-  assert.equal((await db.query('select * from public.siesie_call_signals where call_id=$1',[callId])).rows.length,0);
-  await assert.rejects(call('customer','signal',signal), /ended/);
-  const reverseId=crypto.randomUUID();
-  await call('worker','create',{callId:reverseId,conversationId:c.id,mode:'voice'});
-  await call('customer','decline',{callId:reverseId});
-  assert.equal((await call('worker','sync',{callId:reverseId})).call.state,'declined');
-  const missedId=crypto.randomUUID();
-  await call('customer','create',{callId:missedId,conversationId:c.id,mode:'voice'});
-  await db.query("update public.siesie_calls set created_at=now()-interval '46 seconds' where id=$1",[missedId]);
-  assert.equal((await call('worker','sync',{callId:missedId})).call.state,'missed');
-  assert.ok((await snapshot('worker')).notices.some(n=>n.text.includes('Missed voice call')));
-  const disconnectedId=crypto.randomUUID();
-  await call('worker','create',{callId:disconnectedId,conversationId:c.id,mode:'voice'});
-  await call('customer','accept',{callId:disconnectedId});
-  await db.query("update public.siesie_calls set caller_seen=now()-interval '91 seconds' where id=$1",[disconnectedId]);
-  assert.equal((await call('customer','sync',{callId:disconnectedId})).call.state,'ended');
-  await assert.rejects(as('customer','select * from public.siesie_call_signals'), /permission denied/);
+  const callId = crypto.randomUUID();
+  await assert.rejects(call('other', 'create', { callId, conversationId: c.id, mode: 'voice' }), /conversation/);
+  await assert.rejects(call('admin', 'sync'), /customer or pro/);
+  const created = (await call('customer', 'create', { callId, conversationId: c.id, mode: 'video' })).call;
+  assert.equal(created.callerId, ids.customer); assert.equal(created.calleeId, ids.worker);
+  assert.equal(created.deliveredAt, null, 'Calling, not yet ringing on the other device');
+  assert.equal((await call('customer', 'create', { callId, conversationId: c.id, mode: 'video' })).call.id, callId);
+  await assert.rejects(call('worker', 'create', { callId: crypto.randomUUID(), conversationId: c.id, mode: 'voice' }), /already on a call/);
+  assert.equal((await call('customer', 'sync', { callId })).call.deliveredAt, null, "The caller's own sync does not make it ring");
+  assert.equal((await call('worker', 'sync')).call.id, callId);
+  assert.ok((await call('customer', 'sync', { callId })).call.deliveredAt, 'Once the callee has it, the caller sees it ringing');
+  await assert.rejects(call('customer', 'accept', { callId }), /already been/);
+  await assert.rejects(call('other', 'sync', { callId }), /unavailable/);
+  const signal = { callId, kind: 'offer', clientId: crypto.randomUUID(), payload: { type: 'offer', sdp: 'test-offer' } };
+  await call('customer', 'signal', signal); await call('customer', 'signal', signal);
+  assert.equal((await call('worker', 'sync', { callId })).signals.length, 0, 'SDP is not exposed before accepting');
+  await call('worker', 'accept', { callId });
+  assert.equal((await call('worker', 'sync', { callId })).signals.length, 1);
+  assert.equal((await call('worker', 'sync', { callId, device: ids.otherWorker })).owned, false);
+  assert.equal((await call('worker', 'sync', { callId, device: ids.otherWorker })).signals.length, 0);
+  await assert.rejects(call('worker', 'end', { callId, device: ids.otherWorker }), /another device/);
+  await assert.rejects(call('worker', 'signal', { ...signal, clientId: crypto.randomUUID() }), /sender/);
+  await call('worker', 'signal', { callId, kind: 'answer', clientId: crypto.randomUUID(), payload: { type: 'answer', sdp: 'test-answer' } });
+  assert.equal((await call('customer', 'sync', { callId })).signals[0].kind, 'answer');
+  for (let i = 0; i < 3; i++) assert.equal((await call('customer', 'relay', { callId })).allowed, true);
+  await assert.rejects(call('customer', 'relay', { callId }), /limit reached/);
+  await call('worker', 'end', { callId });
+  assert.equal((await call('customer', 'sync', { callId })).call.state, 'ended');
+  assert.equal((await db.query('select * from public.siesie_call_signals where call_id=$1', [callId])).rows.length, 0);
+  await assert.rejects(call('customer', 'signal', signal), /ended/);
+  const reverseId = crypto.randomUUID();
+  await call('worker', 'create', { callId: reverseId, conversationId: c.id, mode: 'voice' });
+  await call('customer', 'decline', { callId: reverseId });
+  assert.equal((await call('worker', 'sync', { callId: reverseId })).call.state, 'declined');
+  const missedId = crypto.randomUUID();
+  await call('customer', 'create', { callId: missedId, conversationId: c.id, mode: 'voice' });
+  await db.query("update public.siesie_calls set created_at=now()-interval '46 seconds' where id=$1", [missedId]);
+  assert.equal((await call('worker', 'sync', { callId: missedId })).call.state, 'missed');
+  assert.ok((await snapshot('worker')).notices.some(n => n.text.includes('Missed voice call')));
+  const disconnectedId = crypto.randomUUID();
+  await call('worker', 'create', { callId: disconnectedId, conversationId: c.id, mode: 'voice' });
+  await call('customer', 'accept', { callId: disconnectedId });
+  await db.query("update public.siesie_calls set caller_seen=now()-interval '91 seconds' where id=$1", [disconnectedId]);
+  assert.equal((await call('customer', 'sync', { callId: disconnectedId })).call.state, 'ended');
+  await assert.rejects(as('customer', 'select * from public.siesie_call_signals'), /permission denied/);
   pass('Both call directions enforce membership, device ownership, busy limits, signaling privacy, expiry and relay limits');
 
-  const missedNotice=(await snapshot('worker')).notices.find(n=>n.text.includes('Missed voice call'));
-  assert.equal(missedNotice.conversationId,c.id,'A missed call opens the conversation to call back');
+  const missedNotice = (await snapshot('worker')).notices.find(n => n.text.includes('Missed voice call'));
+  assert.equal(missedNotice.conversationId, c.id, 'A missed call opens the conversation to call back');
   // A 2-minute call that ended normally, and one that dropped: timed to its last heartbeat, not the sweep.
-  await db.query("update public.siesie_calls set accepted_at=now()-interval '125 seconds',ended_at=now()-interval '5 seconds',caller_seen=now()-interval '6 seconds',callee_seen=now()-interval '6 seconds' where id=$1",[callId]);
-  await db.query("update public.siesie_calls set accepted_at=now()-interval '300 seconds',ended_at=now(),caller_seen=now()-interval '200 seconds',callee_seen=now()-interval '2 seconds' where id=$1",[disconnectedId]);
-  const history=async(who)=>(await call(who,'history',{conversationId:c.id})).calls;
-  const mine=await history('customer');
-  assert.equal(mine.length,4); assert.deepEqual(mine.map(h=>h.state),['ended','declined','ended','missed'],'Newest first (the missed call was backdated above)');
-  const byId=Object.fromEntries(mine.map(h=>[h.id,h]));
-  assert.equal(byId[callId].outgoing,true); assert.equal(byId[callId].mode,'video'); assert.equal(byId[callId].seconds,120);
-  assert.equal(byId[disconnectedId].outgoing,false); assert.equal(byId[disconnectedId].seconds,103,'A dropped call stops at the last heartbeat plus 3 seconds');
-  assert.equal(byId[missedId].seconds,null); assert.equal(byId[reverseId].state,'declined');
-  assert.equal((await history('worker')).find(h=>h.id===callId).outgoing,false,'Direction is from the viewer');
-  await assert.rejects(call('other','history',{conversationId:c.id}), /unavailable/);
-  await assert.rejects(call('admin','history',{conversationId:c.id}), /customer or pro/);
+  await db.query("update public.siesie_calls set accepted_at=now()-interval '125 seconds',ended_at=now()-interval '5 seconds',caller_seen=now()-interval '6 seconds',callee_seen=now()-interval '6 seconds' where id=$1", [callId]);
+  await db.query("update public.siesie_calls set accepted_at=now()-interval '300 seconds',ended_at=now(),caller_seen=now()-interval '200 seconds',callee_seen=now()-interval '2 seconds' where id=$1", [disconnectedId]);
+  const history = async (who) => (await call(who, 'history', { conversationId: c.id })).calls;
+  const mine = await history('customer');
+  assert.equal(mine.length, 4); assert.deepEqual(mine.map(h => h.state), ['ended', 'declined', 'ended', 'missed'], 'Newest first (the missed call was backdated above)');
+  const byId = Object.fromEntries(mine.map(h => [h.id, h]));
+  assert.equal(byId[callId].outgoing, true); assert.equal(byId[callId].mode, 'video'); assert.equal(byId[callId].seconds, 120);
+  assert.equal(byId[disconnectedId].outgoing, false); assert.equal(byId[disconnectedId].seconds, 103, 'A dropped call stops at the last heartbeat plus 3 seconds');
+  assert.equal(byId[missedId].seconds, null); assert.equal(byId[reverseId].state, 'declined');
+  assert.equal((await history('worker')).find(h => h.id === callId).outgoing, false, 'Direction is from the viewer');
+  await assert.rejects(call('other', 'history', { conversationId: c.id }), /unavailable/);
+  await assert.rejects(call('admin', 'history', { conversationId: c.id }), /customer or pro/);
   pass('Calls show Calling until the other device rings; history lists both sides\' calls with honest durations; missed calls link to the chat');
-  await assert.rejects(action('customer','settings',{commissionPct:0,confirmWindowHours:24}), /Admin/);
-  await action('admin','settings',{commissionPct:12,confirmWindowHours:72});
-  assert.equal((await snapshot('customer')).settings.commissionPct,12);
-  await action('worker','read_notices',{userId:ids.customer});
-  assert.ok((await snapshot('worker')).notices.every(n=>n.read));
-  assert.ok((await snapshot('customer')).notices.some(n=>!n.read));
+  await assert.rejects(action('customer', 'settings', { commissionPct: 0, confirmWindowHours: 24 }), /Admin/);
+  await action('admin', 'settings', { commissionPct: 12, confirmWindowHours: 72 });
+  assert.equal((await snapshot('customer')).settings.commissionPct, 12);
+  await action('worker', 'read_notices', { userId: ids.customer });
+  assert.ok((await snapshot('worker')).notices.every(n => n.read));
+  assert.ok((await snapshot('customer')).notices.some(n => !n.read));
   pass('Admin settings and per-user notification updates are restricted');
 
   // ── Hardening (202611130001_hardening.sql, 202611130002_money_checks.sql) ──
@@ -222,7 +254,8 @@ try {
   assert.equal((await snapshot('other')).notices.length, 100, 'The snapshot returns the 100 most recent notices');
   assert.equal((await snapshot('other')).notices[0].text, 'Notice 150');
   const paid = (id, extra) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'closed', JSON.stringify({
-    title: 'Finished job', service: 'tiling', area: 'East Legon', events: [], quote: { amount: 200, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 200 }, ...extra })]);
+    title: 'Finished job', service: 'tiling', area: 'East Legon', events: [], quote: { amount: 200, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 200 }, ...extra
+  })]);
   await paid('SS-STATS0001-0001', { payout: { gross: 200, commission: 20, net: 180, status: 'sent' }, customerReview: { rating: 5, text: 'Great' } });
   await paid('SS-STATS0002-0001', { refund: { amount: 200 }, dispute: { resolution: { outcome: 'refund', toWorker: 0, toCustomer: 200 } }, customerReview: { rating: 1, text: 'No show' } });
   const stats = (await snapshot('admin')).workers.find((w) => w.id === ids.worker);
@@ -286,7 +319,7 @@ try {
   await assert.rejects(profile('customer', { ...valid, name: 'A' }), /full name/);
   await assert.rejects(profile('customer', { ...valid, phone: '12345' }), /Ghana mobile/);
   await assert.rejects(profile('customer', { ...valid, role: 'admin' }), /Unexpected profile field/);
-  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241234567', area: 'East Legon' }), /Unexpected profile field/, 'Pros change only their photo here');
+  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241000003', area: 'East Legon' }), /Unexpected profile field/, 'Pros change only their photo here');
   await assert.rejects(profile('admin', { avatar: null }), /Customer or professional access/);
   await assert.rejects(profile(null, valid), /permission denied/);
   await assert.rejects(profile('customer', { ...valid, name: '<>' }), /full name/, 'Markup characters are removed before the length check');
@@ -314,7 +347,8 @@ try {
 
   // Siesie Assistant: a job marked done opens a check-in while the payment is held; answers arrive through the service role.
   const paidJob = (id, title) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'in_progress', JSON.stringify({
-    title, service: 'plumbing', area: 'East Legon', events: [], quote: { amount: 300, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 300 } })]);
+    title, service: 'plumbing', area: 'East Legon', events: [], quote: { amount: 300, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 300 }
+  })]);
   const setStatus = (id, next, extra = {}) => db.query('update public.siesie_jobs set status=$2,data=data||$3::jsonb where id=$1', [id, next, JSON.stringify(extra)]);
   await paidJob('SS-FEEDBK01-0001', 'Fix the kitchen tap'); await paidJob('SS-FEEDBK02-0001', 'Unblock the shower'); await paidJob('SS-FEEDBK03-0001', 'Replace the cistern');
   await setStatus('SS-FEEDBK01-0001', 'completed', { confirmBy: new Date(Date.now() + 48 * 3600_000).toISOString() });
@@ -335,9 +369,11 @@ try {
   assert.deepEqual([loaded.state.step, loaded.ctx.workerFirst, loaded.ctx.customerFirst, loaded.ctx.jobTitle, loaded.ctx.existingRating, loaded.ctx.money, Number(loaded.ctx.amount)], ['rating', 'Real', 'other', 'Fix the kitchen tap', null, 'held', 300]);
   await assert.rejects(svc('load', { customerId: ids.customer, feedbackId: open.id }), /unavailable/, "Someone else's conversation");
   await assert.rejects(svc('load', { customerId: ids.worker, feedbackId: open.id }), /Customer access/, 'Only customers have a thread');
-  const rate = { customerId: ids.other, feedbackId: open.id, expectedStep: 'rating', clientId: 'answer-1', echo: '★★☆☆☆ 2 out of 5',
+  const rate = {
+    customerId: ids.other, feedbackId: open.id, expectedStep: 'rating', clientId: 'answer-1', echo: '★★☆☆☆ 2 out of 5',
     patch: { step: 'issue', status: 'open', rating: 2, sentiment: 'negative', answers: {} }, review: 2,
-    messages: [{ body: "I'm sorry it didn't go well." }, { body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [{ value: 'unfinished', label: 'Work left unfinished' }] } }] };
+    messages: [{ body: "I'm sorry it didn't go well." }, { body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [{ value: 'unfinished', label: 'Work left unfinished' }] } }]
+  };
   let applied = await svc('apply', rate);
   assert.equal(applied.messages.length, 4);
   assert.equal((await db.query("select data->'customerReview' as r from public.siesie_jobs where id='SS-FEEDBK01-0001'")).rows[0].r, null, 'While the payment is held, the stars wait for its release');
@@ -348,17 +384,23 @@ try {
   await action('other', 'dispute', { jobId: 'SS-FEEDBK01-0001', reason: 'unfinished', details: 'The tap still drips after the visit.', evidence: [] });
   t1 = await thread();
   assert.match(t1.messages.at(-1).body, /^Payment on hold\. Our team will review “Fix the kitchen tap” before any money moves/);
-  await svc('apply', { ...rate, clientId: 'answer-3', expectedStep: 'issue', echo: 'Work left unfinished', review: undefined,
-    patch: { step: 'details', status: 'open', answers: { issue: 'unfinished' } }, messages: [{ body: 'Tell us what happened.', prompt: { step: 'details', kind: 'text', placeholder: '', required: true } }] });
-  applied = await svc('apply', { ...rate, clientId: 'answer-4', expectedStep: 'details', echo: 'The tap still drips.', review: undefined,
+  await svc('apply', {
+    ...rate, clientId: 'answer-3', expectedStep: 'issue', echo: 'Work left unfinished', review: undefined,
+    patch: { step: 'details', status: 'open', answers: { issue: 'unfinished' } }, messages: [{ body: 'Tell us what happened.', prompt: { step: 'details', kind: 'text', placeholder: '', required: true } }]
+  });
+  applied = await svc('apply', {
+    ...rate, clientId: 'answer-4', expectedStep: 'details', echo: 'The tap still drips.', review: undefined,
     patch: { step: 'done', status: 'done', answers: { issue: 'unfinished', details: 'The tap still drips.', flagged: { category: 'unfinished', urgency: 'normal' } }, sentiment: 'negative' },
-    messages: [{ body: 'Thank you. This booking is already with our team for review.' }] });
+    messages: [{ body: 'Thank you. This booking is already with our team for review.' }]
+  });
   assert.match(applied.messages.at(-1).body, /How well did Real do the job\?/, 'The waiting booking gets its turn');
   assert.deepEqual(applied.feedback.map((f) => [f.id, f.status]), [[queued.id, 'open']]);
   await assert.rejects(svc('apply', { ...rate, clientId: 'answer-5', expectedStep: 'done' }), /already been answered/, 'A finished conversation takes no more answers');
   // The second booking: five stars while held, then the customer releases the payment and the stars go up with it.
-  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'rating', clientId: 'answer-6', echo: '★★★★★ 5 out of 5', review: 5,
-    patch: { step: 'tidiness', status: 'open', rating: 5, sentiment: 'positive', answers: {} }, messages: [{ body: 'Brilliant, thank you!' }] });
+  await svc('apply', {
+    customerId: ids.other, feedbackId: queued.id, expectedStep: 'rating', clientId: 'answer-6', echo: '★★★★★ 5 out of 5', review: 5,
+    patch: { step: 'tidiness', status: 'open', rating: 5, sentiment: 'positive', answers: {} }, messages: [{ body: 'Brilliant, thank you!' }]
+  });
   await action('other', 'confirm', { jobId: 'SS-FEEDBK02-0001' });
   const releasedJob = (await db.query("select data from public.siesie_jobs where id='SS-FEEDBK02-0001'")).rows[0].data;
   assert.equal(releasedJob.customerReview.rating, 5, 'Releasing the payment posts the stars');
@@ -383,22 +425,30 @@ try {
   await assert.rejects(svc('say', { ...say, clientId: 'say-2', messages: Array.from({ length: 7 }, () => ({ body: 'x' })) }), /Invalid answer/);
   // Reporting a problem on a released booking reopens it; once the money has gone, the problem becomes a support case.
   await assert.rejects(svc('load_job', { customerId: ids.customer, jobId: 'SS-FEEDBK02-0001' }), /paid bookings/, "Someone else's booking");
-  const report = { customerId: ids.other, jobId: 'SS-FEEDBK02-0001', clientId: 'report-1', echo: 'Report a problem with “Unblock the shower”',
-    patch: { step: 'issue', status: 'open', answers: { reported: true } }, messages: [{ body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [] } }] };
+  const report = {
+    customerId: ids.other, jobId: 'SS-FEEDBK02-0001', clientId: 'report-1', echo: 'Report a problem with “Unblock the shower”',
+    patch: { step: 'issue', status: 'open', answers: { reported: true } }, messages: [{ body: 'What went wrong?', prompt: { step: 'issue', kind: 'choice', options: [] } }]
+  };
   await assert.rejects(svc('report', report), /open question/, 'The second check-in is still open');
-  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'tidiness', clientId: 'answer-7', echo: 'Yes, spotless',
-    patch: { step: 'done', status: 'done', answers: { tidiness: 'spotless' } }, messages: [{ body: 'Thanks!' }] });
+  await svc('apply', {
+    customerId: ids.other, feedbackId: queued.id, expectedStep: 'tidiness', clientId: 'answer-7', echo: 'Yes, spotless',
+    patch: { step: 'done', status: 'done', answers: { tidiness: 'spotless' } }, messages: [{ body: 'Thanks!' }]
+  });
   const third = (await thread()).feedback.find((f) => f.jobId === 'SS-FEEDBK03-0001');
-  await svc('apply', { customerId: ids.other, feedbackId: third.id, expectedStep: 'rating', clientId: 'answer-8', echo: '★★★★☆ 4 out of 5', review: 4,
-    patch: { step: 'done', status: 'done', rating: 4, answers: {} }, messages: [{ body: 'Thanks!' }] });
+  await svc('apply', {
+    customerId: ids.other, feedbackId: third.id, expectedStep: 'rating', clientId: 'answer-8', echo: '★★★★☆ 4 out of 5', review: 4,
+    patch: { step: 'done', status: 'done', rating: 4, answers: {} }, messages: [{ body: 'Thanks!' }]
+  });
   assert.equal((await db.query("select data->'customerReview'->>'rating' as r from public.siesie_jobs where id='SS-FEEDBK03-0001'")).rows[0].r, '4', 'Stars given after the release are posted straight away');
   applied = await svc('report', report);
   assert.equal((await svc('report', report)).messages.length, applied.messages.length, 'A retried report changes nothing');
   assert.equal(applied.feedback.find((f) => f.id === queued.id)?.step, 'issue', 'The same conversation reopens at "what went wrong?"');
   await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'issue', clientId: 'answer-9', echo: 'Work left unfinished', patch: { step: 'details', status: 'open', answers: { issue: 'unfinished' } }, messages: [] });
-  applied = await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'details', clientId: 'answer-10', echo: 'The drain is blocked again.',
+  applied = await svc('apply', {
+    customerId: ids.other, feedbackId: queued.id, expectedStep: 'details', clientId: 'answer-10', echo: 'The drain is blocked again.',
     patch: { step: 'done', status: 'done', answers: { details: 'The drain is blocked again.' } }, messages: [{ body: "Thank you for telling us. We'll take it from here." }],
-    supportCase: { category: 'unfinished', summary: 'The drain is blocked again.', urgency: 'normal' } });
+    supportCase: { category: 'unfinished', summary: 'The drain is blocked again.', urgency: 'normal' }
+  });
   assert.ok(applied.messages.some((m) => /^I've opened support case SC-[A-Z0-9]{6}\. Our support team will contact you within one working day\.$/.test(m.body)));
   const caseRow = (await snapshot('admin')).supportCases.find((s) => s.feedbackId === queued.id);
   assert.equal(caseRow.status, 'open'); assert.equal(caseRow.category, 'unfinished'); assert.equal(caseRow.jobId, 'SS-FEEDBK02-0001');
@@ -415,8 +465,10 @@ try {
   await assert.rejects(resolve('admin', { caseId: caseRow.id, resolution: 'Plumber returned on Tuesday and cleared the trap.' }), /already resolved/);
   assert.ok((await snapshot('other')).notices.some((n) => n.text.startsWith(`Siesie support resolved your case ${caseRow.reference} about “Unblock the shower”: Plumber returned`)));
   await svc('report', { ...report, clientId: 'report-2' });
-  await svc('apply', { customerId: ids.other, feedbackId: queued.id, expectedStep: 'issue', clientId: 'answer-11', echo: 'Something else', patch: { step: 'done', status: 'done', answers: {} }, messages: [],
-    supportCase: { category: 'other', summary: 'It happened a third time.', urgency: 'normal' } });
+  await svc('apply', {
+    customerId: ids.other, feedbackId: queued.id, expectedStep: 'issue', clientId: 'answer-11', echo: 'Something else', patch: { step: 'done', status: 'done', answers: {} }, messages: [],
+    supportCase: { category: 'other', summary: 'It happened a third time.', urgency: 'normal' }
+  });
   assert.equal((await snapshot('admin')).supportCases.filter((s) => s.feedbackId === queued.id).length, 2, 'After a case is resolved, a new report can open another');
   await as('other', "select public.siesie_assistant('read')");
   assert.ok((await thread()).messages.every((m) => m.readAt), 'Reading the thread marks it read');
@@ -551,8 +603,8 @@ try {
   pass('Waitlist mode: the mode is public and only admins switch it (audited); guests and accounts without early access get no data and cannot book; sign-ups need an invite; anyone can join the waitlist and only admins can read it');
   // Sign-up details from a script are cleaned; a phone number that isn't a Ghana mobile is refused; nobody signs up as an admin.
   await assert.rejects(db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000003', 'bot@example.com', JSON.stringify({ name: 'Bot', phone: '12345', role: 'customer' })]), /Ghana mobile/);
-  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000004', 'kofi@example.com', JSON.stringify({ name: ' <b>Kofi</b>\u0007   Mensah ', phone: '+233 24 412 3456', area: ' Osu<script> ', role: 'admin' })]);
-  assert.deepEqual((await db.query("select role,name,phone,area from public.siesie_profiles where id='40000000-0000-4000-8000-000000000004'")).rows[0], { role: 'customer', name: 'bKofi/b Mensah', phone: '0244123456', area: 'Osuscript' });
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', ['40000000-0000-4000-8000-000000000004', 'kofi@example.com', JSON.stringify({ name: ' <b>Kofi</b>\u0007   Mensah ', phone: '+233 24 912 3456', area: ' Osu<script> ', role: 'admin' })]);
+  assert.deepEqual((await db.query("select role,name,phone,area from public.siesie_profiles where id='40000000-0000-4000-8000-000000000004'")).rows[0], { role: 'customer', name: 'bKofi/b Mensah', phone: '0249123456', area: 'Osuscript' });
   pass('Sign-up details are cleaned and checked by the database, whatever sends them');
   // Search telemetry: anyone adds an anonymous search; nothing personal is kept; only admins read the totals.
   const logSearch = async (who, input) => (await as(who, 'select public.siesie_log_search($1::jsonb) as ok', [JSON.stringify(input)]))[0].ok;
@@ -577,5 +629,5 @@ try {
   assert.deepEqual(demand.services, [{ service: 'gardening', count: 2, zero: 2 }, { service: 'plumbing', count: 1, zero: 0 }]);
   pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where pros are missing');
   console.log(`Completed ${checks} Supabase contract groups.`);
-} catch(error) { console.error(error.message); process.exitCode=1; }
+} catch (error) { console.error(error.message); process.exitCode = 1; }
 finally { await db.close(); }

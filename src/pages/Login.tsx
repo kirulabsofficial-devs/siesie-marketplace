@@ -6,6 +6,7 @@ import { AREAS, BRAND, DEMO_OTP } from "../config";
 import { registerCustomer, signInWithCode, useSessionState } from "../data/store";
 import { Avatar, Button, Field, LinkButton, Tile } from "../components/ui";
 import { detectLocation, useGeoState } from "../lib/geo";
+import { normalizePhone } from "../lib/validation";
 import { isValidGhanaMobile } from "../payments/paystack";
 import { phone as fmtPhone } from "../lib/format";
 import { useTitle } from "../lib/hooks";
@@ -78,7 +79,8 @@ function DemoLogin() {
 
   function sendCode(e: React.FormEvent) {
     e.preventDefault();
-    if (!isValidGhanaMobile(number) && !/^0\d{9}$/.test(number.replace(/\D/g, ""))) {
+    const digits = normalizePhone(number);
+    if (!isValidGhanaMobile(digits) && !/^0\d{9}$/.test(digits)) {
       setError("Enter a 10-digit phone number, like 024 412 3456.");
       return;
     }
@@ -108,7 +110,7 @@ function DemoLogin() {
       return;
     }
     try {
-      await registerCustomer({ name: name.trim(), phone: number.replace(/\D/g, ""), area });
+      await registerCustomer({ name: name.trim(), phone: normalizePhone(number), area });
       navigate(next && as !== "worker" ? next : "/search", { replace: true });
     } catch (e) { setError((e as Error).message); }
   }

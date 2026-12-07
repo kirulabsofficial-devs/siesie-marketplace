@@ -2,10 +2,11 @@ import { Link } from "react-router";
 import { ArrowRightIcon, CoinsIcon, MoneyIcon, PaperPlaneTiltIcon, ScalesIcon, SealCheckIcon, WalletIcon } from "@phosphor-icons/react";
 import { SERVICES } from "../../config";
 import { escrowState, useDb } from "../../data/store";
-import { Avatar, PageHeader, Tile } from "../../components/ui";
-import { dateTime, money } from "../../lib/format";
+import { Avatar, EmptyState, PageHeader, Tile } from "../../components/ui";
+import { ago, dateTime, money, phone as fmtPhone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
+import { VerificationPill } from "./AdminRecords";
 import { AdminJobRow, Metrics } from "./shared";
 
 export function AdminOverview() {
@@ -30,11 +31,38 @@ export function AdminOverview() {
 
   const ref = useReveal<HTMLDivElement>();
 
+  const awaitingVerification = db.workers.filter((w) => w.verification === "pending" || w.verification === "not_submitted").length;
   const counts = [
     { n: verifiedWorkers.length, label: "verified workers" },
+    { n: awaitingVerification, label: "awaiting verification" },
     { n: db.customers.length, label: "customers" },
     { n: db.jobs.filter((j) => ["confirmed", "closed"].includes(j.status) && escrowState(j) !== "refunded").length, label: "completed jobs" },
   ];
+
+  const recentSignups = [
+    ...db.customers.map((c) => ({
+      id: c.id,
+      name: c.name,
+      role: "customer" as const,
+      avatar: c.avatar,
+      area: c.area,
+      phone: c.phone,
+      joinedAt: c.joinedAt,
+      verification: undefined,
+    })),
+    ...db.workers.map((w) => ({
+      id: w.id,
+      name: w.name,
+      role: "worker" as const,
+      avatar: w.avatar,
+      area: w.baseArea || w.areas[0] || "",
+      phone: w.phone,
+      joinedAt: w.joinedAt,
+      verification: w.verification,
+    })),
+  ]
+    .sort((a, b) => (b.joinedAt ?? "").localeCompare(a.joinedAt ?? ""))
+    .slice(0, 6);
 
   return (
     <div ref={ref}>
@@ -107,7 +135,7 @@ export function AdminOverview() {
                       {w.name}
                     </Link>
                     <p className="text-xs text-ink-soft">
-                      {w.services.map((s) => SERVICES[s].label).join(" · ")} · {w.baseArea}
+                      {w.services.length ? w.services.map((s) => SERVICES[s]?.label ?? s).join(" · ") : "Profile incomplete"}{w.baseArea ? ` · ${w.baseArea}` : ""}
                     </p>
                   </div>
                 </div>
@@ -122,6 +150,51 @@ export function AdminOverview() {
             );
           })}
         </div>
+      </Tile>
+
+      <Tile data-reveal className="mt-8 p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="display-narrow text-xl">Recent sign-ups</h2>
+          <Link to="/admin/signups" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
+            All sign-ups
+            <ArrowRightIcon className="size-4" aria-hidden />
+          </Link>
+        </div>
+        {!recentSignups.length ? (
+          <EmptyState title="No sign-ups yet." body="New customer and professional sign-ups appear here right away." />
+        ) : (
+          <div className="mt-2 divide-y divide-grout">
+            {recentSignups.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-2 last:pb-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={item.name} src={item.avatar} id={item.id} size="sm" />
+                  <div className="min-w-0">
+                    <p className="font-bold">
+                      {item.role === "worker" ? (
+                        <Link to={`/admin/verifications?worker=${item.id}`} className="text-brand transition-colors hover:underline">
+                          {item.name}
+                        </Link>
+                      ) : (
+                        item.name
+                      )}
+                    </p>
+                    <p className="text-sm text-ink-soft">
+                      <span className="figure">{item.phone ? fmtPhone(item.phone) : "No phone"}</span>
+                      {item.area && <> · {item.area}</>}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-brand-wash px-2.5 py-0.5 text-xs font-bold text-brand">
+                    {item.role === "worker" ? "Professional" : "Customer"}
+                  </span>
+                  {item.verification && <VerificationPill status={item.verification} />}
+                  <span className="text-xs text-ink-faint">{item.joinedAt ? ago(item.joinedAt) : "—"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Tile>
 
       <Tile data-reveal className="mt-8 p-5 sm:p-6">

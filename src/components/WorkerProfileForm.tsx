@@ -5,7 +5,7 @@ import type { Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
 import { type WorkerProfileInput } from "../data/store";
 import { areaCoords, areasWithinRadius, coarsenCoords, DEFAULT_SERVICE_RADIUS_KM, detectLocation, SERVICE_RADIUS_OPTIONS, useGeoState } from "../lib/geo";
-import { type ProfileFields, validateWorkerProfile } from "../lib/validation";
+import { normalizeGhanaCard, normalizePhone, type ProfileFields, validateWorkerProfile } from "../lib/validation";
 import { Button, ChoiceChip, Field, Tile } from "./ui";
 
 const empty: ProfileFields = {
@@ -49,14 +49,19 @@ export function WorkerProfileForm({
   return <form className="flex flex-col gap-6" noValidate onSubmit={async (e) => {
     e.preventDefault();
     if (saving) return;
-    const trimmedCard = card.trim().toUpperCase();
+    const trimmedCard = normalizeGhanaCard(card);
+    const normalizedPhone = normalizePhone(value.phone);
+    const normalizedPayout = value.payout.type === "momo"
+      ? { ...value.payout, number: normalizePhone(value.payout.number) }
+      : value.payout;
+    const nextValue: ProfileFields = { ...value, phone: normalizedPhone, payout: normalizedPayout };
     const problem =
-      validateWorkerProfile(value) ??
+      validateWorkerProfile(nextValue) ??
       (!worker && trimmedCard && !/^GHA-\d{9}-\d$/.test(trimmedCard) ? "Use the Ghana Card format GHA-123456789-0, or leave blank for Didit OCR." : null);
     setError(problem);
     if (!problem) {
       setSaving(true);
-      try { await onSave({ ...value, ...(trimmedCard ? { ghanaCardNumber: trimmedCard } : {}) }); }
+      try { await onSave({ ...nextValue, ...(trimmedCard ? { ghanaCardNumber: trimmedCard } : {}) }); }
       catch (error) { setError(error instanceof Error ? error.message : "Your profile could not be saved."); }
       finally { setSaving(false); }
     }
