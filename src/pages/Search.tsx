@@ -7,7 +7,7 @@ import { findCustomer, updateCustomerLocation, useDb, workerStats } from "../dat
 import { logSearch } from "../data/searchLog";
 import { Button, Dialog, FilterChip } from "../components/ui";
 import { ProCard } from "../components/ProCard";
-import { areaCoords, clearLocation, detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
+import { areaCoords, clearLocation, detectLocation, isWorkerAvailableNow, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
 import { ServiceRail } from "../components/ServiceRail";
 import { TrustedProsStrip } from "../components/HomeCare";
@@ -92,7 +92,7 @@ export function Search() {
         tier, mentions, score, distanceKm,
         local: localness(coversTarget, distanceKm, Boolean(targetPoint)),
         trust: trustScore(stats.rating, stats.reviews, stats.jobsDone),
-        availability: w.availableNow ? 2 : availableToday ? 1 : 0,
+        availability: isWorkerAvailableNow(w) ? 2 : availableToday ? 1 : 0,
       };
       return { w, fit, stats, distanceKm, coversTarget, availableToday, facts };
     });

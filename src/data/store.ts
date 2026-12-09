@@ -180,6 +180,51 @@ export function workerStats(d: Db, workerId: string): WorkerStats {
   return { rating: rating === null ? null : Math.round(rating * 10) / 10, reviews: rated.length, jobsDone: done.length };
 }
 
+/**
+ * Median minutes from a request reaching a pro to their first reply (accept or decline), over the
+ * last 90 days. Live mode reads the server's figure; the prototype works it out from local jobs.
+ */
+export function workerReplyStats(d: Db, workerId: string): { medianMins: number; count: number } | undefined {
+  if (LIVE_BACKEND) return findWorker(d, workerId)?.replyStats;
+  const since = Date.now() - 90 * 86400_000;
+  const mins: number[] = [];
+  for (const j of d.jobs) {
+    if (j.workerId !== workerId) continue;
+    const from = Date.parse(j.assignedAt ?? j.createdAt);
+    if (!(from >= since)) continue;
+    const reply = j.events.find((e) => e.by === "worker" && Date.parse(e.at) >= from);
+    if (reply) mins.push(Math.max(0, (Date.parse(reply.at) - from) / 60_000));
+  }
+  if (!mins.length) return undefined;
+  mins.sort((a, b) => a - b);
+  const mid = mins.length / 2;
+  const median = mins.length % 2 ? mins[Math.floor(mid)] : (mins[mid - 1] + mins[mid]) / 2;
+  return { medianMins: Math.round(median), count: mins.length };
+}
+
+/** Minutes a requested pro has to reply before the request moves on, and the most hand-offs per request. */
+export const AUTO_ROUTE_AFTER_MINS = 30;
+export const MAX_AUTO_ROUTES = 2;
+
+/**
+ * Verified pros who could take over a waiting request: same service, cover the job's area,
+ * available right now, and not the current or any earlier pro. Fastest repliers first, then rating.
+ */
+export function backupCandidates(d: Db, job: Job, at: Date = new Date()): Worker[] {
+  const tried = new Set([job.workerId, ...(job.triedWorkerIds ?? [])]);
+  const speed = (w: Worker) => workerReplyStats(d, w.id)?.medianMins ?? Infinity;
+  return d.workers
+    .filter((w) => !tried.has(w.id) && w.services.includes(job.service) && isWorkerAvailableNow(w, at) && workerCoversLocation(w, job.area, job.location))
+    .sort((a, b) => speed(a) - speed(b) || (workerStats(d, b.id).rating ?? 0) - (workerStats(d, a.id).rating ?? 0) || workerStats(d, b.id).jobsDone - workerStats(d, a.id).jobsDone || a.id.localeCompare(b.id));
+}
+
+/** Moves a waiting request to another pro; the previous pro is never offered it again. */
+function handOff(job: Job, next: Worker) {
+  job.triedWorkerIds = [...new Set([...(job.triedWorkerIds ?? []), job.workerId])];
+  job.workerId = next.id;
+  job.assignedAt = now();
+}
+
 export interface NearbyWorkerQuery {
   center: { lat: number; lng: number } | null;
   radiusKm?: number;
@@ -340,6 +385,41 @@ export function sweepExpiredWindows() {
       log(job, "system", "Inspection deadline passed with no dispute. Payout queued");
       notify(d, job.workerId, `The inspection window on “${job.title}” closed with no dispute. Your payout is queued.`, job.id);
       feedbackOnJobStatus(d, job);
+    }
+  });
+}
+
+/**
+ * Requests with backup matching on that the pro hasn't answered in 30 minutes go to the next
+ * available verified pro, at most twice. On the server this is the siesie-request-routing cron
+ * job; here it runs on load and once a minute.
+ */
+export function sweepUnansweredRequests() {
+  if (LIVE_BACKEND) return;
+  const cutoff = Date.now() - AUTO_ROUTE_AFTER_MINS * 60_000;
+  const due = db.jobs.filter(
+    (j) => j.status === "requested" && j.autoBackupMatch && !j.routingDone && (j.autoRoutes ?? 0) < MAX_AUTO_ROUTES && Date.parse(j.assignedAt ?? j.createdAt) <= cutoff,
+  );
+  if (!due.length) return;
+  commit((d) => {
+    for (const id of due.map((j) => j.id)) {
+      const job = mustJob(d, id);
+      const waited = findWorker(d, job.workerId);
+      const waitedName = waited?.name.split(" ")[0] ?? "Your pro";
+      const next = backupCandidates(d, job)[0];
+      if (!next) {
+        job.routingDone = true;
+        log(job, "system", `No other available pro to pass the request to. Still waiting on ${waitedName}`);
+        notify(d, job.customerId, `${waitedName} hasn't replied to “${job.title}” yet and no other pro is available right now. We'll keep it with ${waitedName}.`, job.id);
+        continue;
+      }
+      handOff(job, next);
+      job.autoRoutes = (job.autoRoutes ?? 0) + 1;
+      const nextName = next.name.split(" ")[0];
+      log(job, "system", `No reply from ${waitedName} in ${AUTO_ROUTE_AFTER_MINS} mins. Sent to ${nextName}`);
+      notify(d, next.id, `New booking request: “${job.title}” in ${job.area}. The first pro didn't reply in time, so it's yours to quote.`, job.id);
+      notify(d, job.customerId, `${waitedName} didn't reply within ${AUTO_ROUTE_AFTER_MINS} mins, so we sent “${job.title}” to ${nextName}.`, job.id);
+      if (waited) notify(d, waited.id, `“${job.title}” went to another pro after ${AUTO_ROUTE_AFTER_MINS} mins without a reply.`, job.id);
     }
   });
 }
@@ -1121,8 +1201,11 @@ export function switchJobToBackupWorker(jobId: string, backupWorkerId: string) {
     if (!nextWorker || nextWorker.verification !== "verified" || !nextWorker.services.includes(job.service)) {
       throw new ActionError("Choose a verified backup professional in this service.");
     }
+    if (nextWorker.id === job.workerId || job.triedWorkerIds?.includes(nextWorker.id) || !workerCoversLocation(nextWorker, job.area, job.location)) {
+      throw new ActionError("Choose a backup professional who covers this area and hasn't had this request.");
+    }
     const oldWorker = findWorker(d, job.workerId);
-    job.workerId = nextWorker.id;
+    handOff(job, nextWorker);
     log(
       job,
       "customer",
@@ -1518,6 +1601,8 @@ export function updateWorkerLiveStatus(
       areas: nextAreas,
       serviceCenter: nextCenter,
       availability: nextAvailability,
+      // The server re-checks the whole profile on every update and refuses one without payout details.
+      payout: w.payout,
     });
   }
 

@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, ClockIcon, ImagesIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon, StarIcon, ToolboxIcon, type Icon as PhosphorIcon, type IconWeight } from "@phosphor-icons/react";
 import { BRAND, SERVICES, WEEKDAYS } from "../config";
-import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
+import { findCustomer, findWorker, useDb, useSessionState, workerReplyStats, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
 import { Avatar, EmptyState, IconButton, Segmented, Stars, Tile } from "../components/ui";
 import { FavoriteButton, ShareProAndReferralCard } from "../components/HomeCare";
 import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
 import { PortfolioGallery } from "../components/Lightbox";
 import { SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
-import { DEFAULT_SERVICE_RADIUS_KM, formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
+import { DEFAULT_SERVICE_RADIUS_KM, formatDistance, formatWorkingHours, isFastReplier, isWorkerAvailableNow, useGeoState, workerDistanceKm } from "../lib/geo";
 import { priceFrom } from "../lib/pricing";
 import { date, firstName, money } from "../lib/format";
 import { cn } from "../lib/cn";
@@ -33,6 +33,7 @@ export function WorkerProfile() {
   const navigate = useNavigate();
   const worker = useDb((d) => findWorker(d, id));
   const stats = useDb((d) => workerStats(d, id));
+  const replyStats = useDb((d) => workerReplyStats(d, id));
   const reviews = useDb((d) =>
     d.jobs
       .filter((j) => j.workerId === id && j.customerReview)
@@ -94,13 +95,14 @@ export function WorkerProfile() {
             <div className="min-w-0">
               <p className="profile-badges">
                 <span className="profile-verified"><SealCheckIcon size={15} aria-hidden /> Ghana Card verified</span>
-                {worker.availableNow && <span className="profile-available"><span aria-hidden /> Available now</span>}
+                {isWorkerAvailableNow(worker) && <span className="profile-available"><span aria-hidden /> Available now</span>}
               </p>
               <h1>{worker.name}</h1>
               <p className="profile-role">{SERVICES[primary].worker} · {worker.yearsExperience} {worker.yearsExperience === 1 ? "year" : "years"} experience</p>
               <p className="profile-facts">
                 <span><MapPinIcon size={16} aria-hidden />{worker.baseArea}{distanceText ? ` · ${distanceText}` : ""}</span>
                 <span><Stars value={stats.rating} count={stats.reviews} size="md" /></span>
+                {isFastReplier(replyStats) && <span title={`Median first reply over the last ${replyStats!.count} requests`}><ClockIcon size={16} aria-hidden />Usually replies in {replyStats!.medianMins < 5 ? "under 5" : replyStats!.medianMins} min</span>}
               </p>
             </div>
           </header>
@@ -170,7 +172,7 @@ export function WorkerProfile() {
                 );
               })}
             </ul>
-            <p className="mt-3 inline-flex items-center gap-2 text-[0.9375rem] text-ink-mid"><CalendarBlankIcon size={18} className="shrink-0 text-icon-soft" aria-hidden />{worker.availability.note || "Ask for a date that suits you."}</p>
+            <p className="mt-3 inline-flex items-center gap-2 text-[0.9375rem] text-ink-mid"><CalendarBlankIcon size={18} className="shrink-0 text-icon-soft" aria-hidden />{[formatWorkingHours(worker.availability.hours) && `Takes new requests ${formatWorkingHours(worker.availability.hours)}`, worker.availability.note].filter(Boolean).join(". ") || "Ask for a date that suits you."}</p>
             <div className="mt-5 border-t border-line pt-4">
               <p className="text-[0.9375rem] font-bold text-ink">Works up to {worker.serviceRadiusKm ?? DEFAULT_SERVICE_RADIUS_KM} km around {worker.baseArea}</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">

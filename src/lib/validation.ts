@@ -1,6 +1,6 @@
 import type { PayoutAccount, Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
-import { isValidCoords } from "./geo";
+import { isValidCoords, isValidWorkingHours } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
 const DIDIT_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID"]);
@@ -81,6 +81,7 @@ export function validateWorkerProfile(p: ProfileFields): string | null {
   if (![p.pricing.from, p.pricing.to].every((v) => Number.isFinite(v) && v >= 0.01 && v <= 1_000_000) || p.pricing.to < p.pricing.from) return "Set a valid price range with the upper price at least the starting price.";
   if (!p.pricing.unit.trim()) return "Add a pricing unit, such as per job or per m².";
   if (!p.availability.days.length || p.availability.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) return "Choose at least one working day.";
+  if (p.availability.hours !== undefined && !isValidWorkingHours(p.availability.hours)) return "Set working hours with the finish time after the start time.";
   if (p.payout.name.trim().length < 2) return "Add the payout account holder's name.";
   if (p.payout.type === "momo") {
     if (!Object.hasOwn(MOMO_NETWORKS, p.payout.network) || !isValidGhanaMobile(p.payout.number)) return "Choose a mobile money network and valid payout number.";

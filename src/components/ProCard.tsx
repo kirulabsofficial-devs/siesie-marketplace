@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ArrowRightIcon, MapPinIcon, SealCheckIcon, StarIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, LightningIcon, MapPinIcon, SealCheckIcon, StarIcon } from "@phosphor-icons/react";
 import type { ServiceId, Worker } from "../data/types";
 import { SERVICES } from "../config";
 import { SERVICE_PHOTOS } from "../data/serviceData";
-import { formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
+import { formatDistance, isFastReplier, isWorkerAvailableNow, useGeoState, workerDistanceKm } from "../lib/geo";
+import { useDb, workerReplyStats } from "../data/store";
 import { priceFrom } from "../lib/pricing";
 import { cn } from "../lib/cn";
 import { Avatar } from "./ui";
@@ -42,6 +43,9 @@ export function proProfileHref(worker: Pick<Worker, "id" | "services">, service:
 
 export function ProCard({ worker, rating, reviews, distanceKm, service: matched, need }: { worker: Worker; rating: number | null; reviews: number; distanceKm?: number | null; service?: ServiceId | null; need?: string }) {
   const { location } = useGeoState();
+  const replyStats = useDb((d) => workerReplyStats(d, worker.id));
+  const fast = isFastReplier(replyStats);
+  const availableNow = isWorkerAvailableNow(worker);
   const service = matched && worker.services.includes(matched) ? matched : worker.services[0];
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = photoFailed ? undefined : workerCoverPhoto(worker);
@@ -65,15 +69,16 @@ export function ProCard({ worker, rating, reviews, distanceKm, service: matched,
         </div>
         <p className="pro-card-meta">
           <span><MapPinIcon size={14} aria-hidden />{worker.baseArea}{distText ? ` · ${distText}` : ""}</span>
-          {worker.availableNow && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-celadon-wash px-2 py-0.5 text-xs font-bold text-celadon-deep" title="Online and responds quickly to new requests">
-              ⚡ Fast reply
-            </span>
-          )}
           <span className="pro-card-rating">
             {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><StarIcon size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
           </span>
         </p>
+        {(availableNow || fast) && (
+          <p className="pro-card-signals">
+            {availableNow && <span className="pro-card-available"><span className="pro-card-dot" aria-hidden />Available now</span>}
+            {fast && <span title={`Median first reply over the last ${replyStats!.count} requests`}><LightningIcon size={14} aria-hidden />Usually replies in {replyStats!.medianMins < 5 ? "under 5" : replyStats!.medianMins} min</span>}
+          </p>
+        )}
         <p className="pro-card-bio">{worker.bio || "This pro hasn't written an introduction yet."}</p>
         <div className="pro-card-bottom">
           <p><span>Starting from</span><strong className="figure">{priceFrom(worker)}</strong> <small>{worker.pricing.unit}</small></p>

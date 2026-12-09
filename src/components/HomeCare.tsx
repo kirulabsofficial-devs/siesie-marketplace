@@ -4,7 +4,7 @@ import { ArrowRightIcon, BellRingingIcon, CalendarCheckIcon, CaretDownIcon, Chec
 import { SERVICES, SERVICE_IDS, WEEKDAYS } from "../config";
 import { addTodo, bookAgainHref, deleteTodo, finishedAt, savePro, setReminder, updateTodo, useMyHome, type TrustedPro } from "../data/home";
 import type { Cadence, Job, ServiceId } from "../data/types";
-import { findCustomer, findWorker, logRecurringVisit, renewRecurringCycle, skipRecurringVisit, switchJobToBackupWorker, toggleRecurringPause, useDb } from "../data/store";
+import { AUTO_ROUTE_AFTER_MINS, backupCandidates, findCustomer, findWorker, logRecurringVisit, MAX_AUTO_ROUTES, renewRecurringCycle, skipRecurringVisit, switchJobToBackupWorker, toggleRecurringPause, useDb } from "../data/store";
 import { date, firstName, money } from "../lib/format";
 import { customerReferralCode, FREQUENCY_META } from "../lib/loyaltyPolicy";
 import { NEXT_JOB, tierFor } from "../lib/tiers";
@@ -451,17 +451,11 @@ export function RecurringScheduleCard({
  */
 export function FastQuoteBackupPanel({ job }: { job: Job }) {
   const run = useAction();
-  const backups = useDb((d) =>
-    d.workers
-      .filter(
-        (w) =>
-          w.id !== job.workerId &&
-          w.verification === "verified" &&
-          w.services.includes(job.service) &&
-          (w.areas.includes(job.area) || w.baseArea === job.area),
-      )
-      .slice(0, 2),
-  );
+  // Same rule as automatic routing: verified, covers the area, available now, not tried before.
+  const backups = useDb((d) => backupCandidates(d, job).slice(0, 2));
+  const autoAt = job.autoBackupMatch && !job.routingDone && (job.autoRoutes ?? 0) < MAX_AUTO_ROUTES
+    ? new Date(Date.parse(job.assignedAt ?? job.createdAt) + AUTO_ROUTE_AFTER_MINS * 60_000)
+    : null;
   if (job.status !== "requested" || backups.length === 0) return null;
 
   return (
@@ -472,6 +466,11 @@ export function FastQuoteBackupPanel({ job }: { job: Job }) {
           <h3 id="fast-quote-title" className="text-sm font-bold text-ink">
             Need a faster reply? Switch to an available pro nearby
           </h3>
+          {autoAt && autoAt.getTime() > Date.now() && (
+            <p className="mt-1 text-xs text-ink-soft">
+              No reply by {autoAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}? We'll send it to the next available pro for you.
+            </p>
+          )}
           <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
             {backups.map((b) => (
               <li

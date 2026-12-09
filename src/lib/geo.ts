@@ -145,16 +145,60 @@ export function isWorkerLocationShared(
   return true;
 }
 
+/** Whether the pro's own "available now" switch is on (independent of their hours). */
+export function isWorkerSwitchedOn(worker: Pick<Worker, "availableNow" | "availability">): boolean {
+  if (worker.availableNow === false) return false;
+  return worker.availability?.online !== false;
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** A valid "HH:MM"–"HH:MM" range with the end after the start. */
+export function isValidWorkingHours(hours: { start: string; end: string } | undefined): boolean {
+  return !!hours && HHMM.test(hours.start) && HHMM.test(hours.end) && minutesOf(hours.start) < minutesOf(hours.end);
+}
+
 /**
- * Checks whether a worker is currently available for discovery on the live map.
+ * Whether `at` falls on one of the pro's working days and inside their hours, in Accra time.
+ * Accra is UTC+0 with no daylight saving, so UTC day and time are used directly.
+ */
+export function isWithinWorkingHours(availability: Worker["availability"] | undefined, at: Date = new Date()): boolean {
+  if (!availability?.days?.includes(at.getUTCDay())) return false;
+  const hours = availability.hours;
+  if (!isValidWorkingHours(hours)) return true;
+  const mins = at.getUTCHours() * 60 + at.getUTCMinutes();
+  return mins >= minutesOf(hours!.start) && mins < minutesOf(hours!.end);
+}
+
+/**
+ * Checks whether a worker is available right now: verified, switch on, and inside their working days and hours.
  */
 export function isWorkerAvailableNow(
   worker: Pick<Worker, "verification" | "availableNow" | "availability">,
+  at: Date = new Date(),
 ): boolean {
   if (worker.verification !== "verified") return false;
-  if (worker.availableNow === false) return false;
-  if (worker.availability?.online === false) return false;
-  return (worker.availability?.days?.length ?? 0) > 0;
+  if (!isWorkerSwitchedOn(worker)) return false;
+  return isWithinWorkingHours(worker.availability, at);
+}
+
+/** "8am–5pm"-style label for working hours, or "" when none are set. */
+export function formatWorkingHours(hours: { start: string; end: string } | undefined): string {
+  if (!isValidWorkingHours(hours)) return "";
+  const label = (hhmm: string) => {
+    const h = Number(hhmm.slice(0, 2)), m = hhmm.slice(3, 5);
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}${m === "00" ? "" : `:${m}`}${h < 12 ? "am" : "pm"}`;
+  };
+  return `${label(hours!.start)}–${label(hours!.end)}`;
+}
+
+/** Fast-reply badge rule: a median first reply of 30 minutes or less over at least 3 recent requests. */
+export const FAST_REPLY_MINS = 30;
+export const FAST_REPLY_MIN_REQUESTS = 3;
+export function isFastReplier(stats: { medianMins: number; count: number } | undefined): boolean {
+  return !!stats && stats.count >= FAST_REPLY_MIN_REQUESTS && stats.medianMins <= FAST_REPLY_MINS;
 }
 
 /**

@@ -128,7 +128,7 @@ supabase functions deploy paystack-payouts --no-verify-jwt
 ```
 
 4. In Paystack → Settings → API Keys & Webhooks, set the webhook URL to `https://hecxnbeeaziwjpixvwtx.supabase.co/functions/v1/paystack-webhook`.
-5. Run `supabase/cron.sql` in the SQL editor. It schedules the payout run every 10 minutes and shows a generated secret. Save that value as the Edge Function secret `SIESIE_CRON_SECRET`. This is needed in both modes, because the same run confirms jobs whose inspection window has closed and alerts admins about payouts due.
+5. Run `supabase/cron.sql` in the SQL editor. It schedules the payout run every 10 minutes and shows a generated secret. Save that value as the Edge Function secret `SIESIE_CRON_SECRET`. This is needed in both modes, because the same run confirms jobs whose inspection window has closed and alerts admins about payouts due. The same file schedules `siesie-request-routing` every 5 minutes: requests with backup matching on that a pro hasn't answered in 30 minutes move to the next available verified pro, at most twice.
 6. Test end to end with Paystack's test cards and test mobile money numbers: pay, confirm the work, then record a test payout in Admin → Payouts (manual mode) or check the transfer in Paystack's test dashboard (Paystack mode).
 7. To go live, replace `PAYSTACK_SECRET_KEY` with the `sk_live_…` key and set the same webhook URL under the live keys. The frontend does not change.
 
