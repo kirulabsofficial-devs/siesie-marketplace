@@ -252,6 +252,10 @@
 .pro-card-rating > svg { fill: var(--color-star); color: var(--color-star); }
 .pro-card-rating strong { color: var(--color-ink); font-weight: 700; }
 .pro-card-new { font-size: 13px; font-weight: 700; color: var(--color-brand); }
+.pro-card-signals { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--color-ink-soft); }
+.pro-card-signals > span { display: inline-flex; align-items: center; gap: 5px; }
+.pro-card-available { color: var(--color-celadon-deep); font-weight: 700; }
+.pro-card-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--color-celadon-fill); }
 .pro-card-bio { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--color-ink-mid); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pro-card-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; }
 .pro-card-bottom p > span { display: block; font-size: 13px; color: var(--color-ink-soft); }

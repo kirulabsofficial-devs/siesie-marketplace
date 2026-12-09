@@ -29,3 +29,12 @@ $$);
 
 -- To stop it: select cron.unschedule('siesie-payouts');
 -- Recent runs:  select * from net._http_response order by created desc limit 10;
+
+-- Request routing. Needs migration 202612090001_availability_auto_routing.sql.
+-- Every 5 minutes, booking requests with "share with a backup pro" on that the pro hasn't
+-- answered in 30 minutes go to the next available verified pro (at most twice per request).
+-- Runs inside the database, so it needs no secret or Edge Function.
+select cron.schedule('siesie-request-routing', '*/5 * * * *', $$select siesie_private.siesie_route_unanswered()$$);
+
+-- To stop it: select cron.unschedule('siesie-request-routing');
+-- Recent runs:  select * from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'siesie-request-routing') order by start_time desc limit 10;

@@ -80,12 +80,17 @@ export interface Worker {
   availability: {
     days: number[];
     note: string;
+    /** The pro's own "available now" switch. Off hides them from instant requests. */
     online?: boolean;
+    /** Daily working hours in Accra time (24h "HH:MM"). Absent means any time on a working day. */
+    hours?: { start: string; end: string };
     locationSharing?: boolean;
     avatar?: string;
     updatedAt?: string;
     liveOffset?: { dLat: number; dLng: number };
   };
+  /** Median minutes to first reply over recent requests (live: computed by the server). */
+  replyStats?: { medianMins: number; count: number };
   verification: VerificationStatus;
   verificationNote?: string;
   ghanaCard?: {
@@ -250,6 +255,14 @@ export interface Job {
   schedule?: RecurringSchedule;
   /** Time-to-First-Quote protection: share with up to 2 verified backup pros nearby if no reply in 30 mins. */
   autoBackupMatch?: boolean;
+  /** When the current pro received the request (set on every hand-off; falls back to createdAt). */
+  assignedAt?: string;
+  /** Pros who already had this request and passed on it by not replying. Never routed to again. */
+  triedWorkerIds?: string[];
+  /** How many times the request was handed on automatically (at most 2). */
+  autoRoutes?: number;
+  /** Set when no other available pro could take the request; routing stops. */
+  routingDone?: boolean;
   /** Set when booked through "Book again" or a repeat loyalty flow. */
   repeatBooking?: boolean;
   createdAt: string;

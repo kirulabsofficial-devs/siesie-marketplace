@@ -122,6 +122,8 @@ async () => {
   await actor('customer');
   s.updateCustomerLocation('c_ama', { area: 'Spintex', lat: 5.6295, lng: -0.1014 });
   assert(s.getDb().customers.find((c) => c.id === 'c_ama').location?.lat === 5.6295, 'Customer location not persisted');
+  // Map results depend on today's working days; make every seeded pro work all week so this checks distance only.
+  s.getDb().workers.forEach((w) => { w.availability.days = [0, 1, 2, 3, 4, 5, 6]; });
   const eastLegon = { lat: 5.6358, lng: -0.1558 };
   const within2km = s.queryNearbyWorkers(s.getDb(), { center: eastLegon });
   // The applicant verified a few lines up registered 0.6 km from East Legon, so they are a correct fourth result.
@@ -145,6 +147,74 @@ async () => {
   const saved = JSON.parse(localStorage.getItem('siesie.db'));
   assert(saved.jobs.find((j) => j.id === id).payout.reference === 'transfer-1', 'Payout not persisted');
   passed.push('Local persistence of completed payout records');
+  // Working hours, "available now" and fast-reply figures.
+  const g = await import('/src/lib/geo.ts');
+  const wed10 = new Date('2026-12-09T10:00:00Z');
+  const pro = (patch) => ({ verification: 'verified', availableNow: true, availability: { days: [1, 2, 3], note: '', ...patch } });
+  assert(g.isWorkerAvailableNow(pro({}), wed10), 'Working day with no hours is available');
+  assert(g.isWorkerAvailableNow(pro({ hours: { start: '08:00', end: '17:00' } }), wed10), 'Inside hours is available');
+  assert(!g.isWorkerAvailableNow(pro({ hours: { start: '08:00', end: '10:00' } }), wed10), 'Finish time is exclusive');
+  assert(!g.isWorkerAvailableNow(pro({ days: [1, 2] }), wed10), 'Not a working day');
+  assert(!g.isWorkerAvailableNow({ ...pro({}), availableNow: false }, wed10), 'Switch off');
+  assert(g.isWorkerSwitchedOn(pro({ days: [1] })) && g.formatWorkingHours({ start: '08:00', end: '17:30' }) === '8am–5:30pm', 'Switch state and hours label');
+  assert(g.isFastReplier({ medianMins: 30, count: 3 }) && !g.isFastReplier({ medianMins: 31, count: 9 }) && !g.isFastReplier({ medianMins: 5, count: 2 }), 'Fast reply needs ≤30 min over 3+ requests');
+  s.resetDemo();
+  await actor('worker');
+  const kwame = s.getDb().workers.find((w) => w.id === 'w_kwame');
+  await fails(() => s.updateWorker('w_kwame', { availability: { ...kwame.availability, hours: { start: '18:00', end: '09:00' } } }), 'Working hours ending before they start accepted');
+
+  // Unanswered requests move to the next available pro after 30 minutes, at most twice.
+  s.resetDemo();
+  s.getDb().workers.forEach((w) => { w.availability.days = [0, 1, 2, 3, 4, 5, 6]; delete w.availability.hours; });
+  // Two verified tilers who also cover East Legon, so Kwame's request has somewhere to go.
+  for (const wid of ['w_selorm', 'w_nana']) {
+    const w = s.getDb().workers.find((x) => x.id === wid);
+    Object.assign(w, { verification: 'verified', availableNow: true, areas: [...new Set([...w.areas, 'East Legon'])] });
+    w.availability.online = true;
+  }
+  await actor('customer');
+  const rid = s.requestBooking({ ...input, autoBackupMatch: true });
+  const quiet = s.requestBooking({ ...input, title: 'No backup tiling', autoBackupMatch: false });
+  const backdate = (jid) => { const j = job(jid); j.createdAt = new Date(Date.now() - 31 * 60000).toISOString(); if (j.assignedAt) j.assignedAt = j.createdAt; };
+  s.sweepUnansweredRequests();
+  assert(job(rid).workerId === 'w_kwame', 'Request moved before 30 minutes');
+  const expected = s.backupCandidates(s.getDb(), job(rid));
+  assert(expected.length >= 2 && !expected.some((w) => w.id === 'w_kwame'), 'Two other tiling pros covering East Legon expected');
+  backdate(rid); backdate(quiet);
+  s.sweepUnansweredRequests();
+  assert(job(quiet).workerId === 'w_kwame', 'Request without backup matching moved');
+  assert(job(rid).workerId === expected[0].id && job(rid).autoRoutes === 1 && job(rid).triedWorkerIds.join() === 'w_kwame', 'First hand-off went to the best candidate');
+  assert(job(rid).events.at(-1).by === 'system' && /No reply from Kwame in 30 mins/.test(job(rid).events.at(-1).text), 'Hand-off not logged');
+  const notes = s.getDb().notices.filter((n) => n.jobId === rid);
+  assert(notes.some((n) => n.to === 'c_ama' && /didn't reply within 30 mins/.test(n.text)) && notes.some((n) => n.to === 'w_kwame' && /went to another pro/.test(n.text)) && notes.some((n) => n.to === expected[0].id && /first pro didn't reply/.test(n.text)), 'Customer, previous and new pro must all be told');
+  s.sweepUnansweredRequests();
+  assert(job(rid).autoRoutes === 1, 'The new pro must get their own 30 minutes');
+  backdate(rid); s.sweepUnansweredRequests();
+  assert(job(rid).autoRoutes === 2 && job(rid).workerId !== 'w_kwame' && job(rid).workerId !== expected[0].id, 'Second hand-off must go to a new pro');
+  const second = job(rid).workerId;
+  backdate(rid); s.sweepUnansweredRequests();
+  assert(job(rid).workerId === second, 'No more than two automatic hand-offs');
+  await fails(() => s.switchJobToBackupWorker(rid, 'w_kwame'), 'Manual switch back to an earlier pro accepted');
+  await fails(() => s.switchJobToBackupWorker(rid, 'w_kofi'), 'Manual switch to a pro outside the area accepted');
+
+  // With nobody else available the request stays, and the customer is told once.
+  s.resetDemo();
+  await actor('customer');
+  const lonely = s.requestBooking({ ...input, autoBackupMatch: true });
+  s.getDb().workers.forEach((w) => { if (w.id !== 'w_kwame') w.availableNow = false; });
+  backdate(lonely); s.sweepUnansweredRequests();
+  assert(job(lonely).workerId === 'w_kwame' && job(lonely).routingDone === true, 'Routing must stop when no pro is available');
+  backdate(lonely); s.sweepUnansweredRequests();
+  assert(s.getDb().notices.filter((n) => n.jobId === lonely && n.to === 'c_ama').length === 1, 'Customer told more than once');
+
+  // Reply speed: Kwame quoted this request 12 minutes after it arrived.
+  const before = s.workerReplyStats(s.getDb(), 'w_kwame')?.count ?? 0;
+  const timed = s.requestBooking({ ...input, title: 'Timed tiling' });
+  const t = job(timed); t.createdAt = new Date(Date.now() - 12 * 60000).toISOString();
+  await actor('worker'); s.acceptRequest(timed, 1000, tomorrow, '');
+  const stats = s.workerReplyStats(s.getDb(), 'w_kwame');
+  assert(stats && stats.count === before + 1, 'Reply time not measured');
+  passed.push('Working hours, available-now rule, fast-reply figures and automatic hand-off of unanswered requests');
   s.resetDemo();
   await actor('customer');
   return passed;

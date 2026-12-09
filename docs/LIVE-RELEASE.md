@@ -121,6 +121,7 @@ Not verified, because it needs the deployed services: the redeployed functions a
 - SMS alerts to admins: Arkesel must approve the sender ID `Siesie`, or set `ARKESEL_SENDER_ID` to one it has approved. Buy SMS credit. Until then, texts may fail, but email alerts still go out. See section 5 of SUPABASE-LIVE.md.
 - Resend's free plan sends about 100 emails a day, shared by customer emails, admin alerts and Auth emails. Upgrade before bookings regularly approach that.
 - Payments (added 17 October 2026; manual payouts for Paystack Starter accounts added 6 November 2026): run `supabase/migrations/202610170001_paystack.sql` and then `202611060001_manual_payouts.sql`, set `PAYSTACK_SECRET_KEY`, deploy the three payment functions, set the Paystack webhook URL and run `supabase/cron.sql`. See section 4 of SUPABASE-LIVE.md. The integration is tested locally against a fake Paystack only; run a full test-mode payment, payout and refund before switching to live keys.
+- Pro availability and request routing (added 9 December 2026): apply `supabase/migrations/202612090001_availability_auto_routing.sql`, then run the `siesie-request-routing` block at the end of `supabase/cron.sql`. Until both are done, working hours still save and show, but unanswered requests are not passed on automatically and the fast-reply note stays hidden in live mode. To stop routing: `select cron.unschedule('siesie-request-routing');`.
 
 ## Recovery
 

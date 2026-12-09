@@ -156,12 +156,32 @@ export function WorkerProfileForm({
         <div className="flex flex-wrap gap-2">{AREAS.map((a) => <ChoiceChip key={a} checked={value.areas.includes(a)} onChange={() => update("areas", toggle(value.areas, a))}>{a}</ChoiceChip>)}</div>
       </fieldset>
       <fieldset className="mt-5"><legend className="mb-2 font-bold">Working days</legend><div className="flex flex-wrap gap-2">{WEEKDAYS.map((day, i) => <ChoiceChip key={day} checked={value.availability.days.includes(i)} onChange={() => update("availability", { ...value.availability, days: toggle(value.availability.days, i) })}>{day}</ChoiceChip>)}</div></fieldset>
+      <fieldset className="mt-5">
+        <legend className="mb-2 font-bold">Working hours</legend>
+        <ChoiceChip
+          checked={!!value.availability.hours}
+          onChange={(checked) => {
+            const { hours: _drop, ...rest } = value.availability;
+            update("availability", checked ? { ...rest, hours: { start: "08:00", end: "17:00" } } : rest);
+          }}
+        >
+          Only take new requests during set hours
+        </ChoiceChip>
+        {value.availability.hours ? (
+          <div className="mt-3 grid max-w-sm grid-cols-2 gap-4">
+            <Field label="Start">{(p) => <input {...p} type="time" step={900} className="field figure" value={value.availability.hours!.start} onChange={(e) => update("availability", { ...value.availability, hours: { ...value.availability.hours!, start: e.target.value } })} />}</Field>
+            <Field label="Finish">{(p) => <input {...p} type="time" step={900} className="field figure" value={value.availability.hours!.end} onChange={(e) => update("availability", { ...value.availability, hours: { ...value.availability.hours!, end: e.target.value } })} />}</Field>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-ink-soft">Without set hours you show as available all day on your working days.</p>
+        )}
+      </fieldset>
       <div className="mt-5 flex flex-wrap gap-3">
         <ChoiceChip
           checked={value.availability.online !== false}
           onChange={(checked) => update("availability", { ...value.availability, online: checked })}
         >
-          Available for immediate map discovery
+          Available now (switch off when you can't take new requests)
         </ChoiceChip>
         <ChoiceChip
           checked={value.availability.locationSharing !== false}

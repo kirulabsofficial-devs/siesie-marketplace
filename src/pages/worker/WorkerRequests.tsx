@@ -8,7 +8,7 @@ import { Button, EmptyState, Gallery, StatCard, Stars, Tile } from "../../compon
 import { JobGroup, JobRow } from "../../components/JobRow";
 import { useAction, useToast } from "../../components/Toast";
 import { ago, commissionOn, firstName, money, weekday } from "../../lib/format";
-import { detectLocation, formatDistance, isWorkerAvailableNow, isWorkerLocationShared, useGeoState, workerDistanceKm } from "../../lib/geo";
+import { detectLocation, formatDistance, formatWorkingHours, isWithinWorkingHours, isWorkerLocationShared, isWorkerSwitchedOn, useGeoState, workerDistanceKm } from "../../lib/geo";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
@@ -155,15 +155,19 @@ function RequestCard({ job, worker, customerName }: { job: Job; worker: Worker; 
 function LiveMapRadarControl({ worker }: { worker: Worker }) {
   const run = useAction();
   const { status: geoStatus } = useGeoState();
-  const online = isWorkerAvailableNow(worker);
+  // The switch is the pro's own choice; "available now" also needs a working day and hours.
+  const switchedOn = isWorkerSwitchedOn(worker);
+  const inHours = isWithinWorkingHours(worker.availability);
+  const online = switchedOn && inHours;
   const sharing = isWorkerLocationShared(worker);
+  const hoursLabel = formatWorkingHours(worker.availability.hours);
 
   if (worker.verification !== "verified") return null;
 
   const handleToggleOnline = () => {
     void run(
-      () => updateWorkerLiveStatus(worker.id, { availableNow: !online }),
-      !online ? "You are now available on the discovery map." : "You are now offline on the discovery map.",
+      () => updateWorkerLiveStatus(worker.id, { availableNow: !switchedOn }),
+      switchedOn ? "You are now offline. New requests won't come to you." : inHours ? "You are now available for new requests." : "Switched on. You'll show as available during your working hours.",
     );
   };
 
@@ -203,7 +207,9 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
             </span>
           </div>
           <p className="mt-0.5 text-xs text-ink-soft">
-            Base area: <strong className="text-ink-mid">{worker.baseArea}</strong> · Visible to nearby customers when online.
+            Base area: <strong className="text-ink-mid">{worker.baseArea}</strong>
+            {hoursLabel ? <> · Hours <strong className="text-ink-mid">{hoursLabel}</strong></> : null}
+            {switchedOn && !inHours ? " · Outside your working hours now, so requests wait until you're back." : " · Visible to nearby customers when available."}
           </p>
         </div>
       </div>
@@ -211,7 +217,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          aria-pressed={online}
+          aria-pressed={switchedOn}
           onClick={handleToggleOnline}
           className={`press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-xs font-bold ${
             online
@@ -220,7 +226,7 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
           }`}
         >
           <span className={`size-2 rounded-full ${online ? "bg-celadon-fill" : "bg-ink-faint"}`} />
-          {online ? "Available now" : "Set available"}
+          {online ? "Available now" : switchedOn ? "On · outside hours" : "Set available"}
         </button>
 
         <button

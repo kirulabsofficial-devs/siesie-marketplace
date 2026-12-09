@@ -2,7 +2,7 @@ import { useEffect, type ComponentType, type ReactNode } from "react";
 import { createBrowserRouter, createHashRouter, Navigate, Outlet, useLocation, useRouteError } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Role } from "./data/types";
-import { clearLiveState, getDb, refreshSession, signOut, sweepExpiredWindows, useDb, useSessionState } from "./data/store";
+import { clearLiveState, getDb, refreshSession, signOut, sweepExpiredWindows, sweepUnansweredRequests, useDb, useSessionState } from "./data/store";
 import { LIVE_BACKEND } from "./data/runtime";
 import { supabase } from "./data/supabase";
 import { ToastProvider } from "./components/Toast";
@@ -220,8 +220,9 @@ export function App() {
     window.addEventListener("focus", refresh);
     window.addEventListener("siesie:logout", logout);
     const sessionTimer = setInterval(refresh, 20_000);
-    sweepExpiredWindows();
-    const t = setInterval(sweepExpiredWindows, 60_000);
+    const sweep = () => { sweepExpiredWindows(); sweepUnansweredRequests(); };
+    sweep();
+    const t = setInterval(sweep, 60_000);
     return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); stopUnlock(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
   }, []);
 

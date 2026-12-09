@@ -628,6 +628,85 @@ try {
   assert.deepEqual(demand.areas, [{ area: 'East Legon', count: 2 }]);
   assert.deepEqual(demand.services, [{ service: 'gardening', count: 2, zero: 2 }, { service: 'plumbing', count: 1, zero: 0 }]);
   pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where pros are missing');
+  // Working hours, "available now", reply speed and automatic routing of unanswered requests.
+  const pros = { fast: '20000000-0000-4000-8000-000000000011', steady: '20000000-0000-4000-8000-000000000012', off: '20000000-0000-4000-8000-000000000013', far: '20000000-0000-4000-8000-000000000014' };
+  const allWeek = { days: [0, 1, 2, 3, 4, 5, 6], note: '' };
+  const proData = (extra) => JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Tiling floors and walls with careful finishing.', yearsExperience: 3, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: allWeek, portfolio: [], ...extra });
+  let n = 11;
+  for (const [key, id] of Object.entries(pros)) {
+    await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [id, JSON.stringify({ role: 'worker', name: `Pro ${key[0].toUpperCase()}${key.slice(1)}`, phone: `02410000${n++}`, area: 'East Legon' })]);
+    const extra = key === 'off' ? { availability: { ...allWeek, online: false } } : key === 'far' ? { areas: ['Osu'], baseArea: 'Osu', serviceCenter: { lat: 5.556, lng: -0.182 }, serviceRadiusKm: 2 } : {};
+    await db.query("insert into public.siesie_workers(id,verification,data) values($1,'verified',$2) on conflict(id) do update set verification='verified',data=excluded.data", [id, proData(extra)]);
+  }
+  await assert.rejects(action('worker', 'update_worker', { workerId: ids.worker, availability: { days: [1, 2, 3], note: '', hours: { start: '18:00', end: '09:00' } }, payout: workerInput.payout }), /finish time after the start/);
+  await assert.rejects(action('worker', 'update_worker', { workerId: ids.worker, availability: { days: [1, 2, 3], note: '', hours: { start: '8am', end: '17:00' } }, payout: workerInput.payout }), /finish time after the start/);
+  await action('worker', 'update_worker', { workerId: ids.worker, availability: { days: [1, 2, 3], note: '', hours: { start: '08:00', end: '17:00' } }, payout: workerInput.payout });
+  assert.deepEqual((await snapshot(null)).workers.find((w) => w.id === ids.worker).availability.hours, { start: '08:00', end: '17:00' });
+  const availableAt = async (id, at) => (await db.query('select siesie_private.worker_available_now(w,$2::timestamptz) as ok from public.siesie_workers w where id=$1', [id, at])).rows[0].ok;
+  assert.equal(await availableAt(ids.worker, '2026-12-09T10:00:00Z'), true, 'Wednesday inside 08:00–17:00');
+  assert.equal(await availableAt(ids.worker, '2026-12-09T17:00:00Z'), false, 'Finish time is exclusive');
+  assert.equal(await availableAt(ids.worker, '2026-12-09T07:59:00Z'), false, 'Before the start time');
+  assert.equal(await availableAt(ids.worker, '2026-12-10T10:00:00Z'), false, 'Thursday is not a working day');
+  assert.equal(await availableAt(pros.steady, '2026-12-13T03:00:00Z'), true, 'No hours set means any time on a working day');
+  assert.equal(await availableAt(pros.off, '2026-12-09T10:00:00Z'), false, 'The switch is off');
+
+  // Pro Fast answered three earlier requests in 10, 12 and 40 minutes: a median of 12.
+  for (const [i, mins] of [10, 12, 40].entries()) {
+    await db.query(`insert into public.siesie_jobs(id,customer_id,worker_id,status,data,created_at) values($1,$2,$3,'quoted',$4,now()-interval '2 days')`,
+      [`SS-REPLYHIST-000${i}`, ids.other, pros.fast, JSON.stringify({ service: 'tiling', area: 'East Legon', title: 'Earlier job', events: [{ at: new Date(Date.now() - 2 * 86400000).toISOString(), by: 'customer', text: 'Booking requested' }, { at: new Date(Date.now() - 2 * 86400000 + mins * 60000).toISOString(), by: 'worker', text: 'Accepted' }] })]);
+  }
+  const listed = (await snapshot(null)).workers;
+  assert.deepEqual(listed.find((w) => w.id === pros.fast).replyStats, { medianMins: 12, count: 3 });
+  assert.equal(listed.find((w) => w.id === pros.steady).replyStats, undefined, 'No replies yet means no figure');
+
+  const route = async () => (await db.query('select siesie_private.siesie_route_unanswered() as moved')).rows[0].moved;
+  const rjob = async (id) => (await db.query('select worker_id,data from public.siesie_jobs where id=$1', [id])).rows[0];
+  const waiting = (id, extra = {}) => db.query(`insert into public.siesie_jobs(id,customer_id,worker_id,data,created_at) values($1,$2,$3,$4,now()-interval '31 minutes')`,
+    [id, ids.customer, ids.worker, JSON.stringify({ service: 'tiling', area: 'East Legon', title: 'Regrout the shower', scope: 'Regrout the shower walls.', address: 'House', events: [{ at: new Date(Date.now() - 31 * 60000).toISOString(), by: 'customer', text: 'Booking requested' }], ...extra })]);
+  const backdate = (id) => db.query(`update public.siesie_jobs set data=jsonb_set(data,'{assignedAt}',to_jsonb(now()-interval '31 minutes')) where id=$1`, [id]);
+  await waiting('SS-AUTOROUTE-0001', { autoBackupMatch: true });
+  await waiting('SS-AUTOROUTE-0002', { autoBackupMatch: false });
+  await db.query(`insert into public.siesie_jobs(id,customer_id,worker_id,data) values('SS-AUTOROUTE-0003',$1,$2,$3)`, [ids.customer, ids.worker, JSON.stringify({ service: 'tiling', area: 'East Legon', title: 'Fresh request', autoBackupMatch: true, events: [] })]);
+  await assert.rejects(as('customer', 'select siesie_private.siesie_route_unanswered()'), /permission denied/);
+  assert.equal(await route(), 1, 'Only the opted-in request waiting 30+ minutes moves');
+  let routed = await rjob('SS-AUTOROUTE-0001');
+  assert.equal(routed.worker_id, pros.fast, 'The fastest replier who is available and covers the area goes first');
+  assert.deepEqual([routed.data.triedWorkerIds, routed.data.autoRoutes], [[ids.worker], 1]);
+  assert.ok(routed.data.assignedAt && routed.data.events.at(-1).by === 'system' && /^No reply from \S+ in 30 mins\. Sent to Pro$/.test(routed.data.events.at(-1).text));
+  assert.equal((await rjob('SS-AUTOROUTE-0002')).worker_id, ids.worker, 'Requests without backup matching stay put');
+  const noticesFor = async (id) => (await db.query("select user_id,text from public.siesie_notices where job_id='SS-AUTOROUTE-0001' and user_id=$1", [id])).rows;
+  assert.equal((await noticesFor(pros.fast)).length, 1);
+  assert.match((await noticesFor(ids.customer))[0].text, /didn't reply within 30 mins/);
+  assert.match((await noticesFor(ids.worker))[0].text, /went to another pro/);
+  assert.equal((await snapshot('worker')).jobs.some((j) => j.id === 'SS-AUTOROUTE-0001'), false, 'The first pro no longer sees the request');
+  assert.equal((await snapshot('customer')).jobs.find((j) => j.id === 'SS-AUTOROUTE-0001').workerId, pros.fast);
+  assert.equal(await route(), 0, 'The new pro gets their own 30 minutes');
+  await backdate('SS-AUTOROUTE-0001');
+  assert.equal(await route(), 1);
+  routed = await rjob('SS-AUTOROUTE-0001');
+  assert.equal(routed.worker_id, pros.steady, 'Never back to an earlier pro; switched-off and out-of-area pros are skipped');
+  assert.deepEqual([routed.data.triedWorkerIds, routed.data.autoRoutes], [[ids.worker, pros.fast], 2]);
+  await backdate('SS-AUTOROUTE-0001');
+  assert.equal(await route(), 0, 'At most two automatic hand-offs');
+
+  // Manual switches follow the same rules: never to an earlier pro or one outside the area.
+  await assert.rejects(action('customer', 'switch_backup_worker', { jobId: 'SS-AUTOROUTE-0001', backupWorkerId: pros.fast }), /hasn't had this request/);
+  await assert.rejects(action('customer', 'switch_backup_worker', { jobId: 'SS-AUTOROUTE-0001', backupWorkerId: pros.far }), /covers this area/);
+  await action('customer', 'switch_backup_worker', { jobId: 'SS-AUTOROUTE-0001', backupWorkerId: pros.off });
+  routed = await rjob('SS-AUTOROUTE-0001');
+  assert.deepEqual([routed.worker_id, routed.data.triedWorkerIds], [pros.off, [ids.worker, pros.fast, pros.steady]]);
+
+  // Nobody else available: routing stops once and tells the customer.
+  await db.query("update public.siesie_workers set data=jsonb_set(data,'{availability,online}','false') where id = any($1::uuid[])", [[pros.fast, pros.steady]]);
+  await waiting('SS-AUTOROUTE-0004', { autoBackupMatch: true });
+  assert.equal(await route(), 0);
+  routed = await rjob('SS-AUTOROUTE-0004');
+  assert.deepEqual([routed.worker_id, routed.data.routingDone], [ids.worker, true]);
+  assert.match((await db.query("select text from public.siesie_notices where job_id='SS-AUTOROUTE-0004' and user_id=$1", [ids.customer])).rows[0].text, /no other pro is available/);
+  await backdate('SS-AUTOROUTE-0004');
+  assert.equal(await route(), 0);
+  assert.equal((await db.query("select count(*)::int as n from public.siesie_notices where job_id='SS-AUTOROUTE-0004'")).rows[0].n, 1, 'The customer is told once');
+  pass('Working hours are validated; "available now" needs the switch, a working day and the hours; pros show their median reply time; unanswered requests move to the fastest available pro in the area after 30 minutes, at most twice, never back, with everyone told');
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
 finally { await db.close(); }

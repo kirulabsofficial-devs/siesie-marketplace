@@ -5,6 +5,7 @@ import { ArrowLeftIcon, MagnifyingGlassIcon, SealCheckIcon, XIcon } from "@phosp
 import { SERVICES } from "../config";
 import type { ServiceId, Worker } from "../data/types";
 import { useDb, workerStats } from "../data/store";
+import { isWorkerAvailableNow } from "../lib/geo";
 import { logSearch } from "../data/searchLog";
 import { compareRelevance, rankWorkers, readAsTyped, readQuery, SUGGESTED_PROBLEMS, trustScore, type RelevanceFacts } from "../lib/serviceSearch";
 import { priceFrom } from "../lib/pricing";
@@ -40,7 +41,7 @@ function useSuggestions(text: string, area: string | null) {
           tier: r.tier, mentions: r.mentions, score: r.score,
           local: area && (r.worker.baseArea === area || r.worker.areas.includes(area)) ? 2 : 0,
           trust: trustScore(stats.rating, stats.reviews, stats.jobsDone),
-          availability: r.worker.availableNow ? 2 : r.worker.availability.days.includes(day) ? 1 : 0,
+          availability: isWorkerAvailableNow(r.worker) ? 2 : r.worker.availability.days.includes(day) ? 1 : 0,
           distanceKm: null,
         };
         return { ...r, facts };
