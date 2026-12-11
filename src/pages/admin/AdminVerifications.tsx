@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowSquareOutIcon, ClockIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon, ShieldWarningIcon, WarningIcon } from "@phosphor-icons/react";
 import { SERVICES } from "../../config";
-import { useDb } from "../../data/store";
-import type { VerificationStatus } from "../../data/types";
-import { Avatar, Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, LinkButton, PageHeader, Tile } from "../../components/ui";
+import { reviewVerification, useDb } from "../../data/store";
+import type { VerificationStatus, Worker } from "../../data/types";
+import { Avatar, Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, Field, LinkButton, PageHeader, Tile } from "../../components/ui";
+import { useAction } from "../../components/Toast";
 import { dateTime, phone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
@@ -48,7 +49,7 @@ export function AdminVerifications() {
 
   const filterLabels: Array<{ id: VerificationStatus; label: string }> = [
     { id: "verified", label: "Verified by Didit" },
-    { id: "pending", label: "In progress on Didit" },
+    { id: "pending", label: "In progress or waiting for review" },
     { id: "not_submitted", label: "Not submitted" },
     { id: "rejected", label: "Declined by Didit" },
   ];
@@ -129,7 +130,7 @@ export function AdminVerifications() {
                   ) : w.verification === "pending" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid">
                       <ClockIcon className="size-3.5" aria-hidden />
-                      Didit in progress
+                      {isManualSubmission(w) ? "Manual check waiting" : "Didit in progress"}
                     </span>
                   ) : w.verification === "not_submitted" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-soft">
@@ -159,8 +160,8 @@ export function AdminVerifications() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" onClick={() => setSelected(w.id)}>
-                    View verification record
+                  <Button variant={isManualSubmission(w) ? "primary" : "secondary"} onClick={() => setSelected(w.id)}>
+                    {isManualSubmission(w) ? "Review ID photos" : "View verification record"}
                   </Button>
                   {w.verification === "verified" && (
                     <Link
@@ -181,6 +182,7 @@ export function AdminVerifications() {
       <Dialog open={!!worker} onClose={closeDialog} title={worker ? `${worker.name} · Didit KYC record` : "Verification record"} wide>
         {worker && (
           <>
+            {isManualSubmission(worker) && <ManualReview worker={worker} onDone={closeDialog} />}
             {duplicateWarnings.length > 0 && (
               <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-[var(--radius-tile)] border border-kiln/30 bg-kiln-wash p-3.5 text-sm text-kiln-deep">
                 <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -196,7 +198,7 @@ export function AdminVerifications() {
               <DefinitionRow term="Verification status">
                 <strong className="capitalize">{worker.verification === "verified" ? "Verified automatically by Didit" : worker.verification.replace("_", " ")}</strong>
               </DefinitionRow>
-              <DefinitionRow term="Verification provider">Didit Automated KYC (Biometric Liveness + ID OCR)</DefinitionRow>
+              <DefinitionRow term="Verification provider">{isManualSubmission(worker) ? "Manual check by a Siesie admin (Didit unavailable or declined)" : "Didit Automated KYC (Biometric Liveness + ID OCR)"}</DefinitionRow>
               <DefinitionRow term="Phone">{worker.phone ? phone(worker.phone) : "Not provided"}</DefinitionRow>
               {worker.email && <DefinitionRow term="Email">{worker.email}</DefinitionRow>}
               <DefinitionRow term="Document type">{worker.ghanaCard?.documentType ?? "Government ID"}</DefinitionRow>
@@ -218,7 +220,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                Identity verification is managed automatically by Didit. Manual approval and rejection have been retired.
+                Didit approves IDs automatically. A pro whose Didit check couldn't run, or was declined, can send their Ghana Card for a manual check, which is reviewed here.
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -230,5 +232,58 @@ export function AdminVerifications() {
         )}
       </Dialog>
     </div>
+  );
+}
+
+/** A pro's own Ghana Card photo and selfie, sent because Didit couldn't run or declined them. */
+function isManualSubmission(w: Worker) {
+  return w.verification === "pending" && Boolean(w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie);
+}
+
+function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }) {
+  const run = useAction();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const card = worker.ghanaCard!;
+  const diditDeclined = /declined|expired|abandoned/i.test(card.diditStatus ?? "");
+
+  async function decide(approve: boolean) {
+    if (!approve && note.trim().length < 10) return;
+    setBusy(true);
+    const ok = await run(() => reviewVerification(worker.id, approve, note), approve ? `${worker.name} is verified.` : "Sent back with your note.");
+    setBusy(false);
+    if (ok) onDone();
+  }
+
+  return (
+    <section className="mb-6 border-b border-grout pb-6" aria-labelledby="manual-review-title">
+      <h3 id="manual-review-title" className="display-narrow text-lg">Manual ID check</h3>
+      <p className="mt-1 text-sm text-ink-soft">
+        Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card.number}</span>, and that the selfie shows the same person as the card.
+      </p>
+      {diditDeclined && (
+        <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
+          <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Didit's last answer for this person was "{card.diditStatus}". Look closely before approving.
+        </p>
+      )}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <figure>
+          {card.frontPhoto ? <img src={card.frontPhoto} alt={`Ghana Card sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The card photo couldn't be loaded.</p>}
+          <figcaption className="mt-1.5 text-xs text-ink-soft">Front of the card</figcaption>
+        </figure>
+        <figure>
+          {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
+          <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
+        </figure>
+      </div>
+      <Field label="Note to the pro" optional hint="Needed to send it back: say what to fix, in at least 10 characters." className="mt-4">
+        {(p) => <textarea {...p} className="field" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
+      </Field>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button busy={busy} onClick={() => decide(true)}>Approve</Button>
+        <Button variant="danger" busy={busy} disabled={note.trim().length < 10} onClick={() => decide(false)}>Send back</Button>
+      </div>
+    </section>
   );
 }

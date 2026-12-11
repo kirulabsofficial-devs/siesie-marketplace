@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!allowed) return reply(403, { error: "Origin is not allowed." });
-    if (!user) return reply(401, { error: "Log in with your Google professional account to verify your identity." });
+    if (!user) return reply(401, { error: "Log in to your professional account to verify your identity." });
 
     const action = typeof body.action === "string" ? body.action : "check_session";
 
@@ -93,6 +93,8 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Unknown verification action." });
   } catch (error) {
     if (error instanceof DiditError) {
+      // One line per failure, so Didit outages and integration changes show up in the function logs.
+      console.error(`didit-verification: ${error.status} ${error.message}`);
       return Response.json({ error: error.message }, { status: error.status, headers });
     }
     return failure(error, headers);
