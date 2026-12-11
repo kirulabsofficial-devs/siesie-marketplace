@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { BroadcastIcon, CalendarBlankIcon, ClockIcon, CrosshairIcon, IdentificationCardIcon, MapPinIcon, ShieldCheckIcon, ShieldWarningIcon, StarIcon, WalletIcon } from "@phosphor-icons/react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { BroadcastIcon, CalendarBlankIcon, ClockIcon, CrosshairIcon, MapPinIcon, ShieldCheckIcon, StarIcon, WalletIcon } from "@phosphor-icons/react";
 import type { Job, Worker } from "../../data/types";
 import { BRAND, SERVICES } from "../../config";
-import { checkDiditVerification, findCustomer, findWorker, jobCommissionPct, startDiditVerification, updateWorkerLiveStatus, useDb, workerStats } from "../../data/store";
+import { findCustomer, findWorker, jobCommissionPct, updateWorkerLiveStatus, useDb, workerStats } from "../../data/store";
 import { Button, EmptyState, Gallery, StatCard, Stars, Tile } from "../../components/ui";
 import { JobGroup, JobRow } from "../../components/JobRow";
-import { useAction, useToast } from "../../components/Toast";
+import { useAction } from "../../components/Toast";
 import { ago, commissionOn, firstName, money, weekday } from "../../lib/format";
 import { detectLocation, formatDistance, formatWorkingHours, isWithinWorkingHours, isWorkerLocationShared, isWorkerSwitchedOn, useGeoState, workerDistanceKm } from "../../lib/geo";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
 import { CustomerTierTag } from "../../components/HomeCare";
+import { IdentityVerification } from "../../components/IdentityVerification";
 
 export function WorkerRequests() {
   useTitle(`Requests · ${BRAND.name}`);
@@ -37,7 +38,7 @@ export function WorkerRequests() {
 
   return (
     <div ref={ref}>
-      <VerificationBanner worker={worker} />
+      <IdentityVerification worker={worker} />
 
       <header data-reveal="fade">
         <p className="text-sm font-semibold text-ink-soft">Hi {firstName(worker.name)}</p>
@@ -254,118 +255,5 @@ function LiveMapRadarControl({ worker }: { worker: Worker }) {
         </button>
       </div>
     </Tile>
-  );
-}
-
-function VerificationBanner({ worker }: { worker: Worker }) {
-  const toast = useToast();
-  const [params, setParams] = useSearchParams();
-  const [busy, setBusy] = useState(false);
-  const checkedReturn = useRef(false);
-
-  const diditReturn = params.get("didit") === "1" || Boolean(params.get("verificationSessionId")) || Boolean(params.get("session_id"));
-  const returnSessionId = params.get("verificationSessionId") || params.get("session_id") || worker.ghanaCard?.diditSessionId;
-
-  useEffect(() => {
-    if (!diditReturn || checkedReturn.current) return;
-    checkedReturn.current = true;
-    void (async () => {
-      setBusy(true);
-      try {
-        const res = await checkDiditVerification(returnSessionId);
-        if (res.verification === "verified") {
-          toast("Identity verified by Didit! Your profile is now live and visible to customers.");
-        } else if (res.verification === "rejected") {
-          toast("Didit could not verify your ID. Please start a new verification session.", "error");
-        } else {
-          toast(`Didit status: ${res.diditStatus}.`);
-        }
-      } catch (e) {
-        toast((e as Error).message, "error");
-      } finally {
-        setBusy(false);
-        const next = new URLSearchParams(params);
-        next.delete("didit");
-        next.delete("verificationSessionId");
-        next.delete("session_id");
-        next.delete("status");
-        setParams(next, { replace: true });
-      }
-    })();
-  }, [diditReturn, returnSessionId, params, setParams, toast]);
-
-  if (worker.verification === "verified") return null;
-
-  async function launchDidit() {
-    setBusy(true);
-    try {
-      await startDiditVerification("/work?didit=1");
-      toast("Identity verified by Didit! Your profile is now live.");
-    } catch (e) {
-      toast((e as Error).message, "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function refreshDiditStatus() {
-    setBusy(true);
-    try {
-      const res = await checkDiditVerification(worker.ghanaCard?.diditSessionId);
-      if (res.verification === "verified") {
-        toast("Identity verified by Didit! Your profile is now live.");
-      } else {
-        toast(`Didit verification status: ${res.diditStatus}.`);
-      }
-    } catch (e) {
-      toast((e as Error).message, "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (worker.verification === "pending") {
-    return (
-      <div className="animate-rise mb-8 flex flex-col justify-between gap-4 rounded-[var(--radius-card)] border border-ochre/40 bg-ochre-wash p-5 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <IdentificationCardIcon className="mt-0.5 size-5 shrink-0 text-ochre-deep" aria-hidden />
-          <div>
-            <p className="font-bold text-ink">Verify your ID with Didit</p>
-            <p className="mt-1 text-sm text-ink-mid">
-              Complete your Didit ID check to activate your profile.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button onClick={launchDidit} busy={busy}>
-            Verify ID with Didit
-          </Button>
-          {worker.ghanaCard?.diditSessionId && (
-            <Button variant="secondary" onClick={refreshDiditStatus} busy={busy}>
-              Check status
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="animate-rise mb-8 flex flex-col justify-between gap-4 rounded-[var(--radius-card)] border border-kiln/35 bg-kiln-wash p-5 sm:flex-row sm:items-center">
-      <div className="flex items-start gap-3">
-        <ShieldWarningIcon className="mt-0.5 size-5 shrink-0 text-kiln-deep" aria-hidden />
-        <div>
-          <p className="font-bold text-ink">Didit identity verification required</p>
-          <p className="mt-1 text-sm text-ink-mid">
-            {worker.verificationNote || "Verify your government ID and live selfie with Didit to activate your professional profile."}
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Button onClick={launchDidit} busy={busy}>
-          Start Didit ID verification
-        </Button>
-      </div>
-    </div>
   );
 }

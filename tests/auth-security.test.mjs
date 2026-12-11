@@ -58,3 +58,22 @@ test('after three failed logins each further one waits longer, up to five minute
   assert.equal(waitText(120_000), '2 minutes');
   assert.equal(waitText(60_000), '1 minute');
 });
+
+// Identity check messages: success only from the server's own "verified", never from starting
+// or coming back from Didit (security report, 10 December 2026, section 3.2).
+test('ID check messages report verified only when the server says so', async () => {
+  const { verificationMessage, DIDIT_BEFORE_YOU_START } = await import('../src/lib/verification.ts');
+  assert.equal(verificationMessage({ verification: 'verified', diditStatus: 'Approved' }).tone, 'success');
+  for (const diditStatus of ['Not Started', 'In Progress', 'In Review', undefined, 'Something new']) {
+    const message = verificationMessage({ verification: 'pending', diditStatus });
+    assert.equal(message.tone, 'info', `${diditStatus} is not a success`);
+    assert.doesNotMatch(message.text, /verified/i, `${diditStatus} never says verified`);
+  }
+  // Didit saying "Approved" isn't enough on its own: the server must have recorded it.
+  assert.notEqual(verificationMessage({ verification: 'pending', diditStatus: 'Approved' }).tone, 'success');
+  for (const [verification, diditStatus] of [['rejected', 'Declined'], ['pending', 'Expired'], ['pending', 'Abandoned']]) {
+    assert.equal(verificationMessage({ verification, diditStatus }).tone, 'error');
+  }
+  assert.match(DIDIT_BEFORE_YOU_START, /QR code/);
+  assert.match(DIDIT_BEFORE_YOU_START, /phone/);
+});

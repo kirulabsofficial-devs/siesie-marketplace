@@ -4,6 +4,7 @@ import { CrosshairIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon }
 import type { Worker } from "../data/types";
 import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS, SERVICES, WEEKDAYS } from "../config";
 import { type WorkerProfileInput } from "../data/store";
+import { DIDIT_BEFORE_YOU_START } from "../lib/verification";
 import { areaCoords, areasWithinRadius, coarsenCoords, DEFAULT_SERVICE_RADIUS_KM, detectLocation, SERVICE_RADIUS_OPTIONS, useGeoState } from "../lib/geo";
 import { normalizeGhanaCard, normalizePhone, type ProfileFields, validateWorkerProfile } from "../lib/validation";
 import { Button, ChoiceChip, Field, Tile } from "./ui";
@@ -220,7 +221,7 @@ export function WorkerProfileForm({
         </span>
       </div>
       <p className="mt-1.5 text-sm text-ink-soft">
-        Verify your government ID and live selfie in seconds with Didit.
+        {DIDIT_BEFORE_YOU_START}
       </p>
       <div className="mt-4 grid gap-2.5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/40 p-3.5 text-xs text-ink-mid sm:grid-cols-3">
         <div className="flex items-center gap-2">

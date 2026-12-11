@@ -1,5 +1,11 @@
 # Live release status
 
+## Didit verification function: deployed on 11 December 2026
+
+- **Edge Function:** `didit-verification` deployed as version 3 (JWT verification still off, as Didit's webhooks need). The previous version dated from 20 November, so this deploy also brings the 30 November security patches: signed-webhook checking when `DIDIT_WEBHOOK_SECRET` is set, refusing a session whose owner Didit doesn't name, and per-account rate limits. It also adds the 11 December change: the new sign-in message, and a log line for every Didit failure.
+- **Verified afterwards:** a signed-out call from siesie.app is refused with 401 and the new message.
+- **Not yet live:** the site changes in PR #3 (the verification messages, the `/join` routing, email sign-up for pros, the manual ID check). They go live with the next site build. `DIDIT_WEBHOOK_SECRET` is still unset.
+
 ## Profile photos for pros, photos in chat, and sign-in hardening: deployed on 16 November 2026
 
 - **Database:** `202611200001_profile_photos_signup` applied in one transaction after a read-only check that its new objects didn't exist. Verified afterwards: the photo-visibility helper (not callable directly), the three avatar storage policies, the updated file-read check, profile update, pro view and snapshot, the sign-up phone check with the waitlist gate kept, the existing customer photo untouched, the mode still waitlist.

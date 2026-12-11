@@ -1398,9 +1398,11 @@ export async function startDiditVerification(callbackPath = "/work?didit=1"): Pr
     }
     const result = data as { sessionId: string; url: string; status: string };
     await refreshSession();
-    if (result?.url && /^https:\/\/([a-z0-9-]+\.)*didit\.me\//.test(result.url)) {
-      window.location.assign(result.url);
+    // Only ever leave for Didit's own site. Anything else is a failure to report, not a success.
+    if (!result?.url || !/^https:\/\/([a-z0-9-]+\.)*didit\.me\//.test(result.url)) {
+      throw new ActionError("Didit didn't send a verification link. Please try again in a moment.");
     }
+    window.location.assign(result.url);
     return result;
   }
   commit((d) => {
