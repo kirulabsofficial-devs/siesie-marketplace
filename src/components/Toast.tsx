@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, InfoIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { cn } from "../lib/cn";
 
-type Tone = "success" | "error";
+/** success: it worked. info: news that is neither a success nor a failure (a check still in progress). error: it failed. */
+export type Tone = "success" | "info" | "error";
 interface ToastItem {
   id: number;
   text: string;
@@ -16,7 +17,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((text: string, tone: Tone = "success") => {
     const id = Date.now() + Math.random();
     setItems((xs) => [...xs, { id, text, tone }]);
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), tone === "error" ? 7000 : 4500);
+    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), tone === "success" ? 4500 : 7000);
   }, []);
   useEffect(() => {
     const show = (event: Event) => push((event as CustomEvent<string>).detail, "error");
@@ -38,10 +39,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             className={cn(
               "animate-rise pointer-events-auto flex max-w-md items-start gap-2.5 rounded-[var(--radius-tile)] px-4 py-3 font-bold shadow-xl",
-              t.tone === "success" ? "bg-ink text-tile" : "bg-kiln text-white",
+              t.tone === "error" ? "bg-kiln text-white" : "bg-ink text-tile",
             )}
           >
-            {t.tone === "success" ? <CheckCircleIcon className="mt-0.5 size-5 shrink-0 text-celadon-wash" aria-hidden /> : <WarningCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden />}
+            {t.tone === "success" ? <CheckCircleIcon className="mt-0.5 size-5 shrink-0 text-celadon-wash" aria-hidden />
+              : t.tone === "info" ? <InfoIcon className="mt-0.5 size-5 shrink-0" aria-hidden />
+                : <WarningCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden />}
             <span>{t.text}</span>
           </div>
         ))}

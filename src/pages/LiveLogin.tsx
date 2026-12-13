@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
 import { claimWorkerRole, getDb, refreshSession, signOut, useDb } from "../data/store";
@@ -93,7 +93,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               Verified workers &amp; protected bookings.
             </span>
             <Link to="/login?as=worker&mode=signup&next=/join" className="font-bold text-brand underline underline-offset-4">
-              New worker? Sign up with Google
+              New worker? Create a pro account
             </Link>
           </div>
         </div>
@@ -234,10 +234,6 @@ export function LiveLogin() {
     event.preventDefault();
     if (busy) return;
     setError(""); setNotice("");
-    if (mode === "signup" && role === "worker" && !team) {
-      setError("Professionals must sign up with Google and complete Didit ID verification.");
-      return;
-    }
     // Checked here first, so a mistake costs no request: the server checks the same things again.
     const wait = mode === "login" ? loginWait() : 0;
     if (wait) { setError(`Too many attempts. Try again in ${waitText(wait)}.`); return; }
@@ -316,7 +312,8 @@ export function LiveLogin() {
     finally { setBusy(false); }
   }
 
-  const workerMandatoryGoogleSignup = !team && role === "worker" && mode === "signup";
+  // A new professional: Google or email, then the Persona ID check. Neither route skips the check.
+  const workerSignup = !team && role === "worker" && mode === "signup";
 
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -367,27 +364,12 @@ export function LiveLogin() {
         </h1>
         <p className="mt-1.5 text-sm text-ink-soft">{team
           ? mode === "signup" ? "Use your invited team email." : "Sign in with your Siesie team account."
-          : workerMandatoryGoogleSignup
-            ? "Sign up with Google, then verify your ID with Didit."
+          : workerSignup
+            ? "Create your account with Google or email, then verify your ID."
             : role === "worker" ? "Manage your requests, quotes and payouts." : "Book verified pros and track your jobs."}</p>
 
         {(mode === "login" || mode === "signup") && (
           <div className="mt-6">
-            {workerMandatoryGoogleSignup && (
-              <div className="mb-5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/45 p-3.5 text-xs">
-                <p className="font-extrabold text-ink">2-step pro onboarding</p>
-                <ol className="mt-2 flex flex-col gap-1.5 text-ink-mid">
-                  <li className="flex items-center gap-2">
-                    <SealCheckIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">1. Google Sign-Up</strong> (Required)</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <IdentificationCardIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">2. Didit ID Verification</strong> (Instant activation)</span>
-                  </li>
-                </ol>
-              </div>
-            )}
 
             <button
               type="button"
@@ -397,25 +379,13 @@ export function LiveLogin() {
             >
               <GoogleMark />
               <span>
-                {mode === "signup"
-                  ? role === "worker"
-                    ? "Sign up with Google (Required for pros)"
-                    : "Sign up with Google"
-                  : "Continue with Google"}
+                {mode === "signup" ? "Sign up with Google" : "Continue with Google"}
               </span>
             </button>
 
-            {workerMandatoryGoogleSignup && error && (
-              <p role="alert" className="mt-4 rounded-xl bg-kiln-wash p-3 text-sm text-kiln-deep">{error}</p>
-            )}
-            {workerMandatoryGoogleSignup && notice && (
-              <p role="status" className="mt-4 rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>
-            )}
           </div>
         )}
-
-        {!workerMandatoryGoogleSignup && (
-          <>
+        <>
             {(mode === "login" || mode === "signup") && (
               <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-faint">
                 <span className="h-px flex-1 bg-grout" />
@@ -453,8 +423,7 @@ export function LiveLogin() {
               {notice && <p role="status" className="rounded-xl bg-brand-wash p-3 text-sm text-brand">{notice}</p>}
               <Button type="submit" size="lg" busy={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Save password" : "Log in"}</Button>
             </form>
-          </>
-        )}
+        </>
 
         <div className="mt-5 flex flex-col items-start gap-3 text-sm font-bold text-brand">
           <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>{mode === "signup" ? "Already have an account? Log in" : team ? "Invited to the team? Create your account" : "New to Siesie? Create an account"}</button>

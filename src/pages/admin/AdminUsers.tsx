@@ -102,7 +102,7 @@ export function AdminUsers() {
     <div ref={listRef}>
       <PageHeader
         title="Sign-ups & accounts"
-        lead="Every customer and professional account on Siesie, newest first — including professionals who haven't completed Didit ID verification yet."
+        lead="Every customer and professional account on Siesie, newest first — including professionals who haven't finished their ID check yet."
       />
 
       <Metrics

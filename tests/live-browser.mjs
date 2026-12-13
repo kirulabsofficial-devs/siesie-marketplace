@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
 import { handleRequest } from '../supabase/functions/_shared/assistant.ts';
+import { createPersonaInquiry, verifyPersonaInquiry } from '../supabase/functions/_shared/persona.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
 // WebRTC; mocked Supabase HTTP auth/storage and local ICE instead of paid TURN.
@@ -45,6 +46,22 @@ const assistantDeps = {
   report: (input) => assistantService('report', input),
   say: (input) => assistantService('say', input),
   log: () => { },
+};
+// Fake Persona sandbox: passing its page completes the inquiry, and Persona approves it a moment later.
+const inquiries = new Map();
+const personaConfig = { apiKey: 'persona_sandbox_test', templateId: 'itmpl_test' };
+const personaDeps = {
+  rpc: async (name, input) => db.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query('select public.siesie_persona($1,$2::jsonb) as result', [name, JSON.stringify(input)])).rows[0].result; }),
+  fetch: async (url, init) => {
+    if (init.method === 'POST') {
+      const id = `inq_LiveTest${inquiries.size + 1}`;
+      inquiries.set(id, { status: 'created', redirect: JSON.parse(init.body).data.attributes['redirect-uri'] });
+      return Response.json({ data: { type: 'inquiry', id, attributes: { status: 'created' } }, meta: { 'one-time-link': `https://withpersona.com/verify?code=${id}` } }, { status: 201 });
+    }
+    const id = new URL(url).pathname.split('/').at(-1), inquiry = inquiries.get(id), status = inquiry.status;
+    if (status === 'completed') inquiry.status = 'approved';
+    return Response.json({ data: { type: 'inquiry', id, attributes: { status } }, included: [{ type: 'verification/government-id', attributes: { status: 'passed', 'id-class': 'dl', 'name-first': 'ALEXANDER J', 'name-last': 'SAMPLE', 'identification-number': 'I1234562' } }] });
+  },
 };
 const errors = [];
 const formSubmissions = [];
@@ -130,6 +147,12 @@ async function context() {
         if (!users.has(id)) return respond({ error: 'Log in to continue.' }, 401);
         return respond(await handleRequest(assistantDeps, id, body));
       }
+      if (url.pathname === '/functions/v1/persona-verification') {
+        if (!users.has(id)) return respond({ error: 'Log in to your professional account to verify your identity.' }, 401);
+        return respond(body.action === 'create_session'
+          ? await createPersonaInquiry(personaDeps, personaConfig, { workerId: id, redirectUrl: body.callbackUrl })
+          : await verifyPersonaInquiry(personaDeps, personaConfig, { inquiryId: body.inquiryId, expectedWorkerId: id }));
+      }
       if (url.pathname === '/functions/v1/call-ice') {
         await rpc(id, 'siesie_call', { action: 'relay', input: body });
         return respond({ iceServers: [{ urls: 'stun:127.0.0.1:9' }] });
@@ -139,6 +162,12 @@ async function context() {
   });
   // FormSubmit: record what would be emailed to support@siesie.app; nothing leaves the test.
   await ctx.route('https://formsubmit.co/**', async route => { formSubmissions.push(route.request().postDataJSON()); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ success: 'true' }) }); });
+  // Finishing Persona's page: the inquiry completes and the browser goes back, as Persona does.
+  await ctx.route('https://withpersona.com/**', async route => {
+    const id = new URL(route.request().url()).searchParams.get('code'), inquiry = inquiries.get(id);
+    inquiry.status = 'completed';
+    return route.fulfill({ status: 302, headers: { location: `${inquiry.redirect}&inquiry-id=${id}&status=completed` } });
+  });
   // Paying on Paystack's page: mark it paid and send the browser back, as Paystack does.
   await ctx.route('https://checkout.paystack.com/**', async route => {
     const checkout = paidCheckouts.get(new URL(route.request().url()).pathname.slice(1));
@@ -533,6 +562,42 @@ try {
   await publicPage.locator('.pro-card').first().waitFor();
   assert.equal(new URL(publicPage.url()).pathname, '/search');
   console.log('PASS Live mode: switching back opens the marketplace to the public again, with no redeploy');
+  // A new pro signs up through Persona's simulated check, and goes live only once an admin approves.
+  const pro = '20000000-0000-4000-8000-0000000000e9';
+  const newProUser = account(pro, 'newpro@example.test', 'Efua Newpro', 'worker', '0241234577');
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [pro, newProUser.email, JSON.stringify(newProUser.user_metadata)]);
+  const newProPage = await (await context()).newPage(); lastPage = newProPage;
+  newProPage.on('pageerror', error => errors.push(error.message));
+  await newProPage.goto(base + '/login?as=worker&next=/join');
+  await newProPage.getByLabel('Email address', { exact: true }).fill(newProUser.email);
+  await newProPage.getByLabel('Password', { exact: true }).fill('TestPassword123!');
+  await newProPage.getByRole('button', { name: 'Log in', exact: true }).click();
+  await newProPage.waitForURL(base + '/join');
+  await newProPage.getByLabel('Full name', { exact: true }).fill('Efua Newpro');
+  await newProPage.getByLabel('Phone number', { exact: true }).fill('0241234577');
+  await newProPage.locator('label').filter({ has: newProPage.getByRole('checkbox', { name: 'Tiling', exact: true }) }).click();
+  await newProPage.getByLabel('About your work').fill('Careful tiling for kitchens and bathrooms across Accra.');
+  await newProPage.getByLabel('Base area', { exact: true }).selectOption('East Legon');
+  await newProPage.getByLabel('Payout phone number').fill('0241234577');
+  await newProPage.getByLabel('Account holder name').fill('Efua Newpro');
+  await newProPage.getByText("don't use your real ID").first().waitFor();
+  await newProPage.screenshot({ path: 'test-results/persona-join.png', fullPage: true });
+  await newProPage.getByRole('button', { name: 'Verify', exact: true }).click();
+  await newProPage.waitForURL(url => url.pathname === '/work');
+  await newProPage.getByText('Your ID check is being reviewed').waitFor();
+  await newProPage.screenshot({ path: 'test-results/persona-waiting.png' });
+  const verification = async () => (await db.query('select verification from public.siesie_workers where id=$1', [pro])).rows[0].verification;
+  assert.equal(await verification(), 'pending', 'A simulated pass verifies nobody');
+  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a pro who only passed the simulated check');
+  lastPage = adminPage;
+  await adminPage.goto(base + '/admin/verifications?worker=' + pro);
+  await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor();
+  await adminPage.screenshot({ path: 'test-results/persona-admin.png' });
+  await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
+  await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor({ state: 'detached' });
+  assert.equal(await verification(), 'verified');
+  assert.ok((await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Once approved, customers can find the pro');
+  console.log("PASS Persona's simulated check: a new pro signs up, waits for review on return, and goes live only when an admin approves");
   assert.deepEqual(errors, []);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch (error) { console.error(error); if (lastPage) { await lastPage.screenshot({ path: 'test-results/live-failure.png' }).catch(() => { }); console.error('Page at failure: ' + lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e => '(could not read the page: ' + e.message + ')')); } process.exitCode = 1; }

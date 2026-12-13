@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Photo } from "../../data/types";
-import { useDb, findWorker, updateWorker, updateWorkerPhoto, addPortfolioPhoto, startDiditVerification, checkDiditVerification } from "../../data/store";
+import { useDb, findWorker, updateWorker, updateWorkerPhoto, addPortfolioPhoto } from "../../data/store";
 import { ProfilePhoto } from "../../components/ProfilePhoto";
 import { SERVICES } from "../../config";
 import { WorkerProfileForm } from "../../components/WorkerProfileForm";
 import { Button, Gallery, LinkButton, PageHeader, Tile } from "../../components/ui";
 import { PhotoPicker } from "../../components/PhotoPicker";
-import { useAction, useToast } from "../../components/Toast";
+import { useAction } from "../../components/Toast";
+import { IdentityVerification } from "../../components/IdentityVerification";
 import { useTitle } from "../../lib/hooks";
 import { NotFound } from "../NotFound";
 
@@ -14,62 +15,12 @@ export function WorkerSettings() {
   useTitle("Your profile · Siesie");
   const worker = useDb((d) => findWorker(d, d.session!.userId));
   const run = useAction();
-  const toast = useToast();
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [verifying, setVerifying] = useState(false);
   if (!worker) return <NotFound />;
   return <>
-    <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "Verified by Didit" : worker.verification.replace("_", " ")}.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
+    <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "verified" : worker.verification === "pending" ? "in progress" : worker.verification === "rejected" ? "not approved" : "not started"}.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
     <div className="max-w-3xl">
-      {worker.verification !== "verified" && (
-        <Tile flat className="mb-6 p-5 ring-2 ring-brand/30">
-          <h2 className="font-bold">Didit identity verification required</h2>
-          <p className="mt-1.5 text-sm text-ink-mid">
-            {worker.verificationNote ?? "Verify your ID with Didit to activate your profile."}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button
-              busy={verifying}
-              onClick={async () => {
-                setVerifying(true);
-                try {
-                  await startDiditVerification("/work?didit=1");
-                  toast("Identity verified via Didit!");
-                } catch (e) {
-                  toast((e as Error).message, "error");
-                } finally {
-                  setVerifying(false);
-                }
-              }}
-            >
-              Verify identity with Didit
-            </Button>
-            {worker.ghanaCard?.diditSessionId && (
-              <Button
-                variant="secondary"
-                busy={verifying}
-                onClick={async () => {
-                  setVerifying(true);
-                  try {
-                    const res = await checkDiditVerification(worker.ghanaCard?.diditSessionId);
-                    toast(
-                      res.verification === "verified"
-                        ? "Identity verified by Didit! Your profile is now live."
-                        : `Didit status: ${res.diditStatus}. Complete the Didit check to go live.`,
-                    );
-                  } catch (e) {
-                    toast((e as Error).message, "error");
-                  } finally {
-                    setVerifying(false);
-                  }
-                }}
-              >
-                Check verification status
-              </Button>
-            )}
-          </div>
-        </Tile>
-      )}
+      <IdentityVerification worker={worker} />
       <WorkerProfileForm worker={worker}
         before={<ProfilePhoto person={worker} subtitle={worker.services.map((s) => SERVICES[s].label).join(" · ") || worker.baseArea}
           note="Customers see it on your profile, in search and in messages; without one they see your initials."

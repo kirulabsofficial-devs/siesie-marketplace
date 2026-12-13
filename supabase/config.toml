@@ -33,6 +33,6 @@ verify_jwt = false
 [functions.siesie-assistant]
 verify_jwt = true
 
-# Didit automated KYC verification: accepts both signed-in worker requests and Didit webhooks.
-[functions.didit-verification]
+# Persona ID verification: accepts both signed-in worker requests and Persona webhooks.
+[functions.persona-verification]
 verify_jwt = false

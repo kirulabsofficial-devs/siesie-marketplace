@@ -80,7 +80,7 @@ try {
   await assert.rejects(as('other', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/forged.jpg`]), /row-level security/);
   pass('Worker registration and admin verification keep identity images, phone, payout and exact GPS data private');
 
-  // Duplicate sign-up & verification prevention, Didit placeholder non-collision, and admin sign-up visibility
+  // Duplicate sign-up & verification prevention, ID-check placeholder non-collision, and admin sign-up visibility
   const checkSignup = async (who, input) => (await as(who, 'select public.siesie_check_signup($1::jsonb) as r', [JSON.stringify(input)]))[0].r;
   assert.equal((await checkSignup(null, { phone: '+233 24 100 0003' })).ok, false);
   assert.equal((await checkSignup(null, { ghanaCardNumber: 'gha 123456789 0' })).ok, false);
@@ -98,12 +98,21 @@ try {
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, ghanaCardNumber: 'gha 123456789 0' }), /Ghana Card or ID/);
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, phone: '+233 24 100 0003' }), /phone number/);
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, payout: { type: 'momo', network: 'mtn', number: '0241000003', name: 'Other Worker' } }), /payout account/);
-  const diditCall = async (act, input) => db.transaction(async (tx) => {
+  const personaCall = async (act, input) => db.transaction(async (tx) => {
     await tx.exec('set local role service_role');
-    return (await tx.query('select public.siesie_didit($1,$2::jsonb) as r', [act, JSON.stringify(input)])).rows[0].r;
+    return (await tx.query('select public.siesie_persona($1,$2::jsonb) as r', [act, JSON.stringify(input)])).rows[0].r;
   });
-  await diditCall('record_session', { workerId: ids.otherWorker, sessionId: 'didit-ph-1', sessionUrl: 'https://verify.didit.me/1', workflowId: 'wf', status: 'In Progress' });
-  await assert.rejects(diditCall('apply_decision', { workerId: ids.otherWorker, sessionId: 'didit-ph-1', diditStatus: 'Approved', documentType: 'Identity Card', documentNumber: 'GHA 123456789 0' }), /Ghana Card or ID/);
+  await assert.rejects(as('otherWorker', "select public.siesie_persona('get_inquiry', '{}'::jsonb)"), /permission denied/);
+  await personaCall('record_inquiry', { workerId: ids.otherWorker, inquiryId: 'inq_PlaceHolder1', status: 'created' });
+  // Pros mid-check all hold the placeholder number: it must never count as a duplicate ID.
+  for (const placeholder of ['Persona KYC', 'Persona Verified ID', 'Didit KYC']) {
+    assert.equal((await db.query('select siesie_private.norm_doc_number($1) as n', [placeholder])).rows[0].n, '');
+  }
+  // One pro can't take over an inquiry another pro started.
+  await assert.rejects(personaCall('record_inquiry', { workerId: ids.worker, inquiryId: 'inq_PlaceHolder1', status: 'created' }), /another account/);
+  await assert.rejects(personaCall('apply_decision', { workerId: ids.worker, inquiryId: 'inq_PlaceHolder1', status: 'approved' }), /another account/);
+  assert.equal((await personaCall('apply_decision', { inquiryId: 'inq_NotOurs00001', status: 'approved' })).ignored, true);
+  await assert.rejects(personaCall('apply_decision', { workerId: ids.otherWorker, inquiryId: 'inq_PlaceHolder1', status: 'approved', documentType: 'National ID card', documentNumber: 'GHA 123456789 0' }), /Ghana Card or ID/);
   await db.query("update public.siesie_workers set verification='not_submitted', verification_note=null where id=$1", [ids.otherWorker]);
   await db.query("update public.siesie_worker_private set documents='{}'::jsonb where id=$1", [ids.otherWorker]);
   const adminSnapshot = await snapshot('admin');

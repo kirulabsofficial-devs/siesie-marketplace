@@ -1,5 +1,26 @@
 # Live release status
 
+## Security hardening and duplicate sign-up rules: deployed on 13 December 2026
+
+- **Database:** `202611220001_bughunter_hardening`, `202612060001_signup_dedupe_and_admin_visibility` and `202612130001_keep_public_reviews` applied in one transaction, after a rehearsal on a local copy and a rolled-back run on production. The third puts back the public `reviews` list that `202612060001` would have removed (production has had it since `202611210001_public_reviews`, PR #1).
+- **Fixes live sign-up for pros:** the published site already called `siesie_check_signup`, which production did not have yet, so saving a pro profile failed.
+- **Verified afterwards:** all 19 replaced functions match the repository, the visitor snapshot is unchanged, the sign-up check answers, and the upload and duplicate rules are in place.
+- **Not applied:** `202612090001` (PR #2).
+
+## Persona (simulated checks) replaces Didit: 13 December 2026
+
+- **Database:** `supabase/migrations/202612110001_persona_verification.sql` adds `public.siesie_persona` (service role only), treats Persona's placeholder document numbers as "no number", and lets admins approve a Persona-checked pro without manual photos. Applied on 13 December 2026.
+- **Edge Function:** `persona-verification` (JWT verification off, for Persona's webhooks). Deployed on 13 December 2026. Secrets: `PERSONA_API_KEY` (or `PERSONA_ID`), `PERSONA_TEMPLATE_ID` (`itmpl_…`), `PERSONA_WEBHOOK_SECRET` (not set: there is no webhook yet, so a decision is picked up when the pro comes back or taps Check status).
+- **Sandbox for now:** with a `persona_sandbox_…` key, Persona simulates the check and reads nobody's ID. Whoever takes the check can make it pass, so a simulated pass only moves the pro to "waiting for your approval" in Admin → Verifications: an admin confirms who they are and approves. These pros show "Simulated ID" as their document type, with no name or number kept. When the live key is set, also set `PERSONA_SIMULATED` to false in `src/lib/verification.ts`. To find them: `select id from public.siesie_worker_private where documents->>'documentType' = 'Simulated ID'`.
+- **Persona dashboard:** an inquiry template (government ID + selfie) with a workflow that approves or declines finished inquiries; only `approved` makes a pro verified. Allow the site's domain as a redirect. Webhook to `https://<project>.supabase.co/functions/v1/persona-verification` for the `inquiry.*` events.
+- **After the switch:** the old `didit-verification` function can be deleted from the Supabase project. Pros Didit already verified stay verified.
+
+## Didit verification function: deployed on 11 December 2026
+
+- **Edge Function:** `didit-verification` deployed as version 3 (JWT verification still off, as Didit's webhooks need). The previous version dated from 20 November, so this deploy also brings the 30 November security patches: signed-webhook checking when `DIDIT_WEBHOOK_SECRET` is set, refusing a session whose owner Didit doesn't name, and per-account rate limits. It also adds the 11 December change: the new sign-in message, and a log line for every Didit failure.
+- **Verified afterwards:** a signed-out call from siesie.app is refused with 401 and the new message.
+- **Not yet live:** the site changes in PR #3 (the verification messages, the `/join` routing, email sign-up for pros, the manual ID check). They go live with the next site build. `DIDIT_WEBHOOK_SECRET` is still unset.
+
 ## Profile photos for pros, photos in chat, and sign-in hardening: deployed on 16 November 2026
 
 - **Database:** `202611200001_profile_photos_signup` applied in one transaction after a read-only check that its new objects didn't exist. Verified afterwards: the photo-visibility helper (not callable directly), the three avatar storage policies, the updated file-read check, profile update, pro view and snapshot, the sign-up phone check with the waitlist gate kept, the existing customer photo untouched, the mode still waitlist.
