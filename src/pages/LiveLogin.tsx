@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, CrosshairIcon, ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { AREAS, BRAND } from "../config";
 import { requireSupabase } from "../data/supabase";
 import { claimWorkerRole, getDb, refreshSession, signOut, useDb } from "../data/store";
@@ -312,7 +312,7 @@ export function LiveLogin() {
     finally { setBusy(false); }
   }
 
-  // A new professional: Google or email, then the Didit ID check. Neither route skips the check.
+  // A new professional: Google or email, then the Persona ID check. Neither route skips the check.
   const workerSignup = !team && role === "worker" && mode === "signup";
 
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
@@ -365,26 +365,11 @@ export function LiveLogin() {
         <p className="mt-1.5 text-sm text-ink-soft">{team
           ? mode === "signup" ? "Use your invited team email." : "Sign in with your Siesie team account."
           : workerSignup
-            ? "Create your account with Google or email, then verify your ID with Didit."
+            ? "Create your account with Google or email, then verify your ID."
             : role === "worker" ? "Manage your requests, quotes and payouts." : "Book verified pros and track your jobs."}</p>
 
         {(mode === "login" || mode === "signup") && (
           <div className="mt-6">
-            {workerSignup && (
-              <div className="mb-5 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/45 p-3.5 text-xs">
-                <p className="font-extrabold text-ink">2-step pro onboarding</p>
-                <ol className="mt-2 flex flex-col gap-1.5 text-ink-mid">
-                  <li className="flex items-center gap-2">
-                    <SealCheckIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">1. Create your account</strong> with Google or any email address</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <IdentificationCardIcon className="size-3.5 shrink-0 text-brand" aria-hidden />
-                    <span><strong className="text-ink">2. Verify your ID with Didit</strong> on a phone with a camera</span>
-                  </li>
-                </ol>
-              </div>
-            )}
 
             <button
               type="button"

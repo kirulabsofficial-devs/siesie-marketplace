@@ -98,9 +98,11 @@ export interface Worker {
     submittedAt: string;
     frontPhoto?: string;
     selfie?: string;
-    provider?: "didit" | "manual";
+    provider?: "persona" | "didit" | "manual";
+    personaInquiryId?: string;
+    personaStatus?: string;
+    /** Left on pros Didit verified before Siesie moved to Persona. */
     diditSessionId?: string;
-    diditUrl?: string;
     diditStatus?: string;
     documentType?: string;
     verifiedAt?: string;

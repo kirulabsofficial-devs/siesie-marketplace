@@ -1,25 +1,41 @@
 import type { Tone } from "../components/Toast";
 
 /**
- * What to tell a professional after the server has checked their Didit session.
+ * What to tell a professional after the server has checked their Persona inquiry.
  *
  * Only the server's answer counts: "verified" is shown when, and only when, the server has
- * fetched Didit's decision and marked the account verified. Starting a session, or coming
- * back from Didit, is never reported as success on its own.
+ * fetched the inquiry from Persona and marked the account verified. Starting a check, or coming
+ * back from Persona, is never reported as success on its own.
  */
-export function verificationMessage(result: { verification: string; diditStatus?: string | null }): { text: string; tone: Tone } {
+export function verificationMessage(result: { verification: string; status?: string | null }): { text: string; tone: Tone } {
   if (result.verification === "verified") return { text: "You're verified. Your profile is now live for customers.", tone: "success" };
-  const status = (result.diditStatus ?? "").trim().toLowerCase();
-  if (result.verification === "rejected" || status === "declined") {
-    return { text: "Didit couldn't verify your ID. Start a new check with a clear photo of your ID and a well-lit selfie.", tone: "error" };
+  const status = (result.status ?? "").trim().toLowerCase();
+  if (status === "expired") return { text: "That ID check expired before it was finished. Start a new one.", tone: "error" };
+  if (result.verification === "rejected" || status === "declined" || status === "failed") {
+    return { text: "Your ID couldn't be verified. Try again with a clear photo of your ID and a well-lit selfie.", tone: "error" };
   }
-  if (status === "expired" || status === "abandoned") return { text: "That Didit check expired before it was finished. Start a new one.", tone: "error" };
-  if (status === "in review") return { text: "Didit is reviewing your ID. This usually takes a few minutes. We'll let you know when it's done.", tone: "info" };
-  if (status === "in progress") return { text: "Your Didit check isn't finished yet. Complete it on your phone, then check again.", tone: "info" };
-  if (status === "not started" || !status) return { text: "You haven't finished the Didit check yet. Tap Continue verification to pick it up.", tone: "info" };
-  return { text: `Didit says: ${result.diditStatus}. Finish the check, then try again.`, tone: "info" };
+  if (status === "completed" || status === "needs_review" || status === "approved") {
+    return { text: "Thanks. Your ID is being reviewed, and we'll let you know when it's done.", tone: "info" };
+  }
+  if (status === "pending") return { text: "Your ID check isn't finished yet. Complete it, then check again.", tone: "info" };
+  return { text: "You haven't finished your ID check yet. Tap Verify to pick it up.", tone: "info" };
 }
 
-/** Said before anyone starts, so a desktop user isn't surprised by Didit's QR code. */
-export const DIDIT_BEFORE_YOU_START =
-  "Didit asks for a photo of your Ghana Card or passport and a live selfie, and takes about three minutes. On a computer, Didit shows a QR code: scan it to finish on your phone, which needs a camera.";
+/**
+ * Persona decides a few seconds after someone finishes ("completed", then "approved" or "declined"),
+ * often just after they land back on Siesie. Asks again for a short while before calling it a review.
+ */
+export async function settledCheck<T extends { verification: string; status?: string | null }>(
+  check: () => Promise<T>,
+  { tries = 6, waitMs = 2000 }: { tries?: number; waitMs?: number } = {},
+): Promise<T> {
+  let result = await check();
+  for (let i = 1; i < tries && result.verification === "pending" && result.status === "completed"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    result = await check();
+  }
+  return result;
+}
+
+/** One line, said before anyone starts, so nobody is caught without a phone camera. */
+export const ID_CHECK_NOTE = "Persona checks your Ghana Card or passport and a selfie. It takes about three minutes; have your phone ready.";

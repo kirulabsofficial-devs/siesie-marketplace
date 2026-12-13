@@ -107,7 +107,7 @@ async () => {
   await fails(() => s.registerWorker({ ...registration, serviceRadiusKm: 150 }), 'Out-of-bounds operating radius accepted');
   const newId = await s.registerWorker(registration);
   const createdWorker = s.getDb().workers.find((w) => w.id === newId);
-  assert(createdWorker.verification === 'verified' && createdWorker.ghanaCard?.provider === 'didit', 'New worker not verified by local Didit flow');
+  assert(createdWorker.verification === 'verified' && createdWorker.ghanaCard?.provider === 'persona', 'New worker not verified by local Persona flow');
   assert(createdWorker.ghanaCard?.number === 'GHA-777666555-0', 'Worker Ghana Card number not formatted cleanly');
   assert(createdWorker.serviceCenter.lat === 5.64 && createdWorker.serviceCenter.lng === -0.16, 'Worker GPS coordinates not coarsened');
   await fails(() => s.updateWorker('w_kwame', { bio: 'Trying to change another worker profile.' }), 'Another worker profile updated');

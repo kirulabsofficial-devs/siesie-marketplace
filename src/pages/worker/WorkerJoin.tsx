@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { WorkerProfileForm } from "../../components/WorkerProfileForm";
 import { Button, PageHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
-import { claimWorkerRole, findCustomer, findWorker, registerWorker, signOut, startDiditVerification, useDb, useSessionState } from "../../data/store";
+import { claimWorkerRole, findCustomer, findWorker, registerWorker, signOut, startIdentityVerification, useDb, useSessionState } from "../../data/store";
 import { LIVE_BACKEND } from "../../data/runtime";
 import { useTitle } from "../../lib/hooks";
 
@@ -47,7 +47,7 @@ export function WorkerJoin() {
   if (LIVE_BACKEND && session?.role !== "worker") return <Navigate to="/login?as=worker&mode=signup&next=/join" replace />;
 
   return <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-    <PageHeader title="Put your skills to work" lead="Add your services, area and payout details, then verify your ID with Didit." />
+    <PageHeader title="Put your skills to work" lead="A few details, then a quick ID check." />
     <WorkerProfileForm
       initialName={existingProfile?.name ?? ""}
       initialPhone={existingProfile?.phone ?? ""}
@@ -55,15 +55,14 @@ export function WorkerJoin() {
         try {
           await registerWorker(value);
           if (LIVE_BACKEND) {
-            toast("Profile saved. Opening Didit for your ID check…", "info");
             try {
-              await startDiditVerification("/work?didit=1");
+              await startIdentityVerification("/work?persona=1");
             } catch (e) {
-              toast(`Profile saved, but Didit didn't open: ${(e as Error).message} Start your ID check from your workspace.`, "error");
+              toast(`Profile saved, but the ID check didn't open: ${(e as Error).message} Tap Verify in your workspace to try again.`, "error");
               navigate("/work", { flushSync: true });
             }
           } else {
-            toast("Identity verified via Didit! Your profile is now live and admins have been notified.");
+            toast("You're verified. Your profile is now live for customers.");
             navigate("/work", { flushSync: true });
           }
         } catch (e) {

@@ -1385,22 +1385,41 @@ export async function claimWorkerRole() {
   });
 }
 
-/** Starts a hosted Didit KYC identity verification session for the signed-in professional. */
-export async function startDiditVerification(callbackPath = "/work?didit=1"): Promise<{ sessionId: string; url: string; status: string } | null> {
+type IdentityCheck = { verification: string; status: string | null; inquiryId: string | null };
+
+function approveInPrototype(w: Worker, number?: string) {
+  const at = now();
+  w.verification = "verified";
+  w.verificationNote = "Verified by Persona (Government ID).";
+  w.ghanaCard = {
+    ...(w.ghanaCard ?? {}),
+    provider: "persona",
+    personaInquiryId: `inq_${uid("kyc").replace(/[^A-Za-z0-9]/g, "")}`,
+    personaStatus: "approved",
+    documentType: "Government ID",
+    number: number || w.ghanaCard?.number || "PERSONA-VERIFIED-ID",
+    submittedAt: w.ghanaCard?.submittedAt ?? at,
+    verifiedAt: at,
+    verifiedName: w.name,
+  };
+}
+
+/** Starts a Persona ID check for the signed-in professional and sends the browser to Persona. */
+export async function startIdentityVerification(callbackPath = "/work?persona=1"): Promise<{ inquiryId: string; url: string; status: string } | null> {
   if (LIVE_BACKEND) {
     const callbackUrl = `${window.location.origin}${callbackPath.startsWith("/") ? callbackPath : `/${callbackPath}`}`;
-    const { data, error } = await requireSupabase().functions.invoke("didit-verification", {
+    const { data, error } = await requireSupabase().functions.invoke("persona-verification", {
       body: { action: "create_session", callbackUrl },
     });
     if (error) {
       const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
-      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Didit verification could not start. Please try again.");
+      throw new ActionError(typeof reply?.error === "string" ? reply.error : "The ID check could not start. Please try again.");
     }
-    const result = data as { sessionId: string; url: string; status: string };
+    const result = data as { inquiryId: string; url: string; status: string };
     await refreshSession();
-    // Only ever leave for Didit's own site. Anything else is a failure to report, not a success.
-    if (!result?.url || !/^https:\/\/([a-z0-9-]+\.)*didit\.me\//.test(result.url)) {
-      throw new ActionError("Didit didn't send a verification link. Please try again in a moment.");
+    // Only ever leave for Persona's own site. Anything else is a failure to report, not a success.
+    if (!result?.url || !/^https:\/\/([a-z0-9-]+\.)*withpersona\.com\//.test(result.url)) {
+      throw new ActionError("Persona didn't send a verification link. Please try again in a moment.");
     }
     window.location.assign(result.url);
     return result;
@@ -1409,50 +1428,35 @@ export async function startDiditVerification(callbackPath = "/work?didit=1"): Pr
     requireActor(d, "worker");
     const w = findWorker(d, d.session!.userId);
     if (!w) throw new ActionError("Worker not found.");
-    const sessionId = `didit_${uid("kyc")}`;
-    w.verification = "verified";
-    w.verificationNote = "Verified automatically by Didit (Government ID).";
-    w.ghanaCard = {
-      ...(w.ghanaCard ?? {}),
-      provider: "didit",
-      diditSessionId: sessionId,
-      diditStatus: "Approved",
-      documentType: "Government ID",
-      number: w.ghanaCard?.number || "DIDIT-VERIFIED-ID",
-      submittedAt: w.ghanaCard?.submittedAt ?? now(),
-      verifiedAt: now(),
-      verifiedName: w.name,
-    };
-    notify(d, w.id, "Your identity has been verified via Didit. Your profile is now live and visible to customers.");
-    for (const a of d.admins) {
-      notify(d, a.id, `${w.name} was verified via Didit ID verification (Government ID) and is now live on the dashboard.`);
-    }
+    approveInPrototype(w);
+    notify(d, w.id, "Your ID is verified. Your profile is now live and visible to customers.");
+    for (const a of d.admins) notify(d, a.id, `${w.name} passed the Persona ID check (Government ID) and is now live.`);
   });
   return null;
 }
 
-/** Confirms a Didit verification session decision with the server on return from Didit. */
-export async function checkDiditVerification(sessionId?: string): Promise<{ verification: string; diditStatus: string; sessionId: string | null }> {
+/** Asks the server for Persona's decision, for instance on coming back from Persona. */
+export async function checkIdentityVerification(inquiryId?: string): Promise<IdentityCheck> {
   if (LIVE_BACKEND) {
-    const { data, error } = await requireSupabase().functions.invoke("didit-verification", {
-      body: { action: "check_session", ...(sessionId ? { sessionId } : {}) },
+    const { data, error } = await requireSupabase().functions.invoke("persona-verification", {
+      body: { action: "check_session", ...(inquiryId ? { inquiryId } : {}) },
     });
     if (error) {
       const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
-      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Could not check Didit verification status.");
+      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Could not check your ID verification.");
     }
     await refreshSession();
-    return data as { verification: string; diditStatus: string; sessionId: string | null };
+    return data as IdentityCheck;
   }
   const w = db.session ? findWorker(db, db.session.userId) : undefined;
   return {
     verification: w?.verification ?? "not_submitted",
-    diditStatus: w?.ghanaCard?.diditStatus ?? (w?.verification === "verified" ? "Approved" : "Not Started"),
-    sessionId: w?.ghanaCard?.diditSessionId ?? null,
+    status: w?.ghanaCard?.personaStatus ?? null,
+    inquiryId: w?.ghanaCard?.personaInquiryId ?? null,
   };
 }
 
-/** POST /workers (registration + Didit verification onboarding) */
+/** POST /workers (registration, then the Persona ID check) */
 export async function registerWorker(input: WorkerProfileInput) {
   const normalizedPhone = normalizePhone(input.phone);
   const normalizedCard = input.ghanaCardNumber ? normalizeGhanaCard(input.ghanaCardNumber) : "";
@@ -1491,8 +1495,7 @@ export async function registerWorker(input: WorkerProfileInput) {
   const id = result.session!.userId;
   commit((d) => {
     const { ghanaCardNumber, frontPhoto, selfie, ...rest } = sanitized;
-    const verifiedAt = now();
-    const sessionId = `didit_${uid("kyc")}`;
+    const joinedAt = now();
     d.workers = d.workers.filter((w) => w.id !== id);
     d.workers.push({
       ...rest,
@@ -1506,27 +1509,15 @@ export async function registerWorker(input: WorkerProfileInput) {
         locationSharing: rest.locationSharing ?? rest.availability.locationSharing ?? true,
         ...(rest.avatar || selfie ? { avatar: rest.avatar ?? selfie } : {}),
       },
-      verification: "verified",
-      verificationNote: "Verified automatically by Didit (Government ID).",
-      ghanaCard: {
-        provider: "didit",
-        diditSessionId: sessionId,
-        diditStatus: "Approved",
-        documentType: "Government ID",
-        number: normalizedCard || "DIDIT-VERIFIED-ID",
-        submittedAt: verifiedAt,
-        verifiedAt,
-        verifiedName: rest.name,
-        ...(frontPhoto ? { frontPhoto } : {}),
-        ...(selfie ? { selfie } : {}),
-      },
+      verification: "not_submitted",
+      ...(frontPhoto || selfie ? { ghanaCard: { number: normalizedCard, submittedAt: joinedAt, ...(frontPhoto ? { frontPhoto } : {}), ...(selfie ? { selfie } : {}) } } : {}),
       portfolio: [],
-      joinedAt: verifiedAt,
+      joinedAt,
     });
-    notify(d, id, "Your identity has been verified via Didit. Your profile is now live and visible to customers.");
-    for (const a of d.admins) {
-      notify(d, a.id, `${rest.name} was verified via Didit ID verification (Government ID) and is now live on the dashboard.`);
-    }
+    // The prototype has no Persona: the ID check passes at once, as an approved inquiry would.
+    approveInPrototype(d.workers[d.workers.length - 1], normalizedCard);
+    notify(d, id, "Your ID is verified. Your profile is now live and visible to customers.");
+    for (const a of d.admins) notify(d, a.id, `${rest.name} passed the Persona ID check (Government ID) and is now live.`);
     d.session = { role: "worker", userId: id };
   });
   return id;

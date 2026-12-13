@@ -1,5 +1,13 @@
 # Live release status
 
+## Persona replaces Didit: not yet live (branch feat/persona-verification)
+
+- **Database:** `supabase/migrations/202612110001_persona_verification.sql` adds `public.siesie_persona` (service role only), treats Persona's placeholder document numbers as "no number", and lets admins approve a Persona-checked pro without manual photos. Not applied to production. It builds on the migrations before it: apply any that production is missing first, in order.
+- **Edge Function:** `persona-verification` (JWT verification off, for Persona's webhooks). Not deployed. Secrets: `PERSONA_API_KEY` (or `PERSONA_ID`), `PERSONA_TEMPLATE_ID` (`itmpl_…`), `PERSONA_WEBHOOK_SECRET`.
+- **Sandbox for now:** with a `persona_sandbox_…` key, Persona simulates the check and reads nobody's ID. Whoever takes the check can make it pass. Pros approved this way show "Simulated ID" as their document type, with no name or number kept. Before real customers rely on the verified badge, set a live key and have those pros check again. To find them: `select id from public.siesie_worker_private where documents->>'documentType' = 'Simulated ID'`.
+- **Persona dashboard:** an inquiry template (government ID + selfie) with a workflow that approves or declines finished inquiries; only `approved` makes a pro verified. Allow the site's domain as a redirect. Webhook to `https://<project>.supabase.co/functions/v1/persona-verification` for the `inquiry.*` events.
+- **After the switch:** the old `didit-verification` function can be deleted from the Supabase project. Pros Didit already verified stay verified.
+
 ## Didit verification function: deployed on 11 December 2026
 
 - **Edge Function:** `didit-verification` deployed as version 3 (JWT verification still off, as Didit's webhooks need). The previous version dated from 20 November, so this deploy also brings the 30 November security patches: signed-webhook checking when `DIDIT_WEBHOOK_SECRET` is set, refusing a session whose owner Didit doesn't name, and per-account rate limits. It also adds the 11 December change: the new sign-in message, and a log line for every Didit failure.
