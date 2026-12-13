@@ -32,7 +32,7 @@ To formalize and empower over 500,000 skilled African tradespeople and serve 5,0
 <details>
 <summary><mark style="color:$tint;">1. Trust</mark></summary>
 
-In home services, you are inviting someone through your front door. Trust is not a marketing slogan—it is engineered into every step: mandatory Google + Didit Ghana Card biometric verification, private addresses until escrow is funded, and money held safely until the work is confirmed.
+In home services, you are inviting someone through your front door. Trust is not a marketing slogan—it is engineered into every step: mandatory Google + Persona Ghana Card and selfie verification, private addresses until escrow is funded, and money held safely until the work is confirmed.
 </details>
 
 <details>

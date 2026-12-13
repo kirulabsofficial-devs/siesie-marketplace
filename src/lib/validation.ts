@@ -3,7 +3,8 @@ import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
 import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
-const DIDIT_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID"]);
+/** Stand-in numbers stored while an ID check runs: never a real document number. */
+const ID_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID", "PERSONAKYC", "PERSONAVERIFIEDID"]);
 
 export function normalizePhone(raw?: string | null): string {
   const digits = (raw ?? "").replace(/\D/g, "");
@@ -23,7 +24,7 @@ export function normalizeGhanaCard(raw?: string | null): string {
 
 export function normalizeDocNumber(raw?: string | null): string {
   const norm = (raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return !norm || DIDIT_PLACEHOLDERS.has(norm) ? "" : norm;
+  return !norm || ID_PLACEHOLDERS.has(norm) ? "" : norm;
 }
 
 export function normalizeEmail(raw?: string | null): string {

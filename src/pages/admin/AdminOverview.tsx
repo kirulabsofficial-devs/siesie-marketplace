@@ -24,7 +24,7 @@ export function AdminOverview() {
     });
 
   const tasks = [
-    { title: "Didit ID verifications", body: "Automated KYC logs and verified pros.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "ID verifications", body: "Persona ID checks and verified pros.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
     { title: "Release payouts", body: "Confirmed jobs ready for payout.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
     { title: "Resolve disputes", body: "Active disputes with held funds.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];
@@ -115,8 +115,8 @@ export function AdminOverview() {
       <Tile data-reveal className="mt-8 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="display-narrow text-xl">Verified professionals · Didit KYC</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">Professionals automatically verified via Didit ID &amp; biometric check.</p>
+            <h2 className="display-narrow text-xl">Verified professionals</h2>
+            <p className="mt-0.5 text-xs text-ink-soft">Professionals whose ID and selfie have been checked.</p>
           </div>
           <Link to="/admin/verifications" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
             All verifications
@@ -143,7 +143,7 @@ export function AdminOverview() {
                   {verifiedTime && <span className="text-xs text-ink-faint">{dateTime(verifiedTime)}</span>}
                   <span className="inline-flex items-center gap-1 rounded-full border border-celadon/40 bg-celadon-wash px-2.5 py-0.5 text-xs font-extrabold text-celadon-deep">
                     <SealCheckIcon className="size-3.5" aria-hidden />
-                    Verified by Didit
+                    Verified
                   </span>
                 </div>
               </div>

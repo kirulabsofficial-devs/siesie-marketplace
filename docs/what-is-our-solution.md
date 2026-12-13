@@ -2,7 +2,7 @@
 
 Siesie replaces guesswork with a **complete, end-to-end home-service loop** built around six pillars:
 
-1. **Mandatory Google + Didit Biometric ID Verification** – Every worker on Siesie signs up with a verified Google account and completes automated **Ghana Card / Government ID + biometric selfie verification** before their profile goes live.
+1. **Mandatory Google + Persona ID Verification** – Every worker on Siesie signs up with a verified Google account and completes automated **Ghana Card / Government ID + biometric selfie verification** before their profile goes live.
 2. **Upfront `GH₵` Quotes & 30-Minute Fast-Quote Backup** – Describe what needs doing and receive a clear `GH₵` price before work begins. If your primary worker doesn't send a quote within 30 minutes, Siesie automatically lines up a verified backup pro in your neighbourhood for a 1-tap switch.
 3. **Paystack Escrow Protection (MoMo & Card)** – Pay securely via MTN Mobile Money, Telecel Cash, AT Money, or Visa/Mastercard. Siesie holds the funds in escrow—your street address is only shared with the worker once payment is secured, and the money is only released when you confirm the work is done.
 4. **In-App Voice & Video Calls + Real-Time Chat** – Call or video-chat your worker directly inside Siesie (with live call quality indicators and booking context) without ever exposing your personal phone number until you choose to.

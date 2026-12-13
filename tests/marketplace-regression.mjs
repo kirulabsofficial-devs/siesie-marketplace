@@ -43,6 +43,11 @@ try {
   await page.getByRole('heading', { name: 'Payment record' }).waitFor();
   console.log('PASS Dispute decision, filtered transaction and receipt journey');
 
+  // A new pro signs up signed out: /join sends admins to their dashboard.
+  await visit('/');
+  if (!(await page.getByRole('button', { name: 'Log out of prototype' }).isVisible())) await page.getByRole('button', { name: 'Switch view' }).click();
+  await page.getByRole('button', { name: 'Log out of prototype' }).click();
+  await page.getByRole('button', { name: 'Log out of prototype' }).waitFor({ state: 'detached' });
   await visit('/join');
   await page.getByLabel('Full name', { exact: true }).fill('QA Sample Worker');
   await page.getByLabel('Phone number', { exact: true }).fill('0249876540');
@@ -51,8 +56,7 @@ try {
   await page.getByLabel('Base area', { exact: true }).selectOption('East Legon');
   await page.getByLabel('Payout phone number').fill('0249876540');
   await page.getByLabel('Account holder name').fill('QA Sample Worker');
-  await page.getByLabel(/Ghana Card number/).fill('GHA-123456789-0');
-  await page.getByRole('button', { name: 'Save & verify ID with Didit' }).click();
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForURL(base + '/work');
   const { session } = await (await page.request.get(base + '/api/session')).json();
   assert.equal(session.role, 'worker');
@@ -66,10 +70,10 @@ try {
   await visit('/admin/verifications');
   const application = page.locator('section').filter({ has: page.getByRole('heading', { name: 'QA Sample Worker', exact: true }) });
   await application.getByRole('button', { name: 'View verification record' }).click();
-  await page.getByText('Didit Automated KYC (Biometric Liveness + ID OCR)').waitFor();
+  await page.getByText('Persona (government ID and selfie)').waitFor();
   await visit('/workers/' + session.userId);
   await page.getByRole('heading', { name: 'QA Sample Worker', exact: true }).waitFor();
-  console.log('PASS Worker registration, automated Didit verification, admin dashboard sign-ups & verification journey');
+  console.log('PASS Worker registration, Persona ID check, admin dashboard sign-ups & verification journey');
 
   await role('pro'); await visit('/work/profile');
   await page.getByLabel('About your work').fill('Updated tiling profile with bathroom and kitchen installation experience.');

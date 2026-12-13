@@ -12,7 +12,7 @@ import { useReveal } from "../../lib/motion";
 import { findDuplicateMatches } from "./shared";
 
 export function AdminVerifications() {
-  useTitle("Didit ID verifications · Siesie");
+  useTitle("ID verifications · Siesie");
   const db = useDb((d) => d);
   const workers = db.workers;
   const notices = db.notices;
@@ -41,33 +41,33 @@ export function AdminVerifications() {
       return bTime.localeCompare(aTime);
     });
 
-  const recentDiditNotices = notices
-    .filter((n) => /verified via Didit|verified by Didit/i.test(n.text))
+  const recentIdNotices = notices
+    .filter((n) => /passed the Persona ID check|verified via Didit|verified by Didit/i.test(n.text))
     .slice(0, 5);
 
   const listRef = useReveal<HTMLDivElement>([filter, list.length]);
 
   const filterLabels: Array<{ id: VerificationStatus; label: string }> = [
-    { id: "verified", label: "Verified by Didit" },
+    { id: "verified", label: "Verified" },
     { id: "pending", label: "In progress or waiting for review" },
     { id: "not_submitted", label: "Not submitted" },
-    { id: "rejected", label: "Declined by Didit" },
+    { id: "rejected", label: "Declined" },
   ];
 
   return (
     <div ref={listRef}>
       <PageHeader
-        title="Didit identity verifications"
-        lead="Automated ID & biometric checks powered by Didit."
+        title="Identity verifications"
+        lead="ID and selfie checks run by Persona."
       />
 
       <Tile flat className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-celadon/35 bg-celadon-wash/50 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-celadon-deep" aria-hidden />
           <div>
-            <p className="text-sm font-extrabold text-ink">Automated Didit KYC Active</p>
+            <p className="text-sm font-extrabold text-ink">Persona ID checks are on</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              Workers go live automatically as soon as Didit approves their ID.
+              Pros go live as soon as Persona approves their ID.
             </p>
           </div>
         </div>
@@ -77,11 +77,11 @@ export function AdminVerifications() {
         </span>
       </Tile>
 
-      {recentDiditNotices.length > 0 && (
+      {recentIdNotices.length > 0 && (
         <Tile flat className="mb-6 p-4 sm:p-5">
-          <h2 className="display-narrow text-base text-ink">Recent Didit verification notifications</h2>
+          <h2 className="display-narrow text-base text-ink">Recent ID verifications</h2>
           <ul className="mt-3 divide-y divide-grout text-sm">
-            {recentDiditNotices.map((n) => (
+            {recentIdNotices.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                 <span className="inline-flex items-center gap-2 font-semibold text-ink">
                   <SealCheckIcon className="size-4 shrink-0 text-celadon-deep" aria-hidden />
@@ -104,8 +104,8 @@ export function AdminVerifications() {
 
       {!list.length ? (
         <EmptyState
-          title={`No ${filter === "verified" ? "verified professionals" : filter === "pending" ? "in-progress Didit sessions" : filter === "not_submitted" ? "incomplete professional sign-ups" : "declined verifications"}.`}
-          body={filter === "not_submitted" ? "Professionals who signed up without completing their profile or Didit check appear here." : "Professionals appear here automatically as they complete their Didit KYC verification."}
+          title={`No ${filter === "verified" ? "verified professionals" : filter === "pending" ? "ID checks in progress" : filter === "not_submitted" ? "incomplete professional sign-ups" : "declined verifications"}.`}
+          body={filter === "not_submitted" ? "Professionals who signed up without finishing their profile or ID check appear here." : "Professionals appear here as they go through their ID check."}
         />
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -125,12 +125,12 @@ export function AdminVerifications() {
                   {w.verification === "verified" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-celadon/40 bg-celadon-wash px-2.5 py-1 text-xs font-extrabold text-celadon-deep">
                       <SealCheckIcon className="size-3.5" aria-hidden />
-                      Verified by Didit
+                      Verified
                     </span>
                   ) : w.verification === "pending" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid">
                       <ClockIcon className="size-3.5" aria-hidden />
-                      {isManualSubmission(w) ? "Manual check waiting" : "Didit in progress"}
+                      {isManualSubmission(w) ? "Manual check waiting" : "ID check in progress"}
                     </span>
                   ) : w.verification === "not_submitted" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-soft">
@@ -140,12 +140,12 @@ export function AdminVerifications() {
                   ) : (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-kiln/35 bg-kiln-wash px-2.5 py-1 text-xs font-bold text-kiln-deep">
                       <ShieldWarningIcon className="size-3.5" aria-hidden />
-                      Didit declined
+                      Declined
                     </span>
                   )}
                 </div>
 
-                <p className="mt-4 line-clamp-2 text-ink-mid">{w.bio || "Signed up as a professional · waiting for profile and Didit ID verification."}</p>
+                <p className="mt-4 line-clamp-2 text-ink-mid">{w.bio || "Signed up as a professional · waiting for profile and ID check."}</p>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-grout px-3.5 py-2.5 text-xs text-ink-mid">
                   <span className="inline-flex items-center gap-1.5 font-bold text-ink">
@@ -179,7 +179,7 @@ export function AdminVerifications() {
         </div>
       )}
 
-      <Dialog open={!!worker} onClose={closeDialog} title={worker ? `${worker.name} · Didit KYC record` : "Verification record"} wide>
+      <Dialog open={!!worker} onClose={closeDialog} title={worker ? `${worker.name} · ID check record` : "Verification record"} wide>
         {worker && (
           <>
             {isManualSubmission(worker) && <ManualReview worker={worker} onDone={closeDialog} />}
@@ -196,13 +196,21 @@ export function AdminVerifications() {
             )}
             <dl className="divide-y divide-grout">
               <DefinitionRow term="Verification status">
-                <strong className="capitalize">{worker.verification === "verified" ? "Verified automatically by Didit" : worker.verification.replace("_", " ")}</strong>
+                <strong className="capitalize">{worker.verification === "verified" ? `Verified by ${provider(worker)}` : worker.verification.replace("_", " ")}</strong>
               </DefinitionRow>
-              <DefinitionRow term="Verification provider">{isManualSubmission(worker) ? "Manual check by a Siesie admin (Didit unavailable or declined)" : "Didit Automated KYC (Biometric Liveness + ID OCR)"}</DefinitionRow>
+              <DefinitionRow term="Verification provider">{isManualSubmission(worker) ? "Manual check by a Siesie admin" : worker.ghanaCard?.provider === "didit" ? "Didit (before the move to Persona)" : "Persona (government ID and selfie)"}</DefinitionRow>
               <DefinitionRow term="Phone">{worker.phone ? phone(worker.phone) : "Not provided"}</DefinitionRow>
               {worker.email && <DefinitionRow term="Email">{worker.email}</DefinitionRow>}
               <DefinitionRow term="Document type">{worker.ghanaCard?.documentType ?? "Government ID"}</DefinitionRow>
-              <DefinitionRow term="ID / Document number">{worker.ghanaCard?.number ?? (worker.verification === "verified" ? "Verified via Didit" : "Not submitted")}</DefinitionRow>
+              <DefinitionRow term="ID / Document number">{worker.ghanaCard?.number ?? (worker.verification === "verified" ? "Verified" : "Not submitted")}</DefinitionRow>
+              {worker.ghanaCard?.personaInquiryId && (
+                <DefinitionRow term="Persona inquiry">
+                  <a className="reference text-xs text-brand underline underline-offset-4" href={`https://app.withpersona.com/dashboard/inquiries/${encodeURIComponent(worker.ghanaCard.personaInquiryId)}`} target="_blank" rel="noreferrer">
+                    {worker.ghanaCard.personaInquiryId}
+                  </a>
+                  {worker.ghanaCard.personaStatus && <span className="ml-2 text-xs text-ink-soft">{worker.ghanaCard.personaStatus.replace("_", " ")}</span>}
+                </DefinitionRow>
+              )}
               {worker.ghanaCard?.diditSessionId && (
                 <DefinitionRow term="Didit Session ID">
                   <span className="reference text-xs">{worker.ghanaCard.diditSessionId}</span>
@@ -220,7 +228,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                Didit approves IDs automatically. A pro whose Didit check couldn't run, or was declined, can send their Ghana Card for a manual check, which is reviewed here.
+                Persona approves IDs automatically; checks it flags for review are decided in the Persona dashboard. A pro whose check couldn't run, or was declined, can send their Ghana Card for a manual check, reviewed here.
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -235,7 +243,11 @@ export function AdminVerifications() {
   );
 }
 
-/** A pro's own Ghana Card photo and selfie, sent because Didit couldn't run or declined them. */
+function provider(w: Worker) {
+  return w.ghanaCard?.provider === "didit" ? "Didit" : w.ghanaCard?.provider === "manual" ? "a Siesie admin" : "Persona";
+}
+
+/** A pro's own Ghana Card photo and selfie, sent because Persona couldn't run or declined them. */
 function isManualSubmission(w: Worker) {
   return w.verification === "pending" && Boolean(w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie);
 }
@@ -245,7 +257,8 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const card = worker.ghanaCard!;
-  const diditDeclined = /declined|expired|abandoned/i.test(card.diditStatus ?? "");
+  const lastAnswer = card.personaStatus ?? card.diditStatus ?? "";
+  const declinedBefore = /declined|failed|expired|abandoned/i.test(lastAnswer);
 
   async function decide(approve: boolean) {
     if (!approve && note.trim().length < 10) return;
@@ -261,10 +274,10 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
       <p className="mt-1 text-sm text-ink-soft">
         Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card.number}</span>, and that the selfie shows the same person as the card.
       </p>
-      {diditDeclined && (
+      {declinedBefore && (
         <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
           <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Didit's last answer for this person was "{card.diditStatus}". Look closely before approving.
+          The automatic check's last answer for this person was "{lastAnswer}". Look closely before approving.
         </p>
       )}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">

@@ -6,7 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
 import { ghanaPhone, sendAdminAlerts } from '../supabase/functions/_shared/alerts.ts';
-import { createDiditSession, verifyDiditSession } from '../supabase/functions/_shared/didit.ts';
+import { createPersonaInquiry, governmentId, inquiryIdFromWebhook, personaSignatureValid, verifyPersonaInquiry } from '../supabase/functions/_shared/persona.ts';
 import { flushEmails } from '../supabase/functions/_shared/mail/outbox.ts';
 
 const SECRET = 'sk_test_siesie_flow';
@@ -462,7 +462,7 @@ try {
   assert.equal(missedRow.sms_provider_id, 'ark_1');
   pass('Customers and pros are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
 
-  // ── Google OAuth worker role promotion & Didit automated KYC verification ──
+  // ── Google OAuth worker role promotion & the Persona ID check ──
   const googleProId = '40000000-0000-4000-8000-000000000001';
   ids.googlePro = googleProId;
   await db.query(
@@ -479,48 +479,102 @@ try {
     pricing: { mode: 'quote', from: 120, to: 450, unit: 'per job' }, availability: { days: [1, 2, 3, 4, 5], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0249998877', name: 'Kofi Mensah' },
   });
-  const diditCalls = [];
-  const diditFetch = async (url, init) => {
-    diditCalls.push({ url, method: init?.method || 'GET', headers: init?.headers, body: init?.body ? JSON.parse(init.body) : null });
-    if (String(url).endsWith('/v3/session/')) {
+  let personaStatus = 'completed';
+  const personaCalls = [];
+  const personaFetch = async (url, init) => {
+    personaCalls.push({ url: String(url), method: init?.method || 'GET', headers: init?.headers, body: init?.body ? JSON.parse(init.body) : null });
+    if (String(url) === 'https://api.withpersona.com/api/v1/inquiries' && init?.method === 'POST') {
       return Response.json({
-        session_id: 'didit-sess-1001',
-        url: 'https://verify.didit.me/session/didit-sess-1001',
-        status: 'Not Started',
+        data: { type: 'inquiry', id: 'inq_KofiTest1001', attributes: { status: 'created' } },
+        meta: { 'one-time-link': 'https://inquiry.withpersona.com/verify?code=otl_test', 'one-time-link-short': 'https://perso.na/x' },
       }, { status: 201 });
     }
-    if (String(url).includes('/v3/session/didit-sess-1001/decision/')) {
+    if (String(url) === 'https://api.withpersona.com/api/v1/inquiries/inq_KofiTest1001?include=verifications') {
       return Response.json({
-        session_id: 'didit-sess-1001',
-        status: 'Approved',
-        vendor_data: googleProId,
-        id_verifications: [{
-          status: 'Approved',
-          document_type: 'Identity Card',
-          document_number: 'GHA-987654321-1',
-          full_name: 'Kofi Mensah',
+        data: { type: 'inquiry', id: 'inq_KofiTest1001', attributes: { status: personaStatus, 'reference-id': googleProId } },
+        included: [{
+          type: 'verification/government-id',
+          id: 'ver_test',
+          attributes: { status: 'passed', 'id-class': 'id', 'identification-number': 'GHA-987654321-1', 'name-first': 'Kofi', 'name-last': 'Mensah' },
         }],
       });
     }
-    throw new Error('Unexpected Didit URL: ' + url);
+    throw new Error('Unexpected Persona URL: ' + url);
   };
-  const diditDeps = {
-    rpc: async (name, input) => (await as('service', 'select public.siesie_didit($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result,
-    fetch: diditFetch,
+  const personaDeps = {
+    rpc: async (name, input) => (await as('service', 'select public.siesie_persona($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result,
+    fetch: personaFetch,
   };
-  const diditCfg = { apiKey: 'didit_test_key', workflowId: 'wf-basic-kyc' };
-  const createdSession = await createDiditSession(diditDeps, diditCfg, { workerId: googleProId, callbackUrl: 'https://siesie.app/work?didit=1' });
-  assert.equal(createdSession.sessionId, 'didit-sess-1001');
-  assert.equal(createdSession.url, 'https://verify.didit.me/session/didit-sess-1001');
-  const decisionResult = await verifyDiditSession(diditDeps, diditCfg, { expectedWorkerId: googleProId });
+  const personaCfg = { apiKey: 'persona_production_test', templateId: 'itmpl_TestTemplate' };
+  const inquiry = await createPersonaInquiry(personaDeps, personaCfg, { workerId: googleProId, redirectUrl: 'https://siesie.app/work?persona=1' });
+  assert.equal(inquiry.inquiryId, 'inq_KofiTest1001');
+  assert.equal(inquiry.url, 'https://inquiry.withpersona.com/verify?code=otl_test');
+  assert.equal(personaCalls[0].headers.Authorization, 'Bearer persona_production_test');
+  assert.deepEqual(personaCalls[0].body, {
+    data: { attributes: { 'inquiry-template-id': 'itmpl_TestTemplate', 'redirect-uri': 'https://siesie.app/work?persona=1' } },
+    meta: { 'auto-create-account-reference-id': googleProId, 'auto-create-one-time-link': true },
+  });
+  // "completed" only means Kofi finished the flow: nobody goes live until Persona approves.
+  const reviewing = await verifyPersonaInquiry(personaDeps, personaCfg, { expectedWorkerId: googleProId });
+  assert.equal(reviewing.verification, 'pending');
+  assert.equal(reviewing.status, 'completed');
+  // Another signed-in pro can't apply Kofi's inquiry to their own account.
+  await assert.rejects(verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: 'inq_KofiTest1001', expectedWorkerId: ids.worker }), /another account/);
+  // Persona's webhook, signed with the shared secret, then brings the approval.
+  personaStatus = 'approved';
+  const webhookBody = JSON.stringify({ data: { type: 'event', id: 'evt_1', attributes: { name: 'inquiry.approved', payload: { data: { type: 'inquiry', id: 'inq_KofiTest1001' } } } } });
+  const t = '1765400000';
+  const v1 = createHmac('sha256', 'wbhsec_test').update(`${t}.${webhookBody}`).digest('hex');
+  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody, `t=${t},v1=${'0'.repeat(64)} t=${t},v1=${v1}`), true);
+  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody.replace('approved', 'declined'), `t=${t},v1=${v1}`), false);
+  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody, null), false);
+  assert.equal(inquiryIdFromWebhook(JSON.parse(webhookBody)), 'inq_KofiTest1001');
+  const decisionResult = await verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: inquiryIdFromWebhook(JSON.parse(webhookBody)) });
   assert.equal(decisionResult.verification, 'verified');
-  assert.equal(decisionResult.diditStatus, 'Approved');
-  const adminNoticesAfterDidit = await notices('admin');
+  assert.equal(decisionResult.status, 'approved');
+  const kofiDocs = (await db.query('select documents from public.siesie_worker_private where id=$1', [googleProId])).rows[0].documents;
+  assert.equal(kofiDocs.provider, 'persona');
+  assert.equal(kofiDocs.number, 'GHA-987654321-1');
+  assert.equal(kofiDocs.verifiedName, 'Kofi Mensah');
+  // A late "expired" for the same inquiry never takes a verified pro offline.
+  personaStatus = 'expired';
+  assert.equal((await verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: 'inq_KofiTest1001' })).verification, 'verified');
+  const adminNoticesAfterPersona = await notices('admin');
   assert.ok(
-    adminNoticesAfterDidit.some((t) => t.includes('Kofi Mensah was verified via Didit ID verification (Identity Card) and is now live on the dashboard.')),
-    'Admins are immediately notified on the dashboard when Didit verifies a professional',
+    adminNoticesAfterPersona.some((t) => t.includes('Kofi Mensah passed the Persona ID check (National ID card) and is now live.')),
+    'Admins are notified on the dashboard when Persona approves a professional',
   );
-  pass('Google OAuth worker promotion and Didit KYC verification activate the worker and notify admins on the dashboard');
+  // Field names arrive as the template wrote them, in snake_case.
+  assert.deepEqual(
+    governmentId({ attributes: { fields: { name_first: { type: 'string', value: 'Ama' }, name_last: { type: 'string', value: 'Owusu' }, identification_class: { type: 'string', value: 'pp' }, identification_number: { type: 'string', value: 'G1234567' } } } }),
+    { documentNumber: 'G1234567', documentType: 'Passport', fullName: 'Ama Owusu' },
+  );
+  // The sandbox returns one sample document for everyone: two pros must both get through, marked as simulated.
+  const sandboxCfg = { apiKey: 'persona_sandbox_test', templateId: 'itmpl_TestTemplate' };
+  for (const [n, id] of [[1, '40000000-0000-4000-8000-0000000000a1'], [2, '40000000-0000-4000-8000-0000000000a2']]) {
+    await db.query(
+      'insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',
+      [id, `sandbox${n}@test.com`, JSON.stringify({ full_name: `Sandbox Pro ${n}` })],
+    );
+    const inquiryId = `inq_Sandbox000${n}`;
+    const sandboxDeps = {
+      rpc: personaDeps.rpc,
+      fetch: async (url, init) => init?.method === 'POST'
+        ? Response.json({ data: { type: 'inquiry', id: inquiryId, attributes: { status: 'created' } }, meta: { 'one-time-link': 'https://withpersona.com/verify?code=otl_sandbox' } }, { status: 201 })
+        : Response.json({
+          data: { type: 'inquiry', id: inquiryId, attributes: { status: 'approved' } },
+          included: [{ type: 'verification/government-id', id: 'ver_sample', attributes: { status: 'passed', 'id-class': 'dl', 'name-first': 'ALEXANDER J', 'name-last': 'SAMPLE', 'identification-number': 'I1234562' } }],
+        }),
+    };
+    await createPersonaInquiry(sandboxDeps, sandboxCfg, { workerId: id, redirectUrl: 'https://siesie.app/work?persona=1' });
+    assert.equal((await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id })).verification, 'verified');
+    const docs = (await db.query('select documents from public.siesie_worker_private where id=$1', [id])).rows[0].documents;
+    assert.equal(docs.documentType, 'Simulated ID');
+    assert.equal(docs.number, 'Persona Verified ID');
+    assert.equal(docs.verifiedName, undefined);
+  }
+  pass('Persona sandbox checks let several pros through, marked as simulated and without the sample ID');
+  pass('Google OAuth worker promotion and the Persona ID check activate the worker only on approval and notify admins');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

@@ -12,6 +12,6 @@
 
 1. **Select Worker Account:** Go to `/login` and choose **Continue as worker**.
 2. **Sign Up with Google:** Link your profile to a verified Google account.
-3. **Verify with Didit ID:** Complete your automated Ghana Card / Government ID and live selfie check.
+3. **Verify your ID with Persona:** Complete your automated Ghana Card / Government ID and live selfie check.
 4. **Set Your Trades & MoMo Payouts:** Pick your services, areas covered, pricing, and Mobile Money payout number.
 5. **Send Quotes & Get Paid:** Respond to customer requests, complete great work, and receive guaranteed payouts.
