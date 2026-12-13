@@ -11,7 +11,8 @@
  *
  * With a sandbox key (`persona_sandbox_…`) Persona only simulates the check: nobody's ID is read,
  * and every inquiry returns the same sample document. Those pros are recorded as "Simulated ID",
- * without the sample's name or number, so they can be found and checked properly later.
+ * without the sample's name or number. Anyone can make a simulated check pass, so a sandbox
+ * "approved" is stored as "needs_review": a Siesie admin decides who is verified.
  */
 
 import type { Rpc } from "./payments.ts";
@@ -239,8 +240,10 @@ export async function verifyPersonaInquiry(
   }
 
   const attrs = json.data.attributes ?? {};
-  const status = typeof attrs.status === "string" ? attrs.status.toLowerCase() : "pending";
-  const doc = isSandbox(config)
+  const simulated = isSandbox(config);
+  const decided = typeof attrs.status === "string" ? attrs.status.toLowerCase() : "pending";
+  const status = simulated && decided === "approved" ? "needs_review" : decided;
+  const doc = simulated
     ? { documentNumber: null, documentType: SIMULATED_ID, fullName: null }
     : governmentId(json.data, Array.isArray(json.included) ? json.included : []);
 

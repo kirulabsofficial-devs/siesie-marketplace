@@ -567,13 +567,17 @@ try {
         }),
     };
     await createPersonaInquiry(sandboxDeps, sandboxCfg, { workerId: id, redirectUrl: 'https://siesie.app/work?persona=1' });
-    assert.equal((await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id })).verification, 'verified');
+    // A simulated pass never verifies anyone by itself: it waits for an admin.
+    const simulated = await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id });
+    assert.deepEqual([simulated.verification, simulated.status], ['pending', 'needs_review']);
+    await action('admin', 'verify_worker', { workerId: id, approve: true, note: '' });
+    assert.equal((await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id })).verification, 'verified', 'An admin approval stands');
     const docs = (await db.query('select documents from public.siesie_worker_private where id=$1', [id])).rows[0].documents;
     assert.equal(docs.documentType, 'Simulated ID');
-    assert.equal(docs.number, 'Persona Verified ID');
+    assert.equal(docs.number, 'Persona KYC');
     assert.equal(docs.verifiedName, undefined);
   }
-  pass('Persona sandbox checks let several pros through, marked as simulated and without the sample ID');
+  pass('Persona sandbox checks work for several pros, are marked as simulated, and verify nobody until an admin approves');
   pass('Google OAuth worker promotion and the Persona ID check activate the worker only on approval and notify admins');
 
   console.log(`Completed ${checks} Paystack flow groups.`);

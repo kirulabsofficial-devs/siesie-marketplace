@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import type { Photo, Worker } from "../data/types";
 import { checkIdentityVerification, findWorker, getDb, resubmitVerification, startIdentityVerification } from "../data/store";
 import { LIVE_BACKEND } from "../data/runtime";
-import { ID_CHECK_NOTE, settledCheck, verificationMessage } from "../lib/verification";
+import { awaitingReview, ID_CHECK_NOTE, settledCheck, verificationMessage } from "../lib/verification";
 import { BRAND } from "../config";
 import { Button, Field } from "./ui";
 import { PhotoPicker } from "./PhotoPicker";
@@ -93,6 +93,18 @@ export function IdentityVerification({ worker }: { worker: Worker }) {
       <section className="animate-rise mb-8 border-l-2 border-ochre pl-4">
         <p className="font-bold text-ink">Your ID is with our team</p>
         <p className="mt-1 text-sm text-ink-mid">We check manual submissions within one working day. Customers can find you once you're verified.</p>
+      </section>
+    );
+  }
+
+  if (awaitingReview(worker)) {
+    return (
+      <section className="animate-rise mb-8 flex flex-col justify-between gap-4 border-l-2 border-ochre pl-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="font-bold text-ink">Your ID check is being reviewed</p>
+          <p className="mt-1 text-sm text-ink-mid">We'll let you know when it's done. Customers can find you once you're verified.</p>
+        </div>
+        <Button className="shrink-0" variant="secondary" onClick={check} busy={busy}>Check status</Button>
       </section>
     );
   }

@@ -37,5 +37,20 @@ export async function settledCheck<T extends { verification: string; status?: st
   return result;
 }
 
+/** True while the server uses a Persona sandbox key. Set to false together with the live key. */
+export const PERSONA_SIMULATED = true;
+
+/** Finished on Persona's side, and waiting for someone to decide. */
+export function awaitingReview(worker: { verification: string; ghanaCard?: { personaStatus?: string } }) {
+  return worker.verification === "pending" && /^(needs_review|completed)$/.test(worker.ghanaCard?.personaStatus ?? "");
+}
+
+/** A simulated check that passed: nobody's ID was read, so an admin has to confirm who this is. */
+export function simulatedCheckWaiting(worker: { verification: string; ghanaCard?: { personaStatus?: string; documentType?: string } }) {
+  return awaitingReview(worker) && worker.ghanaCard?.documentType === "Simulated ID";
+}
+
 /** One line, said before anyone starts, so nobody is caught without a phone camera. */
-export const ID_CHECK_NOTE = "Persona checks your Ghana Card or passport and a selfie. It takes about three minutes; have your phone ready.";
+export const ID_CHECK_NOTE = PERSONA_SIMULATED
+  ? "Our ID check is in test mode, so Persona's page will say it's a test. Have your phone ready, but don't use your real ID: any photo works. Our team then confirms who you are before your profile goes live."
+  : "Persona checks your Ghana Card or passport and a selfie. It takes about three minutes; have your phone ready.";

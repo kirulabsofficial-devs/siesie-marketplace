@@ -9,6 +9,7 @@ import { useAction } from "../../components/Toast";
 import { dateTime, phone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
+import { PERSONA_SIMULATED, simulatedCheckWaiting } from "../../lib/verification";
 import { findDuplicateMatches } from "./shared";
 
 export function AdminVerifications() {
@@ -58,16 +59,16 @@ export function AdminVerifications() {
     <div ref={listRef}>
       <PageHeader
         title="Identity verifications"
-        lead="ID and selfie checks run by Persona."
+        lead={PERSONA_SIMULATED ? "Persona is in test mode: it doesn't read anyone's ID, so you decide who is verified." : "ID and selfie checks run by Persona."}
       />
 
       <Tile flat className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-celadon/35 bg-celadon-wash/50 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-celadon-deep" aria-hidden />
           <div>
-            <p className="text-sm font-extrabold text-ink">Persona ID checks are on</p>
+            <p className="text-sm font-extrabold text-ink">{PERSONA_SIMULATED ? "Persona ID checks are simulated" : "Persona ID checks are on"}</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              Pros go live as soon as Persona approves their ID.
+              {PERSONA_SIMULATED ? "After the test check, pros wait here until an admin approves them." : "Pros go live as soon as Persona approves their ID."}
             </p>
           </div>
         </div>
@@ -130,7 +131,7 @@ export function AdminVerifications() {
                   ) : w.verification === "pending" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid">
                       <ClockIcon className="size-3.5" aria-hidden />
-                      {isManualSubmission(w) ? "Manual check waiting" : "ID check in progress"}
+                      {isManualSubmission(w) ? "Manual check waiting" : simulatedCheckWaiting(w) ? "Waiting for your approval" : "ID check in progress"}
                     </span>
                   ) : w.verification === "not_submitted" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-soft">
@@ -160,8 +161,8 @@ export function AdminVerifications() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Button variant={isManualSubmission(w) ? "primary" : "secondary"} onClick={() => setSelected(w.id)}>
-                    {isManualSubmission(w) ? "Review ID photos" : "View verification record"}
+                  <Button variant={isManualSubmission(w) || simulatedCheckWaiting(w) ? "primary" : "secondary"} onClick={() => setSelected(w.id)}>
+                    {isManualSubmission(w) ? "Review ID photos" : simulatedCheckWaiting(w) ? "Approve or send back" : "View verification record"}
                   </Button>
                   {w.verification === "verified" && (
                     <Link
@@ -182,7 +183,7 @@ export function AdminVerifications() {
       <Dialog open={!!worker} onClose={closeDialog} title={worker ? `${worker.name} · ID check record` : "Verification record"} wide>
         {worker && (
           <>
-            {isManualSubmission(worker) && <ManualReview worker={worker} onDone={closeDialog} />}
+            {(isManualSubmission(worker) || simulatedCheckWaiting(worker)) && <ManualReview worker={worker} onDone={closeDialog} />}
             {duplicateWarnings.length > 0 && (
               <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-[var(--radius-tile)] border border-kiln/30 bg-kiln-wash p-3.5 text-sm text-kiln-deep">
                 <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -228,7 +229,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                Persona approves IDs automatically; checks it flags for review are decided in the Persona dashboard. A pro whose check couldn't run, or was declined, can send their Ghana Card for a manual check, reviewed here.
+                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each pro here." : "Persona approves IDs automatically; checks it flags for review are decided in the Persona dashboard."} A pro whose check couldn't run, or was declined, can send their Ghana Card for a manual check, reviewed here.
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -244,7 +245,7 @@ export function AdminVerifications() {
 }
 
 function provider(w: Worker) {
-  return w.ghanaCard?.provider === "didit" ? "Didit" : w.ghanaCard?.provider === "manual" ? "a Siesie admin" : "Persona";
+  return w.ghanaCard?.provider === "didit" ? "Didit" : w.ghanaCard?.provider === "manual" || w.ghanaCard?.documentType === "Simulated ID" ? "a Siesie admin" : "Persona";
 }
 
 /** A pro's own Ghana Card photo and selfie, sent because Persona couldn't run or declined them. */
@@ -257,6 +258,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const card = worker.ghanaCard!;
+  const simulated = !isManualSubmission(worker);
   const lastAnswer = card.personaStatus ?? card.diditStatus ?? "";
   const declinedBefore = /declined|failed|expired|abandoned/i.test(lastAnswer);
 
@@ -270,17 +272,19 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
 
   return (
     <section className="mb-6 border-b border-grout pb-6" aria-labelledby="manual-review-title">
-      <h3 id="manual-review-title" className="display-narrow text-lg">Manual ID check</h3>
-      <p className="mt-1 text-sm text-ink-soft">
+      <h3 id="manual-review-title" className="display-narrow text-lg">{simulated ? "Confirm who this is" : "Manual ID check"}</h3>
+      {simulated ? <p className="mt-1 text-sm text-ink-soft">
+        This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and see their Ghana Card yourself.
+      </p> : <p className="mt-1 text-sm text-ink-soft">
         Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card.number}</span>, and that the selfie shows the same person as the card.
-      </p>
+      </p>}
       {declinedBefore && (
         <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
           <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           The automatic check's last answer for this person was "{lastAnswer}". Look closely before approving.
         </p>
       )}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      {!simulated && <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <figure>
           {card.frontPhoto ? <img src={card.frontPhoto} alt={`Ghana Card sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The card photo couldn't be loaded.</p>}
           <figcaption className="mt-1.5 text-xs text-ink-soft">Front of the card</figcaption>
@@ -289,7 +293,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
           {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
           <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
         </figure>
-      </div>
+      </div>}
       <Field label="Note to the pro" optional hint="Needed to send it back: say what to fix, in at least 10 characters." className="mt-4">
         {(p) => <textarea {...p} className="field" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
