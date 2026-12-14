@@ -1570,22 +1570,65 @@ export function addPortfolioPhoto(workerId: string, p: Photo) {
 // ── Admin actions ──────────────────────────────────────────────────────────
 
 /** POST /admin/workers/:id/verification */
-export function reviewVerification(workerId: string, approve: boolean, note: string) {
-  if (LIVE_BACKEND) return remoteAction("verify_worker", { workerId, approve, note });
+export function reviewVerification(
+  workerId: string,
+  approve: boolean,
+  note: string,
+  options?: { ghanaCardNumber?: string },
+) {
+  const cleanNote = note.trim();
+  const normalizedCard = options?.ghanaCardNumber?.trim() ? normalizeGhanaCard(options.ghanaCardNumber) : "";
+  if (normalizedCard && !/^GHA-\d{9}-\d$/.test(normalizedCard)) {
+    throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  }
+  if (LIVE_BACKEND) {
+    return remoteAction("verify_worker", {
+      workerId,
+      approve,
+      note: cleanNote,
+      ...(normalizedCard ? { ghanaCardNumber: normalizedCard } : {}),
+    });
+  }
   commit((d) => {
     requireActor(d, "admin");
-    if (!approve && note.trim().length < 10) throw new ActionError("Explain what the worker needs to correct.");
     const w = findWorker(d, workerId);
     if (!w) throw new ActionError("Worker not found.");
-    if (w.verification !== "pending") throw new ActionError("This submission has already been reviewed.");
-    if (approve && (!w.ghanaCard?.frontPhoto || !w.ghanaCard?.selfie)) throw new ActionError("Both an ID photo and a portrait are required before approval.");
-    w.verification = approve ? "verified" : "rejected";
-    w.verificationNote = note.trim() || undefined;
-    notify(
-      d,
-      workerId,
-      approve ? "You're verified. Your profile is now visible to customers." : `Verification wasn't approved: ${note.trim() || "see details"}. Update your documents and resubmit.`,
-    );
+    if (approve) {
+      if (w.verification === "verified") throw new ActionError("This worker is already verified.");
+      const docKey = normalizeDocNumber(normalizedCard || w.ghanaCard?.number);
+      if (docKey && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docKey)) {
+        throw new ActionError("This Ghana Card or ID number is already registered to another account.");
+      }
+      const hasPhotos = Boolean(w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie);
+      const providerPassed =
+        (w.ghanaCard?.provider === "persona" || w.ghanaCard?.provider === "didit") &&
+        /^(approved|completed|passed)$/i.test(w.ghanaCard?.personaStatus ?? w.ghanaCard?.diditStatus ?? "");
+      const isSimulated = w.ghanaCard?.documentType === "Simulated ID";
+      const isOverride = !hasPhotos && !providerPassed && !isSimulated;
+      if (isOverride && cleanNote.length < 10) {
+        throw new ActionError("Add a short note (at least 10 characters) explaining how you verified this worker.");
+      }
+      const verifiedAt = now();
+      w.ghanaCard = {
+        ...(w.ghanaCard ?? { number: "Admin Verified ID", submittedAt: verifiedAt }),
+        provider: providerPassed ? w.ghanaCard!.provider : "manual",
+        number: normalizedCard || w.ghanaCard?.number || "Admin Verified ID",
+        documentType: w.ghanaCard?.documentType || "Admin manual check",
+        submittedAt: w.ghanaCard?.submittedAt ?? verifiedAt,
+        verifiedAt,
+        verifiedByAdminId: d.session?.userId,
+        ...(isOverride ? { manualOverride: true } : {}),
+      };
+      w.verification = "verified";
+      w.verificationNote = cleanNote || "Verified by a Siesie admin.";
+      notify(d, workerId, "You're verified. Your profile is now visible to customers.");
+    } else {
+      if (w.verification === "rejected") throw new ActionError("This submission has already been declined.");
+      if (cleanNote.length < 10) throw new ActionError("Explain what the worker needs to correct.");
+      w.verification = "rejected";
+      w.verificationNote = cleanNote;
+      notify(d, workerId, `Verification wasn't approved: ${cleanNote}. Update your documents and resubmit.`);
+    }
   });
 }
 

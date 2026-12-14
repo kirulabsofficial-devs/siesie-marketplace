@@ -697,6 +697,37 @@ try {
   assert.equal(unlockNotices.length, 1, 'Referrer receives unlock notification on reaching 3 worker referrals');
   pass('Worker referral program assigns unique codes, blocks self-referrals, keeps attribution private and immutable, and unlocks Storefront QR at 3 referrals');
 
+  // Admin manual verification override when Persona fails, declines, or never ran.
+  await personaCall('record_inquiry', { workerId: ids.otherWorker, inquiryId: 'inq_FailedCheck1', status: 'created' });
+  await personaCall('apply_decision', { workerId: ids.otherWorker, inquiryId: 'inq_FailedCheck1', status: 'declined' });
+  assert.equal((await snapshot('admin')).workers.find((w) => w.id === ids.otherWorker).verification, 'rejected');
+  await assert.rejects(
+    action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: true, note: '' }),
+    /at least 10 characters/,
+    'Manual override without Persona approval or photos requires an audit note',
+  );
+  await assert.rejects(
+    action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: true, note: 'Checked Ghana Card in person.', ghanaCardNumber: 'GHA-123456789-0' }),
+    /already registered/,
+    'Admin override still blocks duplicate Ghana Card numbers',
+  );
+  await action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: true, note: 'Checked Ghana Card in person at office.' });
+  const overridden = (await snapshot('admin')).workers.find((w) => w.id === ids.otherWorker);
+  assert.equal(overridden.verification, 'verified');
+  assert.equal(overridden.ghanaCard.provider, 'manual');
+  assert.equal(overridden.ghanaCard.manualOverride, true);
+  // A second worker with not_submitted status can also be manually verified without placeholder ID collision.
+  await action('admin', 'verify_worker', { workerId: refIds.r1, approve: true, note: 'Verified via phone and physical Ghana Card.' });
+  assert.equal((await snapshot('admin')).workers.find((w) => w.id === refIds.r1).verification, 'verified');
+  // Non-admins still cannot verify, and admins can revoke with a reason; audit entries are recorded.
+  await assert.rejects(action('worker', 'verify_worker', { workerId: refIds.r2, approve: true, note: 'Trying self verify' }), /Admin/);
+  await action('admin', 'verify_worker', { workerId: refIds.r1, approve: false, note: 'Revoking after test account check.' });
+  assert.equal((await snapshot('admin')).workers.find((w) => w.id === refIds.r1).verification, 'rejected');
+  const auditRows = (await db.query("select action, details from public.siesie_admin_audit where action in ('verify_worker_approve','verify_worker_decline')")).rows;
+  assert.ok(auditRows.some((r) => r.action === 'verify_worker_approve' && r.details.manualOverride === true), 'Manual override approval is recorded in siesie_admin_audit');
+  assert.ok(auditRows.some((r) => r.action === 'verify_worker_decline' && r.details.workerId === refIds.r1), 'Admin revoke/decline is recorded in siesie_admin_audit');
+  pass('Admins can manually verify pending, declined, or unsubmitted workers when Persona does not go through, with audit logging and duplicate-ID protection');
+
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
 finally { await db.close(); }

@@ -3,8 +3,8 @@ import { AREAS, BANKS, MOMO_NETWORKS, SERVICE_IDS } from "../config";
 import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
-/** Stand-in numbers stored while an ID check runs: never a real document number. */
-const ID_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID", "PERSONAKYC", "PERSONAVERIFIEDID"]);
+/** Stand-in numbers stored while an ID check runs or when an admin verifies manually: never a real document number. */
+const ID_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID", "PERSONAKYC", "PERSONAVERIFIEDID", "ADMINVERIFIEDID"]);
 
 export function normalizePhone(raw?: string | null): string {
   const digits = (raw ?? "").replace(/\D/g, "");
