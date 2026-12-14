@@ -637,6 +637,66 @@ try {
   assert.deepEqual(demand.areas, [{ area: 'East Legon', count: 2 }]);
   assert.deepEqual(demand.services, [{ service: 'gardening', count: 2, zero: 2 }, { service: 'plumbing', count: 1, zero: 0 }]);
   pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where pros are missing');
+
+  // Worker referral program: unique codes, private visibility, self-referral blocked, 3 referrals unlock Storefront QR.
+  const workerSelfSnap = (await snapshot('worker')).workers.find((w) => w.id === ids.worker);
+  const publicRefView = (await snapshot(null)).workers.find((w) => w.id === ids.worker);
+  const customerRefView = (await snapshot('customer')).workers.find((w) => w.id === ids.worker);
+  assert.match(workerSelfSnap.referralCode, /^PRO-[A-Z0-9]{6}$/, 'Worker receives an automatic PRO-XXXXXX referral code');
+  assert.equal(workerSelfSnap.referralCount, 0);
+  assert.deepEqual(workerSelfSnap.referredWorkers, []);
+  assert.equal(publicRefView.referralCode, undefined, 'Public snapshot hides worker referral code');
+  assert.equal(customerRefView.referralCount, undefined, 'Customer snapshot hides worker referral count');
+
+  // Self-referral must never credit the worker.
+  await action('worker', 'claim_worker_role', { referralCode: workerSelfSnap.referralCode });
+  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, 0, 'Self-referral is ignored');
+
+  // 1st referral via email sign-up metadata (normalized from lowercase without hyphen).
+  const refIds = {
+    r1: '50000000-0000-4000-8000-000000000001',
+    r2: '50000000-0000-4000-8000-000000000002',
+    r3: '50000000-0000-4000-8000-000000000003',
+  };
+  ids.r1 = refIds.r1; ids.r2 = refIds.r2; ids.r3 = refIds.r3;
+  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [
+    refIds.r1,
+    JSON.stringify({ role: 'worker', name: 'Kojo Mensah', phone: '0249100001', area: 'East Legon', referralCode: workerSelfSnap.referralCode.replace('-', '').toLowerCase() }),
+  ]);
+  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, 1);
+
+  // 2nd referral via Google OAuth flow (customer -> claim_worker_role with referralCode).
+  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [
+    refIds.r2,
+    JSON.stringify({ role: 'customer', name: 'Esi Boateng', phone: '0249100002', area: 'Osu' }),
+  ]);
+  await action('r2', 'claim_worker_role', { referralCode: workerSelfSnap.referralCode });
+  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, 2);
+
+  // Referring worker attribution cannot be overwritten once set.
+  const otherWorkerCode = (await snapshot('otherWorker')).workers.find((w) => w.id === ids.otherWorker).referralCode;
+  await action('r2', 'claim_worker_role', { referralCode: otherWorkerCode });
+  assert.equal((await snapshot('otherWorker')).workers.find((w) => w.id === ids.otherWorker).referralCount, 0, 'Existing referral attribution is immutable');
+
+  // 3rd referral via register_worker unlocks Storefront QR code and notifies the referrer.
+  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [
+    refIds.r3,
+    JSON.stringify({ role: 'worker', name: 'Nii Lartey', phone: '0249100003', area: 'Spintex' }),
+  ]);
+  await action('r3', 'register_worker', {
+    name: 'Nii Lartey', phone: '0249100003', services: ['plumbing'], baseArea: 'Spintex', areas: ['Spintex'],
+    bio: 'Reliable residential plumber for leaks, pumps, and kitchen fittings.', yearsExperience: 3,
+    pricing: { mode: 'quote', from: 120, to: 450, unit: 'per job' }, availability: { days: [1, 2, 3, 4, 5], note: '' },
+    payout: { type: 'momo', network: 'mtn', number: '0249100003', name: 'Nii Lartey' },
+    referralCode: workerSelfSnap.referralCode,
+  });
+  const unlockedWorkerSnap = (await snapshot('worker')).workers.find((w) => w.id === ids.worker);
+  assert.equal(unlockedWorkerSnap.referralCount, 3, '3 distinct referred workers reach the Storefront QR unlock target');
+  assert.equal(unlockedWorkerSnap.referredWorkers.length, 3);
+  const unlockNotices = (await db.query("select text from public.siesie_notices where user_id=$1 and text like '%Storefront QR code is now unlocked%'", [ids.worker])).rows;
+  assert.equal(unlockNotices.length, 1, 'Referrer receives unlock notification on reaching 3 worker referrals');
+  pass('Worker referral program assigns unique codes, blocks self-referrals, keeps attribution private and immutable, and unlocks Storefront QR at 3 referrals');
+
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
 finally { await db.close(); }

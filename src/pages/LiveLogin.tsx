@@ -15,6 +15,7 @@ import { cn } from "../lib/cn";
 import {
   authMessage, cleanName, clearLoginFailures, isEmail, loginWait, MIN_FILL_MS, normalizeEmail, passwordProblem, PASSWORD_RULES, pause, recordLoginFailure, waitText,
 } from "../lib/authSecurity";
+import { getPendingWorkerReferral, normalizeWorkerReferralCode, savePendingWorkerReferral } from "../lib/workerReferrals";
 
 const FORGOT_NOTICE = "If an account exists for this email, a password reset link is on its way.";
 /** A message to show exactly as written, not replaced by a generic one. */
@@ -130,6 +131,7 @@ export function LiveLogin() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [referralCode, setReferralCode] = useState(() => getPendingWorkerReferral(params));
   const { location: geoLocation, status: geoStatus } = useGeoState();
   const [area, setArea] = useState(() => geoLocation?.area ?? "");
   const [busy, setBusy] = useState(false);
@@ -141,6 +143,11 @@ export function LiveLogin() {
   const shownAt = useRef(Date.now());
   const oauthHandled = useRef(false);
   useEffect(() => { shownAt.current = Date.now(); }, [mode]);
+
+  useEffect(() => {
+    const ref = getPendingWorkerReferral(params);
+    if (ref) setReferralCode(ref);
+  }, [params]);
 
   // Handle Google OAuth return (and already-authenticated sessions returning with ?oauth=1).
   useEffect(() => {
@@ -155,7 +162,7 @@ export function LiveLogin() {
           return;
         }
         if (role === "worker" && session.role === "customer") {
-          await claimWorkerRole();
+          await claimWorkerRole(getPendingWorkerReferral(params));
         }
         const account = getDb().session;
         if (!account) return;
@@ -214,7 +221,14 @@ export function LiveLogin() {
       const redirect = new URL(`${window.location.origin}/login`);
       redirect.searchParams.set("as", role);
       redirect.searchParams.set("oauth", "1");
-      if (role === "worker") redirect.searchParams.set("next", nextParam || "/join");
+      if (role === "worker") {
+        redirect.searchParams.set("next", nextParam || "/join");
+        const ref = normalizeWorkerReferralCode(referralCode) || getPendingWorkerReferral(params);
+        if (ref) {
+          savePendingWorkerReferral(ref);
+          redirect.searchParams.set("ref", ref);
+        }
+      }
       else if (nextParam) redirect.searchParams.set("next", nextParam);
       const { error: oauthError } = await client.auth.signInWithOAuth({
         provider: "google",
@@ -272,10 +286,12 @@ export function LiveLogin() {
           const check = await checkLiveSignup({ email: address, phone: mobile });
           if (!check.ok) throw new Shown(check.message || "An account with these details already exists. Log in instead.");
         }
+        const workerRef = role === "worker" ? normalizeWorkerReferralCode(referralCode) : "";
+        if (workerRef) savePendingWorkerReferral(workerRef);
         const result = await client.auth.signUp({
           email: address, password, options: {
-            emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? "&next=/join" : ""}`,
-            data: { name: fullName, phone: mobile, area, role },
+            emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? `&next=/join${workerRef ? `&ref=${encodeURIComponent(workerRef)}` : ""}` : ""}`,
+            data: { name: fullName, phone: mobile, area, role, ...(workerRef ? { referralCode: workerRef } : {}) },
           }
         });
         // During the waitlist the database refuses sign-ups it wasn't told to expect.
@@ -416,6 +432,20 @@ export function LiveLogin() {
                     </button>
                   }
                 >{(p) => <select {...p} className="field" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">Choose an area</option>{AREAS.map((item) => <option key={item}>{item}</option>)}</select>}</Field>
+                {role === "worker" && (
+                  <Field label="Worker referral code" optional hint="If another Siesie worker invited you.">
+                    {(p) => (
+                      <input
+                        {...p}
+                        className="field figure uppercase"
+                        maxLength={20}
+                        placeholder="PRO-XXXXXX"
+                        value={referralCode}
+                        onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      />
+                    )}
+                  </Field>
+                )}
               </>}
               {/* Hidden from people and screen readers (the hidden attribute, no styling); simple bots fill it in. */}
               <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" hidden value={company} onChange={(e) => setCompany(e.target.value)} />

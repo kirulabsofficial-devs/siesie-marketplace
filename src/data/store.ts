@@ -26,6 +26,12 @@ import { createSeed, DB_VERSION } from "./seed";
 import { commissionOn, money, reference, round2, uid } from "../lib/format";
 import { AREAS, DISPUTE_REASONS, SERVICES } from "../config";
 import {
+  clearPendingWorkerReferral,
+  normalizeWorkerReferralCode,
+  WORKER_REFERRAL_TARGET,
+  workerReferralCode,
+} from "../lib/workerReferrals";
+import {
   areaCoords,
   coarsenCoords,
   DEFAULT_MAP_RADIUS_KM,
@@ -1291,11 +1297,12 @@ export function respondToDispute(jobId: string, text: string, evidence: Photo[])
 export type WorkerProfileInput = Pick<
   Worker,
   "name" | "phone" | "services" | "baseArea" | "areas" | "bio" | "pricing" | "availability" | "payout" | "yearsExperience" | "serviceRadiusKm" | "serviceCenter" | "avatar" | "locationSharing" | "availableNow"
-> & { ghanaCardNumber?: string; frontPhoto?: string; selfie?: string };
+> & { ghanaCardNumber?: string; frontPhoto?: string; selfie?: string; referralCode?: string };
 
 /** Promotes a newly signed-up Google OAuth customer account (with no bookings) to a professional account. */
-export async function claimWorkerRole() {
-  if (LIVE_BACKEND) return remoteAction<string>("claim_worker_role", {});
+export async function claimWorkerRole(referralCode?: string) {
+  const code = normalizeWorkerReferralCode(referralCode);
+  if (LIVE_BACKEND) return remoteAction<string>("claim_worker_role", code ? { referralCode: code } : {});
   commit((d) => {
     if (!d.session) throw new ActionError("Log in with Google to continue.");
     d.session.role = "worker";
@@ -1377,6 +1384,7 @@ export async function checkIdentityVerification(inquiryId?: string): Promise<Ide
 export async function registerWorker(input: WorkerProfileInput) {
   const normalizedPhone = normalizePhone(input.phone);
   const normalizedCard = input.ghanaCardNumber ? normalizeGhanaCard(input.ghanaCardNumber) : "";
+  const normalizedReferral = normalizeWorkerReferralCode(input.referralCode);
   const normalizedPayout = input.payout.type === "momo"
     ? { ...input.payout, number: normalizePhone(input.payout.number) }
     : input.payout;
@@ -1385,6 +1393,7 @@ export async function registerWorker(input: WorkerProfileInput) {
     phone: normalizedPhone,
     payout: normalizedPayout,
     ...(normalizedCard ? { ghanaCardNumber: normalizedCard } : {}),
+    ...(normalizedReferral ? { referralCode: normalizedReferral } : {}),
     ...(input.serviceCenter && isValidCoords(input.serviceCenter) ? { serviceCenter: coarsenCoords(input.serviceCenter) } : {}),
   };
   const error = validateWorkerProfile(sanitized);
@@ -1398,7 +1407,9 @@ export async function registerWorker(input: WorkerProfileInput) {
       payout: sanitized.payout,
     });
     if (!check.ok) throw new ActionError(check.message || "These details are already registered to another account.");
-    return remoteAction<string>("register_worker", { ...sanitized });
+    const result = await remoteAction<string>("register_worker", { ...sanitized });
+    clearPendingWorkerReferral();
+    return result;
   }
   if (findAccountByPhone(db, sanitized.phone)) throw new ActionError("This phone number already has an account. Log in instead.");
   if (docNumber && db.workers.some((w) => normalizeDocNumber(w.ghanaCard?.number) === docNumber)) {
@@ -1411,12 +1422,17 @@ export async function registerWorker(input: WorkerProfileInput) {
   const result = await sessionAction("/test/register", { role: "worker", name: sanitized.name, phone: sanitized.phone, area: sanitized.baseArea, services: sanitized.services, code: "123456" });
   const id = result.session!.userId;
   commit((d) => {
-    const { ghanaCardNumber, frontPhoto, selfie, ...rest } = sanitized;
+    const { ghanaCardNumber, frontPhoto, selfie, referralCode: _dropRef, ...rest } = sanitized;
     const joinedAt = now();
+    const referrer = normalizedReferral
+      ? d.workers.find((other) => other.id !== id && workerReferralCode(other) === normalizedReferral)
+      : undefined;
     d.workers = d.workers.filter((w) => w.id !== id);
     d.workers.push({
       ...rest,
       id,
+      referralCode: workerReferralCode({ id }),
+      ...(referrer ? { referredByWorkerId: referrer.id } : {}),
       avatar: rest.avatar ?? selfie,
       availableNow: rest.availableNow ?? rest.availability.online ?? true,
       locationSharing: rest.locationSharing ?? rest.availability.locationSharing ?? true,
@@ -1434,9 +1450,23 @@ export async function registerWorker(input: WorkerProfileInput) {
     // The prototype has no Persona: the ID check passes at once, as an approved inquiry would.
     approveInPrototype(d.workers[d.workers.length - 1], normalizedCard);
     notify(d, id, "Your ID is verified. Your profile is now live and visible to customers.");
+    if (referrer) {
+      const refCount = d.workers.filter((other) => other.referredByWorkerId === referrer.id).length;
+      const workerFirst = rest.name.trim().split(/\s+/)[0] || "A new worker";
+      notify(
+        d,
+        referrer.id,
+        refCount === WORKER_REFERRAL_TARGET
+          ? `${workerFirst} signed up with your referral link (${refCount}/${WORKER_REFERRAL_TARGET}). Your personal Storefront QR code is now unlocked.`
+          : refCount < WORKER_REFERRAL_TARGET
+            ? `${workerFirst} signed up with your referral link (${refCount}/${WORKER_REFERRAL_TARGET} toward your Storefront QR code).`
+            : `${workerFirst} signed up with your referral link (${refCount} workers referred).`,
+      );
+    }
     for (const a of d.admins) notify(d, a.id, `${rest.name} passed the Persona ID check (Government ID) and is now live.`);
     d.session = { role: "worker", userId: id };
   });
+  clearPendingWorkerReferral();
   return id;
 }
 
