@@ -58,6 +58,7 @@ export function createSeed(now = Date.now()): Db {
       ],
       joinedAt: t(300 * D),
       yearsExperience: 11,
+      referralCode: "PRO-KWAME1",
     },
     {
       id: "w_abena",
@@ -83,6 +84,7 @@ export function createSeed(now = Date.now()): Db {
       ],
       joinedAt: t(250 * D),
       yearsExperience: 6,
+      referralCode: "PRO-ABENA2",
     },
     {
       id: "w_yaw",
@@ -167,6 +169,7 @@ export function createSeed(now = Date.now()): Db {
       portfolio: [photo("p13", "Stairs, Dansoman", "checker"), photo("p14", "Bathroom, Weija", "hex")],
       joinedAt: t(120 * D),
       yearsExperience: 7,
+      referredByWorkerId: "w_kwame",
     },
     {
       id: "w_akosua",
@@ -188,6 +191,7 @@ export function createSeed(now = Date.now()): Db {
       portfolio: [photo("p15", "Apartment reset, Adenta", "terrazzo")],
       joinedAt: t(100 * D),
       yearsExperience: 5,
+      referredByWorkerId: "w_abena",
     },
     {
       id: "w_emmanuel",
@@ -209,6 +213,7 @@ export function createSeed(now = Date.now()): Db {
       portfolio: [photo("p16", "Ceiling repair, Kasoa", "grid")],
       joinedAt: t(80 * D),
       yearsExperience: 12,
+      referredByWorkerId: "w_kwame",
     },
     // Pending verification: these fill the admin queue.
     {
@@ -227,6 +232,7 @@ export function createSeed(now = Date.now()): Db {
       portfolio: [photo("p17", "Terrazzo floor, Haatso", "terrazzo")],
       joinedAt: t(20 * H),
       yearsExperience: 8,
+      referredByWorkerId: "w_kwame",
     },
     {
       id: "w_mawuli",

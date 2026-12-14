@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeftIcon, BriefcaseIcon, ChatTextIcon, CrosshairIcon, ShieldCheckIcon, UserIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { Role } from "../data/types";
@@ -14,6 +14,7 @@ import { cn } from "../lib/cn";
 import { KenteBand } from "../components/Kente";
 import { LIVE_BACKEND, STATIC_PROTOTYPE } from "../data/runtime";
 import { LiveLogin, RoleSelectionScreen } from "./LiveLogin";
+import { getPendingWorkerReferral } from "../lib/workerReferrals";
 
 const HOME: Record<Role, string> = { customer: "/jobs", worker: "/work", admin: "/admin" };
 
@@ -55,6 +56,10 @@ function DemoLogin() {
   const { location: geoLocation, status: geoStatus } = useGeoState();
   const [area, setArea] = useState(() => geoLocation?.area ?? "");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getPendingWorkerReferral(params);
+  }, [params]);
 
   function selectRole(nextRole: "customer" | "worker") {
     const updated = new URLSearchParams(params);

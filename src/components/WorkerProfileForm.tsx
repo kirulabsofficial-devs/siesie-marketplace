@@ -7,6 +7,7 @@ import { type WorkerProfileInput } from "../data/store";
 import { ID_CHECK_NOTE } from "../lib/verification";
 import { areaCoords, areasWithinRadius, coarsenCoords, DEFAULT_SERVICE_RADIUS_KM, detectLocation, SERVICE_RADIUS_OPTIONS, useGeoState } from "../lib/geo";
 import { normalizePhone, type ProfileFields, validateWorkerProfile } from "../lib/validation";
+import { normalizeWorkerReferralCode } from "../lib/workerReferrals";
 import { Button, ChoiceChip, Field, Tile } from "./ui";
 
 const empty: ProfileFields = {
@@ -29,16 +30,19 @@ export function WorkerProfileForm({
   worker,
   initialName = "",
   initialPhone = "",
+  initialReferralCode = "",
   onSave,
   before,
 }: {
   worker?: Worker;
   initialName?: string;
   initialPhone?: string;
+  initialReferralCode?: string;
   onSave: (value: WorkerProfileInput) => unknown | Promise<unknown>;
   before?: ReactNode;
 }) {
   const [saving, setSaving] = useState(false);
+  const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [value, setValue] = useState<ProfileFields>(() => ({
     ...empty,
     name: worker?.name || initialName,
@@ -111,11 +115,12 @@ export function WorkerProfileForm({
       ? { ...value.payout, number: normalizePhone(value.payout.number) }
       : value.payout;
     const nextValue: ProfileFields = { ...value, phone: normalizedPhone, payout: normalizedPayout, ...(signup ? { areas: signupAreas(value) } : {}) };
+    const cleanRef = signup ? normalizeWorkerReferralCode(referralCode) : "";
     const problem = validateWorkerProfile(nextValue);
     setError(problem);
     if (!problem) {
       setSaving(true);
-      try { await onSave(nextValue); }
+      try { await onSave(cleanRef ? { ...nextValue, referralCode: cleanRef } : nextValue); }
       catch (error) { setError(error instanceof Error ? error.message : "Your profile could not be saved."); }
       finally { setSaving(false); }
     }
@@ -138,6 +143,21 @@ export function WorkerProfileForm({
 
       <h2 className="mt-8 border-t border-grout pt-6 text-xl font-bold">Where you get paid</h2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">{payoutFields}</div>
+
+      <div className="mt-8 border-t border-grout pt-6">
+        <Field label="Invited by another worker?" optional hint="Enter their referral code if a pro invited you.">
+          {(p) => (
+            <input
+              {...p}
+              className="field figure max-w-xs uppercase"
+              maxLength={20}
+              placeholder="PRO-XXXXXX"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+            />
+          )}
+        </Field>
+      </div>
     </Tile> : <>
     <Tile className="p-5 sm:p-7">
       <h2 className="text-xl font-bold">Your work</h2>

@@ -14,6 +14,7 @@ import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
 import { CustomerTierTag } from "../../components/HomeCare";
 import { IdentityVerification } from "../../components/IdentityVerification";
+import { WorkerReferralStrip } from "../../components/WorkerReferralCard";
 
 export function WorkerRequests() {
   useTitle(`Requests · ${BRAND.name}`);
@@ -46,6 +47,8 @@ export function WorkerRequests() {
       </header>
 
       <LiveMapRadarControl worker={worker} />
+
+      <WorkerReferralStrip worker={worker} />
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <div data-reveal="pop" style={{ ["--i" as string]: 0 }} className="h-full">

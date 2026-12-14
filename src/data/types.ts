@@ -115,6 +115,21 @@ export interface Worker {
   rating?: number | null;
   reviewCount?: number;
   jobsDone?: number;
+  /** Unique referral code for inviting other workers (PRO-XXXXXX). Visible to the worker and admins. */
+  referralCode?: string;
+  /** Worker who referred this worker at sign-up. */
+  referredByWorkerId?: string | null;
+  /** Number of workers who signed up using this worker's referral link (live: computed by server). */
+  referralCount?: number;
+  /** Workers who signed up with this worker's referral link (live: computed by server). */
+  referredWorkers?: ReferredWorkerSummary[];
+}
+
+export interface ReferredWorkerSummary {
+  id: string;
+  name: string;
+  joinedAt: string;
+  verification: VerificationStatus;
 }
 
 export interface Admin {
