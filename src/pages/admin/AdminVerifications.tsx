@@ -59,16 +59,16 @@ export function AdminVerifications() {
     <div ref={listRef}>
       <PageHeader
         title="Identity verifications"
-        lead={PERSONA_SIMULATED ? "Persona is in test mode: it doesn't read anyone's ID, so you decide who is verified." : "ID and selfie checks run by Persona."}
+        lead={PERSONA_SIMULATED ? "Persona is in test mode: it doesn't read anyone's ID, so you decide who is verified." : "Persona runs automatic checks, and admins can manually verify workers when Persona does not go through."}
       />
 
       <Tile flat className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-celadon/35 bg-celadon-wash/50 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-celadon-deep" aria-hidden />
           <div>
-            <p className="text-sm font-extrabold text-ink">{PERSONA_SIMULATED ? "Persona ID checks are simulated" : "Persona ID checks are on"}</p>
+            <p className="text-sm font-extrabold text-ink">{PERSONA_SIMULATED ? "Persona ID checks are simulated" : "Persona ID checks + admin override"}</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              {PERSONA_SIMULATED ? "After the test check, pros wait here until an admin approves them." : "Pros go live as soon as Persona approves their ID."}
+              {PERSONA_SIMULATED ? "After the test check, pros wait here until an admin approves them." : "Pros go live automatically when Persona approves, or you can manually verify any pro if Persona fails or times out."}
             </p>
           </div>
         </div>
@@ -161,8 +161,14 @@ export function AdminVerifications() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Button variant={isManualSubmission(w) || simulatedCheckWaiting(w) ? "primary" : "secondary"} onClick={() => setSelected(w.id)}>
-                    {isManualSubmission(w) ? "Review ID photos" : simulatedCheckWaiting(w) ? "Approve or send back" : "View verification record"}
+                  <Button variant={w.verification !== "verified" ? "primary" : "secondary"} onClick={() => setSelected(w.id)}>
+                    {w.verification === "verified"
+                      ? "View verification record"
+                      : isManualSubmission(w)
+                        ? "Review ID photos"
+                        : simulatedCheckWaiting(w)
+                          ? "Approve or send back"
+                          : "Review & verify"}
                   </Button>
                   {w.verification === "verified" && (
                     <Link
@@ -183,7 +189,7 @@ export function AdminVerifications() {
       <Dialog open={!!worker} onClose={closeDialog} title={worker ? `${worker.name} · ID check record` : "Verification record"} wide>
         {worker && (
           <>
-            {(isManualSubmission(worker) || simulatedCheckWaiting(worker)) && <ManualReview worker={worker} onDone={closeDialog} />}
+            {worker.verification !== "verified" && <ManualReview worker={worker} onDone={closeDialog} />}
             {duplicateWarnings.length > 0 && (
               <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-[var(--radius-tile)] border border-kiln/30 bg-kiln-wash p-3.5 text-sm text-kiln-deep">
                 <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -199,7 +205,7 @@ export function AdminVerifications() {
               <DefinitionRow term="Verification status">
                 <strong className="capitalize">{worker.verification === "verified" ? `Verified by ${provider(worker)}` : worker.verification.replace("_", " ")}</strong>
               </DefinitionRow>
-              <DefinitionRow term="Verification provider">{isManualSubmission(worker) ? "Manual check by a Siesie admin" : worker.ghanaCard?.provider === "didit" ? "Didit (before the move to Persona)" : "Persona (government ID and selfie)"}</DefinitionRow>
+              <DefinitionRow term="Verification provider">{worker.ghanaCard?.manualOverride || worker.ghanaCard?.provider === "manual" || isManualSubmission(worker) ? "Manual check by a Siesie admin" : worker.ghanaCard?.provider === "didit" ? "Didit (before the move to Persona)" : "Persona (government ID and selfie)"}</DefinitionRow>
               <DefinitionRow term="Phone">{worker.phone ? phone(worker.phone) : "Not provided"}</DefinitionRow>
               {worker.email && <DefinitionRow term="Email">{worker.email}</DefinitionRow>}
               <DefinitionRow term="Document type">{worker.ghanaCard?.documentType ?? "Government ID"}</DefinitionRow>
@@ -229,7 +235,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each pro here." : "Persona approves IDs automatically; checks it flags for review are decided in the Persona dashboard."} A pro whose check couldn't run, or was declined, can send their Ghana Card for a manual check, reviewed here.
+                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each pro here." : "Admins can manually verify a pro here whenever Persona fails, expires, or cannot run."}
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -237,6 +243,7 @@ export function AdminVerifications() {
                 </LinkButton>
               )}
             </div>
+            {worker.verification === "verified" && <RevokeVerification worker={worker} onDone={closeDialog} />}
           </>
         )}
       </Dialog>
@@ -245,7 +252,11 @@ export function AdminVerifications() {
 }
 
 function provider(w: Worker) {
-  return w.ghanaCard?.provider === "didit" ? "Didit" : w.ghanaCard?.provider === "manual" || w.ghanaCard?.documentType === "Simulated ID" ? "a Siesie admin" : "Persona";
+  return w.ghanaCard?.provider === "didit"
+    ? "Didit"
+    : w.ghanaCard?.provider === "manual" || w.ghanaCard?.manualOverride || w.ghanaCard?.documentType === "Simulated ID"
+      ? "a Siesie admin"
+      : "Persona";
 }
 
 /** A pro's own Ghana Card photo and selfie, sent because Persona couldn't run or declined them. */
@@ -256,51 +267,154 @@ function isManualSubmission(w: Worker) {
 function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }) {
   const run = useAction();
   const [note, setNote] = useState("");
+  const [ghanaCardNumber, setGhanaCardNumber] = useState(
+    worker.ghanaCard?.number && /^GHA-\d{9}-\d$/i.test(worker.ghanaCard.number) ? worker.ghanaCard.number : "",
+  );
   const [busy, setBusy] = useState(false);
-  const card = worker.ghanaCard!;
-  const simulated = !isManualSubmission(worker);
-  const lastAnswer = card.personaStatus ?? card.diditStatus ?? "";
-  const declinedBefore = /declined|failed|expired|abandoned/i.test(lastAnswer);
+  const card = worker.ghanaCard;
+  const hasManualPhotos = isManualSubmission(worker);
+  const simulated = simulatedCheckWaiting(worker);
+  const requiresOverrideNote = !hasManualPhotos && !simulated;
+  const lastAnswer = card?.personaStatus ?? card?.diditStatus ?? "";
+  const declinedBefore = worker.verification === "rejected" || /declined|failed|expired|abandoned/i.test(lastAnswer);
+  const canApprove = !requiresOverrideNote || note.trim().length >= 10;
+  const canDecline = worker.verification !== "rejected" && note.trim().length >= 10;
 
   async function decide(approve: boolean) {
-    if (!approve && note.trim().length < 10) return;
+    if (approve && !canApprove) return;
+    if (!approve && !canDecline) return;
     setBusy(true);
-    const ok = await run(() => reviewVerification(worker.id, approve, note), approve ? `${worker.name} is verified.` : "Sent back with your note.");
+    const ok = await run(
+      () => reviewVerification(worker.id, approve, note, ghanaCardNumber.trim() ? { ghanaCardNumber } : undefined),
+      approve ? `${worker.name} is verified.` : "Sent back with your note.",
+    );
     setBusy(false);
     if (ok) onDone();
   }
 
   return (
     <section className="mb-6 border-b border-grout pb-6" aria-labelledby="manual-review-title">
-      <h3 id="manual-review-title" className="display-narrow text-lg">{simulated ? "Confirm who this is" : "Manual ID check"}</h3>
-      {simulated ? <p className="mt-1 text-sm text-ink-soft">
-        This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and see their Ghana Card yourself.
-      </p> : <p className="mt-1 text-sm text-ink-soft">
-        Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card.number}</span>, and that the selfie shows the same person as the card.
-      </p>}
+      <h3 id="manual-review-title" className="display-narrow text-lg">
+        {hasManualPhotos ? "Manual ID check" : simulated ? "Confirm who this is" : "Manual admin verification"}
+      </h3>
+      {hasManualPhotos ? (
+        <p className="mt-1 text-sm text-ink-soft">
+          Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card?.number}</span>, and that the selfie shows the same person as the card.
+        </p>
+      ) : simulated ? (
+        <p className="mt-1 text-sm text-ink-soft">
+          This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and see their Ghana Card yourself.
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-ink-soft">
+          Persona verification did not go through for this worker. If you have checked their identity directly{worker.phone ? ` (phone: ${phone(worker.phone)})` : ""}, add a short audit note and approve them manually.
+        </p>
+      )}
       {declinedBefore && (
         <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
           <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          The automatic check's last answer for this person was "{lastAnswer}". Look closely before approving.
+          {lastAnswer
+            ? `Persona's last status for this worker was "${lastAnswer}". Confirm their Ghana Card directly before overriding.`
+            : "This worker's previous verification was declined. Confirm their Ghana Card directly before approving."}
         </p>
       )}
-      {!simulated && <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <figure>
-          {card.frontPhoto ? <img src={card.frontPhoto} alt={`Ghana Card sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The card photo couldn't be loaded.</p>}
-          <figcaption className="mt-1.5 text-xs text-ink-soft">Front of the card</figcaption>
-        </figure>
-        <figure>
-          {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
-          <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
-        </figure>
-      </div>}
-      <Field label="Note to the pro" optional hint="Needed to send it back: say what to fix, in at least 10 characters." className="mt-4">
-        {(p) => <textarea {...p} className="field" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
+      {hasManualPhotos && card && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <figure>
+            {card.frontPhoto ? <img src={card.frontPhoto} alt={`Ghana Card sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The card photo couldn't be loaded.</p>}
+            <figcaption className="mt-1.5 text-xs text-ink-soft">Front of the card</figcaption>
+          </figure>
+          <figure>
+            {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
+            <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
+          </figure>
+        </div>
+      )}
+      {requiresOverrideNote && (
+        <Field label="Ghana Card number" optional hint="Optional. Format: GHA-123456789-0." className="mt-4">
+          {(p) => (
+            <input
+              {...p}
+              className="field figure max-w-xs uppercase"
+              placeholder="GHA-123456789-0"
+              maxLength={20}
+              value={ghanaCardNumber}
+              onChange={(e) => setGhanaCardNumber(e.target.value.toUpperCase())}
+            />
+          )}
+        </Field>
+      )}
+      <Field
+        label={requiresOverrideNote ? "Verification note" : "Note to the pro"}
+        optional={!requiresOverrideNote}
+        hint={
+          requiresOverrideNote
+            ? "Required (at least 10 characters): explain how you verified this worker or why they are being declined."
+            : "Needed to send it back: say what to fix, in at least 10 characters."
+        }
+        className="mt-4"
+      >
+        {(p) => (
+          <textarea
+            {...p}
+            className="field"
+            rows={2}
+            maxLength={500}
+            placeholder={requiresOverrideNote ? "e.g., Checked Ghana Card in person and confirmed phone number" : undefined}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        )}
       </Field>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button busy={busy} onClick={() => decide(true)}>Approve</Button>
-        <Button variant="danger" busy={busy} disabled={note.trim().length < 10} onClick={() => decide(false)}>Send back</Button>
+        <Button busy={busy} disabled={!canApprove} onClick={() => decide(true)}>
+          {requiresOverrideNote ? "Verify worker" : "Approve"}
+        </Button>
+        {worker.verification !== "rejected" && (
+          <Button variant="danger" busy={busy} disabled={!canDecline} onClick={() => decide(false)}>
+            Send back
+          </Button>
+        )}
       </div>
     </section>
+  );
+}
+
+function RevokeVerification({ worker, onDone }: { worker: Worker; onDone: () => void }) {
+  const run = useAction();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function revoke() {
+    if (note.trim().length < 10) return;
+    setBusy(true);
+    const ok = await run(() => reviewVerification(worker.id, false, note), `${worker.name} is no longer verified.`);
+    setBusy(false);
+    if (ok) onDone();
+  }
+
+  return (
+    <div className="mt-4 border-t border-grout pt-4">
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="text-xs font-bold text-kiln-deep hover:underline">
+          Revoke verification
+        </button>
+      ) : (
+        <div className="space-y-3">
+          <Field label="Reason for revoking verification" hint="At least 10 characters. Shown to the worker.">
+            {(p) => <textarea {...p} className="field" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" size="sm" busy={busy} disabled={note.trim().length < 10} onClick={revoke}>
+              Confirm revoke
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => { setOpen(false); setNote(""); }}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

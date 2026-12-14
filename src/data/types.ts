@@ -107,6 +107,8 @@ export interface Worker {
     documentType?: string;
     verifiedAt?: string;
     verifiedName?: string;
+    verifiedByAdminId?: string;
+    manualOverride?: boolean;
   };
   payout: PayoutAccount;
   portfolio: Photo[];
