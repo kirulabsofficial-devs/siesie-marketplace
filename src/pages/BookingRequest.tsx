@@ -13,6 +13,7 @@ import { firstName } from "../lib/format";
 import { areaCoords, detectLocation, formatDistance, setManualLocation, useGeoState, workerBookableAreas, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { evaluateLoyaltyPolicy, FREQUENCY_META } from "../lib/loyaltyPolicy";
 import { priceText } from "../lib/pricing";
+import { verificationBadgeLabel } from "../lib/verification";
 import { useTitle } from "../lib/hooks";
 import { cn } from "../lib/cn";
 import { NotFound } from "./NotFound";
@@ -92,6 +93,7 @@ export function BookingRequest() {
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(() => again?.schedule?.daysOfWeek ?? [1, 2, 3, 4, 5]);
   const [autoBackupPro, setAutoBackupPro] = useState<boolean>(again?.schedule?.autoBackupPro ?? true);
   const [autoBackupMatch, setAutoBackupMatch] = useState<boolean>(true);
+  const [protectionOpen, setProtectionOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const { completed, pros } = useMyHome();
@@ -222,6 +224,31 @@ export function BookingRequest() {
 
       <div className="book-layout">
         <form id="booking-form" noValidate onSubmit={submit} className="book-form">
+          <div className="rounded-[var(--radius-card)] border border-celadon/35 bg-celadon-wash/55 px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-ink">
+                <ShieldCheckIcon className="size-4 shrink-0 text-celadon-deep" weight="fill" aria-hidden />
+                <span>MoMo &amp; Card Escrow</span>
+                <span className="font-normal text-ink-soft">· {verificationBadgeLabel(worker)} · 48h inspection · No-show refund</span>
+              </p>
+              <button
+                type="button"
+                className="text-xs font-bold text-brand underline underline-offset-4"
+                aria-expanded={protectionOpen}
+                onClick={() => setProtectionOpen((v) => !v)}
+              >
+                {protectionOpen ? "Hide" : "Details"}
+              </button>
+            </div>
+            {protectionOpen && (
+              <ul className="mt-2.5 flex flex-col gap-1.5 border-t border-celadon/25 pt-2.5 text-xs leading-relaxed text-ink-mid">
+                <li><strong>Escrow holds your payment:</strong> Pay with MTN MoMo, Telecel, AirtelTigo, or card only after you accept a quote. {fn} is paid after you inspect and approve the work (48h window).</li>
+                <li><strong>100% no-show refund:</strong> Confirm on-site arrival with your 4-digit check-in PIN. If {fn} misses the agreed window by 60+ mins, request a full refund or backup pro.</li>
+                <li><strong>Honest scope:</strong> Escrow protects your booking payment and funds stay frozen in a dispute. Property liability insurance applies only where a pro lists verified liability cover.</li>
+              </ul>
+            )}
+          </div>
+
           {openErrors.length > 0 && (
             <div ref={summaryRef} tabIndex={-1} role="alert" className="animate-rise rounded-[var(--radius-card)] border border-kiln/35 bg-kiln-wash p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kiln">
               <p className="flex items-center gap-2 font-bold text-kiln-deep">
@@ -439,7 +466,7 @@ export function BookingRequest() {
               <Avatar name={worker.name} id={worker.id} size="lg" />
               <div className="min-w-0">
                 <p className="font-display text-lg font-semibold leading-tight text-ink">{worker.name}</p>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-celadon-deep"><SealCheckIcon className="size-4" aria-hidden />Ghana Card verified</p>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-celadon-deep"><SealCheckIcon className="size-4" aria-hidden />{verificationBadgeLabel(worker)}</p>
                 <div className="mt-1"><Stars value={stats.rating} count={stats.reviews} /></div>
               </div>
             </div>
@@ -483,9 +510,9 @@ export function BookingRequest() {
             <ol className="mt-4 flex flex-col gap-3.5">
               {([
                 ["unpaid", `${fn} reviews your request and sends a quote, or suggests another date.`],
-                ["held", `You accept and pay to confirm. ${BRAND.name} holds the payment.`],
-                ["held", `${fn} does the job and marks it complete. You check it.`],
-                ["released", `You confirm and ${fn} is paid. If something's wrong, report it and the money stays put.`],
+                ["held", `You accept and pay via MoMo or card. ${BRAND.name} holds the payment in escrow.`],
+                ["held", `${fn} checks in with your arrival PIN and marks the job complete. You inspect it (48h).`],
+                ["released", `You confirm and ${fn} is paid. No-show or issue? Freeze the money for a refund or review.`],
               ] as const).map(([state, text], i) => (
                 <li key={i} className="flex gap-3 text-[0.9375rem] leading-relaxed text-ink-mid">
                   <MoneyGlyph state={state} className="mt-1.5 shrink-0" />

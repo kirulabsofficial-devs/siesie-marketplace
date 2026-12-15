@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { CheckCircleIcon, KeyIcon } from "@phosphor-icons/react";
 import { BRAND, DISPUTE_REASONS } from "../../config";
-import { findCustomer, findWorker, jobCommissionPct, leaveReview, useDb } from "../../data/store";
+import { checkInJob, findCustomer, findWorker, jobCommissionPct, leaveReview, useDb } from "../../data/store";
 import { MessageLink } from "../../components/MessageLink";
 import { CallButton } from "../../components/CallButton";
 import { CustomerTierTag, RecurringScheduleCard } from "../../components/HomeCare";
@@ -21,6 +22,8 @@ export function WorkerJob() {
   const worker = job && findWorker(db, job.workerId);
   const customer = job && findCustomer(db, job.customerId);
   const [dialog, setDialog] = useState<"accept" | "decline" | "complete" | null>(null);
+  const [pin, setPin] = useState("");
+  const [checkingIn, setCheckingIn] = useState(false);
   const run = useAction();
   useTitle(`${job?.title ?? "Job"} · ${BRAND.name}`);
   useNow();
@@ -35,7 +38,47 @@ export function WorkerJob() {
           <JobMoneyTrack job={job} worker={worker} perspective="worker" confirmWindowHours={db.settings.confirmWindowHours} />
           {job.status === "requested" && <div className="mt-5 flex flex-wrap gap-2"><Button disabled={worker.verification !== "verified"} onClick={() => setDialog("accept")}>Accept and set price</Button><Button variant="secondary" onClick={() => setDialog("decline")}>Decline</Button></div>}
           {job.quote && <p className="mt-4">Agreed start: <strong>{weekday(job.quote.date)}</strong>. {job.quote.note}</p>}
-          {job.status === "in_progress" && <Button className="mt-5" onClick={() => setDialog("complete")}>Mark job complete</Button>}
+          {job.status === "in_progress" && (
+            <div className="mt-4 space-y-3">
+              {job.checkedInAt ? (
+                <p className="inline-flex items-center gap-2 rounded-[var(--radius-tile)] bg-celadon-wash px-3.5 py-2 text-sm font-bold text-celadon-deep">
+                  <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden />
+                  Checked in on site · {dateTime(job.checkedInAt)}
+                </p>
+              ) : (
+                <form
+                  className="flex flex-wrap items-center gap-2 rounded-[var(--radius-tile)] border border-line bg-tile-dim p-3"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setCheckingIn(true);
+                    const ok = await run(() => checkInJob(job.id, pin), "Checked in on site.");
+                    setCheckingIn(false);
+                    if (ok) setPin("");
+                  }}
+                >
+                  <KeyIcon className="size-4 shrink-0 text-brand" aria-hidden />
+                  <label htmlFor="arrival-pin" className="text-xs font-bold text-ink">
+                    On site? Enter customer&apos;s 4-digit PIN:
+                  </label>
+                  <input
+                    id="arrival-pin"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="0000"
+                    className="field figure !min-h-9 w-24 text-center tracking-[0.2em]"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  />
+                  <Button type="submit" size="sm" variant="secondary" busy={checkingIn} disabled={pin.length !== 4}>
+                    Check in
+                  </Button>
+                </form>
+              )}
+              <div>
+                <Button onClick={() => setDialog("complete")}>Mark job complete</Button>
+              </div>
+            </div>
+          )}
           {job.status === "confirmed" && <p className="mt-4 font-bold text-celadon">Your payout of {money(job.payout?.net ?? net)} is queued for admin release.</p>}
           {job.declineReason && <p className="mt-3">Reason: {job.declineReason}</p>}
         </Tile>

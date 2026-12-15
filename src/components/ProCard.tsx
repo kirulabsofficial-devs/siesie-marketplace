@@ -7,6 +7,7 @@ import { SERVICE_PHOTOS } from "../data/serviceData";
 import { formatDistance, isFastReplier, isWorkerAvailableNow, useGeoState, workerDistanceKm } from "../lib/geo";
 import { useDb, workerReplyStats } from "../data/store";
 import { priceFrom } from "../lib/pricing";
+import { isCertifiedPro, verificationBadgeLabel } from "../lib/verification";
 import { cn } from "../lib/cn";
 import { Avatar } from "./ui";
 import { FavoriteButton } from "./HomeCare";
@@ -56,7 +57,12 @@ export function ProCard({ worker, rating, reviews, distanceKm, service: matched,
     <article className="pro-card">
       <div className="pro-card-photo">
         {photo ? <img src={photo} alt={`${SERVICES[service].label} work by ${worker.name}`} loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} /> : <PhotoPlaceholder service={service} />}
-        {worker.verification === "verified" && <span className="pro-card-verified"><SealCheckIcon size={14} aria-hidden /> Ghana Card verified</span>}
+        {worker.verification === "verified" && (
+          <span className="pro-card-verified">
+            <SealCheckIcon size={14} aria-hidden /> {verificationBadgeLabel(worker)}
+            {isCertifiedPro(worker) && " · Certified"}
+          </span>
+        )}
         <div className="pro-card-favorite"><FavoriteButton id={worker.id} name={worker.name} size="md" /></div>
       </div>
       <div className="pro-card-body">

@@ -27,6 +27,27 @@ export type Role = "customer" | "worker" | "admin";
 
 export type VerificationStatus = "not_submitted" | "pending" | "verified" | "rejected";
 
+export type IdentityDocKind = "ghana_card" | "passport" | "drivers_license" | "voter_id" | "nia_slip";
+
+export type VerificationTier = "ghana_card" | "id" | "vetted";
+
+export type CredentialKind = "energy_commission" | "nvti_cotvet" | "business_reg" | "liability_insurance" | "trade_cert";
+
+export interface ProCredential {
+  id: string;
+  kind: CredentialKind;
+  title: string;
+  issuer?: string;
+  reference?: string;
+  photo?: string;
+  status: "pending" | "verified" | "rejected";
+  submittedAt?: string;
+  verifiedAt?: string;
+  note?: string;
+}
+
+export type ReviewTag = "on_time" | "careful" | "clean_finish" | "fair_price" | "great_comms" | "would_rebook";
+
 export type MomoNetwork = "mtn" | "telecel" | "airteltigo";
 
 export type PayoutAccount =
@@ -93,6 +114,8 @@ export interface Worker {
   replyStats?: { medianMins: number; count: number };
   verification: VerificationStatus;
   verificationNote?: string;
+  /** Safe public summary of how this verified worker was checked (never leaks document numbers). */
+  verificationTier?: VerificationTier;
   ghanaCard?: {
     number: string;
     submittedAt: string;
@@ -104,12 +127,18 @@ export interface Worker {
     /** Left on pros Didit verified before Siesie moved to Persona. */
     diditSessionId?: string;
     diditStatus?: string;
+    docKind?: IdentityDocKind;
     documentType?: string;
+    momoNameConfirmed?: boolean;
+    guarantorName?: string;
+    guarantorPhone?: string;
     verifiedAt?: string;
     verifiedName?: string;
     verifiedByAdminId?: string;
     manualOverride?: boolean;
   };
+  /** Optional trade licenses, business registration, or liability insurance (public sees verified only). */
+  credentials?: ProCredential[];
   payout: PayoutAccount;
   portfolio: Photo[];
   joinedAt: string;
@@ -212,6 +241,8 @@ export type DisputeReason = "unfinished" | "poor_quality" | "damage" | "no_show"
 export interface Review {
   rating: number;
   text: string;
+  tags?: ReviewTag[];
+  photos?: Photo[];
   at: string;
 }
 
@@ -259,6 +290,10 @@ export interface Job {
   quote?: { amount: number; date: string; note: string; at: string; commissionPct?: number; originalAmount?: number; loyaltySavingsCedis?: number };
   declineReason?: string;
   payment?: Payment;
+  /** 4-digit check-in PIN shown to the customer after payment to confirm objective on-site arrival. */
+  arrivalPin?: string;
+  /** Timestamp when the worker verified the arrival PIN on site. */
+  checkedInAt?: string;
   completedAt?: string;
   completionNote?: string;
   completionPhotos?: Photo[];
@@ -371,6 +406,17 @@ export type Cadence = "2w" | "1m" | "3m";
 /** Home Care Schedule: a reminder to book a service again, delivered in the Siesie thread when due. */
 export interface CareReminder { id: string; customerId?: string; service: ServiceId; workerId?: string; jobId?: string; cadence: Cadence; nextDue: string; createdAt: string }
 
+/** Public review summary included in live snapshots for visitors who haven't booked the pro yet. */
+export interface PublicReview {
+  workerId: string;
+  rating: number;
+  text?: string;
+  tags?: ReviewTag[];
+  at: string;
+  service?: ServiceId;
+  name?: string;
+}
+
 export interface Db {
   version: number;
   /** Live: the operating mode the server reported with this snapshot. */
@@ -382,6 +428,8 @@ export interface Db {
   notices: Notice[];
   settings: Settings;
   session: Session | null;
+  /** Live public reviews for verified workers. */
+  reviews?: PublicReview[];
   /** The customer's own (or, for admins, everyone's) feedback and support cases. */
   feedback?: Feedback[];
   supportCases?: SupportCase[];

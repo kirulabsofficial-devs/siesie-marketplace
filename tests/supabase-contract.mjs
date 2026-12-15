@@ -807,6 +807,94 @@ try {
   assert.ok(auditRows.some((r) => r.action === 'verify_worker_decline' && r.details.workerId === refIds.r1), 'Admin revoke/decline is recorded in siesie_admin_audit');
   pass('Admins can manually verify pending, declined, or unsubmitted workers when Persona does not go through, with audit logging and duplicate-ID protection');
 
+  // Alternate IDs (Passport & NIA Slip/Team Check), honest verification tiers, commercial credentials,
+  // 4-digit arrival PIN security, and structured review tags.
+  for (const name of ['pass_front', 'pass_selfie']) {
+    await as('r1', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.r1}/verification/${name}.jpg`]);
+  }
+  await action('r1', 'resubmit_verification', {
+    workerId: ids.r1,
+    docKind: 'passport',
+    documentNumber: 'G7654321',
+    frontPhoto: photo('r1', 'verification', 'pass_front'),
+    selfie: photo('r1', 'verification', 'pass_selfie'),
+    momoNameConfirmed: true,
+  });
+  await action('admin', 'verify_worker', { workerId: ids.r1, approve: true, note: 'Passport checked cleanly.' });
+  const guestPassportPro = (await snapshot(null)).workers.find((w) => w.id === ids.r1);
+  assert.equal(guestPassportPro.verificationTier, 'id', 'Passport-verified worker exposes honest "id" tier publicly');
+  assert.equal(guestPassportPro.ghanaCard, null, 'Private ID details remain hidden publicly');
+
+  // NIA Slip / Team Video Check requires MoMo confirmation + selfie; exposes honest "vetted" tier publicly.
+  await as('r2', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.r2}/verification/selfie_only.jpg`]);
+  await assert.rejects(
+    action('r2', 'resubmit_verification', { workerId: ids.r2, docKind: 'nia_slip', selfie: photo('r2', 'verification', 'selfie_only'), momoNameConfirmed: false }),
+    /Mobile Money/,
+  );
+  await action('r2', 'resubmit_verification', {
+    workerId: ids.r2,
+    docKind: 'nia_slip',
+    selfie: photo('r2', 'verification', 'selfie_only'),
+    momoNameConfirmed: true,
+    guarantorName: 'Kwame Boateng',
+    guarantorPhone: '0245556677',
+  });
+  await action('admin', 'verify_worker', { workerId: ids.r2, approve: true, note: 'Completed 2-min WhatsApp video check & MoMo match.' });
+  assert.equal((await snapshot(null)).workers.find((w) => w.id === ids.r2).verificationTier, 'vetted');
+
+  // Certified / Commercial Pro credentials stay hidden until verified and never leak document photos publicly.
+  await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/ec_license.jpg`]);
+  await action('worker', 'submit_credential', {
+    workerId: ids.worker,
+    kind: 'energy_commission',
+    title: 'Energy Commission Certified Electrician',
+    issuer: 'Energy Commission of Ghana',
+    reference: 'EC-2026-991',
+    photo: photo('worker', 'verification', 'ec_license'),
+  });
+  const beforeCertApprove = (await snapshot(null)).workers.find((w) => w.id === ids.worker);
+  assert.equal((beforeCertApprove.credentials ?? []).length, 0, 'Pending credentials are not public');
+  const pendingCred = (await snapshot('admin')).workers.find((w) => w.id === ids.worker).credentials[0];
+  await assert.rejects(action('worker', 'review_credential', { workerId: ids.worker, credentialId: pendingCred.id, approve: true }), /Admin/);
+  await action('admin', 'review_credential', { workerId: ids.worker, credentialId: pendingCred.id, approve: true, note: 'Checked license registry.' });
+  const afterCertApprove = (await snapshot(null)).workers.find((w) => w.id === ids.worker);
+  assert.equal(afterCertApprove.credentials.length, 1);
+  assert.equal(afterCertApprove.credentials[0].title, 'Energy Commission Certified Electrician');
+  assert.equal(afterCertApprove.credentials[0].photo, undefined, 'Private credential scan is never leaked publicly');
+
+  // Arrival Check-in PIN privacy & validation + structured review tags.
+  const pinJobId = 'SS-20261215-ARRPIN001';
+  const tomorrow = new Date(Date.now() + 86400_000).toISOString().slice(0, 10);
+  await action('customer', 'request_booking', {
+    id: pinJobId,
+    workerId: ids.worker,
+    service: 'tiling',
+    title: 'Kitchen tile check-in test',
+    scope: 'Replace six cracked porcelain tiles cleanly in the main kitchen area.',
+    area: 'East Legon',
+    address: 'East Legon, House 12',
+    preferredDate: tomorrow,
+    photos: [],
+  });
+  // Before payment, neither customer nor worker sees the arrival PIN.
+  assert.equal((await snapshot('customer')).jobs.find((j) => j.id === pinJobId).arrivalPin, undefined);
+  assert.equal((await snapshot('worker')).jobs.find((j) => j.id === pinJobId).arrivalPin, undefined);
+  await action('worker', 'accept', { jobId: pinJobId, amount: 300, date: tomorrow, note: 'Ready at 9am.' });
+  await db.query("update public.siesie_jobs set status='in_progress', data = data || jsonb_build_object('payment', jsonb_build_object('reference','ref_pin_1','amount',300,'channel','momo','network','mtn','payer','024***001','paidAt',now())) where id=$1", [pinJobId]);
+  const paidForCust = (await snapshot('customer')).jobs.find((j) => j.id === pinJobId);
+  const paidForWork = (await snapshot('worker')).jobs.find((j) => j.id === pinJobId);
+  assert.match(paidForCust.arrivalPin, /^\d{4}$/, 'Customer sees 4-digit arrival PIN after payment');
+  assert.equal(paidForWork.arrivalPin, undefined, 'Worker NEVER receives the arrival PIN in job_view');
+  await assert.rejects(action('worker', 'check_in', { jobId: pinJobId, pin: '0000' === paidForCust.arrivalPin ? '9999' : '0000' }), /does not match/);
+  await action('worker', 'check_in', { jobId: pinJobId, pin: paidForCust.arrivalPin });
+  assert.ok((await snapshot('customer')).jobs.find((j) => j.id === pinJobId).checkedInAt, 'Check-in timestamp recorded');
+  await action('worker', 'complete', { jobId: pinJobId, note: 'All tiles replaced.', photos: [] });
+  await action('customer', 'confirm', { jobId: pinJobId });
+  await action('customer', 'review', { jobId: pinJobId, rating: 5, text: 'Super neat work.', tags: ['on_time', 'careful', 'invalid_tag_ignored'] });
+  const pubReview = (await snapshot(null)).reviews.find((r) => r.workerId === ids.worker && r.text === 'Super neat work.');
+  assert.deepEqual(pubReview.tags.sort(), ['careful', 'on_time'], 'Valid review tags are saved and exposed publicly while invalid tags are dropped');
+  pass('Alternate IDs, honest verification tiers, certified credentials, arrival check-in PIN, and structured review tags work securely');
+
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
 finally { await db.close(); }

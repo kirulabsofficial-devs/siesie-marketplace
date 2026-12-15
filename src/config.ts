@@ -1,4 +1,4 @@
-import type { DisputeReason, MomoNetwork, ServiceId } from "./data/types";
+import type { CredentialKind, DisputeReason, MomoNetwork, ReviewTag, ServiceId } from "./data/types";
 
 /**
  * Working name. "Siesie" is Twi for to fix, to tidy, to put in order, which covers all
@@ -191,6 +191,43 @@ export const DISPUTE_REASONS: Record<DisputeReason, string> = {
   damage: "Something was damaged",
   no_show: "The worker didn't show up",
   other: "Something else",
+};
+
+export const REVIEW_TAGS: Record<ReviewTag, string> = {
+  on_time: "On time",
+  careful: "Careful with items",
+  clean_finish: "Spotless finish",
+  fair_price: "Fair quote",
+  great_comms: "Clear communication",
+  would_rebook: "Would book again",
+};
+
+export const CREDENTIAL_KINDS: Record<CredentialKind, { label: string; placeholder: string; issuerPlaceholder: string }> = {
+  energy_commission: {
+    label: "Energy Commission Electrical License",
+    placeholder: "e.g. Certified Domestic / Commercial Wiring License",
+    issuerPlaceholder: "Energy Commission of Ghana",
+  },
+  nvti_cotvet: {
+    label: "NVTI / CTVET Trade Certificate",
+    placeholder: "e.g. Grade I Electrical / Plumbing Certificate",
+    issuerPlaceholder: "NVTI / CTVET",
+  },
+  business_reg: {
+    label: "Business Registration / GRA TIN",
+    placeholder: "e.g. Registered Facility Maintenance Firm",
+    issuerPlaceholder: "Office of the Registrar of Companies",
+  },
+  liability_insurance: {
+    label: "Public Liability Insurance",
+    placeholder: "e.g. Commercial Public Liability Cover",
+    issuerPlaceholder: "e.g. Enterprise Insurance / Hollard",
+  },
+  trade_cert: {
+    label: "Trade / Specialist Certification",
+    placeholder: "e.g. Certified HVAC Technician / Master Tiler",
+    issuerPlaceholder: "Issuing institution or guild",
+  },
 };
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

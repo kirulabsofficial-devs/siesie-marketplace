@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowSquareOutIcon, ClockIcon, IdentificationCardIcon, SealCheckIcon, ShieldCheckIcon, ShieldWarningIcon, WarningIcon } from "@phosphor-icons/react";
-import { SERVICES } from "../../config";
-import { reviewVerification, useDb } from "../../data/store";
-import type { VerificationStatus, Worker } from "../../data/types";
+import { CREDENTIAL_KINDS, SERVICES } from "../../config";
+import { reviewCredential, reviewVerification, useDb } from "../../data/store";
+import type { IdentityDocKind, VerificationStatus, Worker } from "../../data/types";
 import { Avatar, Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, Field, LinkButton, PageHeader, Tile } from "../../components/ui";
 import { useAction } from "../../components/Toast";
 import { dateTime, phone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
-import { PERSONA_SIMULATED, simulatedCheckWaiting } from "../../lib/verification";
+import { IDENTITY_DOC_OPTIONS, identityDocLabel, PERSONA_SIMULATED, simulatedCheckWaiting, verificationBadgeLabel } from "../../lib/verification";
 import { findDuplicateMatches } from "./shared";
 
 export function AdminVerifications() {
@@ -153,6 +153,11 @@ export function AdminVerifications() {
                     <IdentificationCardIcon className="size-3.5 text-brand" aria-hidden />
                     {w.ghanaCard?.documentType ?? "Government ID"}: <span className="figure">{w.ghanaCard?.number ?? "Not submitted"}</span>
                   </span>
+                  {(w.credentials ?? []).some((c) => c.status === "pending") && (
+                    <span className="rounded-full bg-ochre/25 px-2 py-0.5 text-[11px] font-bold text-ink">
+                      Credential pending
+                    </span>
+                  )}
                   {verifiedTime && (
                     <span className="text-ink-soft">
                       {w.verification === "verified" ? "Verified" : w.verification === "not_submitted" ? "Joined" : "Updated"} {dateTime(verifiedTime)}
@@ -210,6 +215,19 @@ export function AdminVerifications() {
               {worker.email && <DefinitionRow term="Email">{worker.email}</DefinitionRow>}
               <DefinitionRow term="Document type">{worker.ghanaCard?.documentType ?? "Government ID"}</DefinitionRow>
               <DefinitionRow term="ID / Document number">{worker.ghanaCard?.number ?? (worker.verification === "verified" ? "Verified" : "Not submitted")}</DefinitionRow>
+              {worker.verification === "verified" && (
+                <DefinitionRow term="Public badge">{verificationBadgeLabel(worker)}</DefinitionRow>
+              )}
+              {worker.ghanaCard?.momoNameConfirmed && (
+                <DefinitionRow term="MoMo name check">
+                  Confirmed legal name match{worker.payout?.name ? ` (${worker.payout.name})` : ""}
+                </DefinitionRow>
+              )}
+              {(worker.ghanaCard?.guarantorName || worker.ghanaCard?.guarantorPhone) && (
+                <DefinitionRow term="Guarantor / voucher">
+                  {[worker.ghanaCard.guarantorName, worker.ghanaCard.guarantorPhone ? phone(worker.ghanaCard.guarantorPhone) : ""].filter(Boolean).join(" · ")}
+                </DefinitionRow>
+              )}
               {worker.ghanaCard?.personaInquiryId && (
                 <DefinitionRow term="Persona inquiry">
                   <a className="reference text-xs text-brand underline underline-offset-4" href={`https://app.withpersona.com/dashboard/inquiries/${encodeURIComponent(worker.ghanaCard.personaInquiryId)}`} target="_blank" rel="noreferrer">
@@ -244,6 +262,7 @@ export function AdminVerifications() {
               )}
             </div>
             {worker.verification === "verified" && <RevokeVerification worker={worker} onDone={closeDialog} />}
+            {(worker.credentials?.length ?? 0) > 0 && <AdminCredentialsReview worker={worker} />}
           </>
         )}
       </Dialog>
@@ -259,16 +278,20 @@ function provider(w: Worker) {
       : "Persona";
 }
 
-/** A pro's own Ghana Card photo and selfie, sent because Persona couldn't run or declined them. */
+/** A pro's own ID/selfie submission (Ghana Card, Passport, Driver's License, Voter ID, or NIA Slip). */
 function isManualSubmission(w: Worker) {
-  return w.verification === "pending" && Boolean(w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie);
+  return (
+    w.verification === "pending" &&
+    Boolean((w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie) || (w.ghanaCard?.docKind === "nia_slip" && w.ghanaCard?.selfie))
+  );
 }
 
 function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }) {
   const run = useAction();
   const [note, setNote] = useState("");
-  const [ghanaCardNumber, setGhanaCardNumber] = useState(
-    worker.ghanaCard?.number && /^GHA-\d{9}-\d$/i.test(worker.ghanaCard.number) ? worker.ghanaCard.number : "",
+  const [docKind, setDocKind] = useState<IdentityDocKind>(worker.ghanaCard?.docKind ?? "ghana_card");
+  const [docNumber, setDocNumber] = useState(
+    worker.ghanaCard?.number && !/^(Persona|Didit|Admin|NIA Slip)/i.test(worker.ghanaCard.number) ? worker.ghanaCard.number : "",
   );
   const [busy, setBusy] = useState(false);
   const card = worker.ghanaCard;
@@ -279,13 +302,19 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   const declinedBefore = worker.verification === "rejected" || /declined|failed|expired|abandoned/i.test(lastAnswer);
   const canApprove = !requiresOverrideNote || note.trim().length >= 10;
   const canDecline = worker.verification !== "rejected" && note.trim().length >= 10;
+  const docOption = IDENTITY_DOC_OPTIONS.find((o) => o.kind === docKind) ?? IDENTITY_DOC_OPTIONS[0];
 
   async function decide(approve: boolean) {
     if (approve && !canApprove) return;
     if (!approve && !canDecline) return;
     setBusy(true);
     const ok = await run(
-      () => reviewVerification(worker.id, approve, note, ghanaCardNumber.trim() ? { ghanaCardNumber } : undefined),
+      () =>
+        reviewVerification(worker.id, approve, note, {
+          docKind,
+          documentType: identityDocLabel(docKind),
+          ...(docNumber.trim() ? { documentNumber: docNumber.trim() } : {}),
+        }),
       approve ? `${worker.name} is verified.` : "Sent back with your note.",
     );
     setBusy(false);
@@ -295,35 +324,39 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   return (
     <section className="mb-6 border-b border-grout pb-6" aria-labelledby="manual-review-title">
       <h3 id="manual-review-title" className="display-narrow text-lg">
-        {hasManualPhotos ? "Manual ID check" : simulated ? "Confirm who this is" : "Manual admin verification"}
+        {hasManualPhotos ? `Manual ID check (${card?.documentType ?? "Government ID"})` : simulated ? "Confirm who this is" : "Manual admin verification"}
       </h3>
       {hasManualPhotos ? (
         <p className="mt-1 text-sm text-ink-soft">
-          Check that the card is a genuine Ghana Card, that its number matches <span className="figure">{card?.number}</span>, and that the selfie shows the same person as the card.
+          {card?.docKind === "nia_slip"
+            ? `Check the selfie, confirm their payout MoMo name${worker.payout?.name ? ` (${worker.payout.name})` : ""}, and complete a quick WhatsApp video check before approving.`
+            : `Check that the ${card?.documentType ?? "ID"} is genuine, matches ${card?.number ?? "the submitted number"}, and shows the same person as the selfie.`}
         </p>
       ) : simulated ? (
         <p className="mt-1 text-sm text-ink-soft">
-          This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and see their Ghana Card yourself.
+          This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and confirm their ID yourself.
         </p>
       ) : (
         <p className="mt-1 text-sm text-ink-soft">
-          Persona verification did not go through for this worker. If you have checked their identity directly{worker.phone ? ` (phone: ${phone(worker.phone)})` : ""}, add a short audit note and approve them manually.
+          Persona verification did not go through for this worker. If you have checked their identity directly{worker.phone ? ` (phone: ${phone(worker.phone)})` : ""}, select the ID type you verified, add a short audit note, and approve them manually.
         </p>
       )}
       {declinedBefore && (
         <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
           <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           {lastAnswer
-            ? `Persona's last status for this worker was "${lastAnswer}". Confirm their Ghana Card directly before overriding.`
-            : "This worker's previous verification was declined. Confirm their Ghana Card directly before approving."}
+            ? `Persona's last status for this worker was "${lastAnswer}". Confirm their ID directly before overriding.`
+            : "This worker's previous verification was declined. Confirm their ID directly before approving."}
         </p>
       )}
       {hasManualPhotos && card && (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <figure>
-            {card.frontPhoto ? <img src={card.frontPhoto} alt={`Ghana Card sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The card photo couldn't be loaded.</p>}
-            <figcaption className="mt-1.5 text-xs text-ink-soft">Front of the card</figcaption>
-          </figure>
+          {card.frontPhoto && (
+            <figure>
+              <img src={card.frontPhoto} alt={`ID sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" />
+              <figcaption className="mt-1.5 text-xs text-ink-soft">{card.documentType ?? "ID photo"}</figcaption>
+            </figure>
+          )}
           <figure>
             {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
             <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
@@ -331,18 +364,31 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
         </div>
       )}
       {requiresOverrideNote && (
-        <Field label="Ghana Card number" optional hint="Optional. Format: GHA-123456789-0." className="mt-4">
-          {(p) => (
-            <input
-              {...p}
-              className="field figure max-w-xs uppercase"
-              placeholder="GHA-123456789-0"
-              maxLength={20}
-              value={ghanaCardNumber}
-              onChange={(e) => setGhanaCardNumber(e.target.value.toUpperCase())}
-            />
-          )}
-        </Field>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="ID type checked">
+            {(p) => (
+              <select {...p} className="field" value={docKind} onChange={(e) => setDocKind(e.target.value as IdentityDocKind)}>
+                {IDENTITY_DOC_OPTIONS.map((o) => (
+                  <option key={o.kind} value={o.kind}>
+                    {o.label.split(" (")[0]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={docOption.numberLabel} optional>
+            {(p) => (
+              <input
+                {...p}
+                className="field figure uppercase"
+                placeholder={docOption.placeholder}
+                maxLength={24}
+                value={docNumber}
+                onChange={(e) => setDocNumber(e.target.value.toUpperCase())}
+              />
+            )}
+          </Field>
+        </div>
       )}
       <Field
         label={requiresOverrideNote ? "Verification note" : "Note to the pro"}
@@ -416,5 +462,81 @@ function RevokeVerification({ worker, onDone }: { worker: Worker; onDone: () => 
         </div>
       )}
     </div>
+  );
+}
+
+function AdminCredentialsReview({ worker }: { worker: Worker }) {
+  const run = useAction();
+  const [declineNotes, setDeclineNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const creds = worker.credentials ?? [];
+
+  return (
+    <section className="mt-6 border-t border-grout pt-5" aria-label="Submitted commercial credentials">
+      <h3 className="display-narrow text-base">Trade licenses &amp; commercial credentials</h3>
+      <ul className="mt-3 space-y-3">
+        {creds.map((c) => {
+          const note = declineNotes[c.id] ?? "";
+          return (
+            <li key={c.id} className="rounded-[var(--radius-tile)] border border-line bg-tile-dim p-3.5 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold text-ink">{c.title}</p>
+                  <p className="text-xs text-ink-soft">
+                    {CREDENTIAL_KINDS[c.kind]?.label ?? c.kind}
+                    {c.issuer ? ` · ${c.issuer}` : ""}
+                    {c.reference ? ` · Ref: ${c.reference}` : ""}
+                  </p>
+                </div>
+                <span className="rounded-full bg-tile px-2.5 py-0.5 text-xs font-bold capitalize text-ink-mid">
+                  {c.status}
+                </span>
+              </div>
+              {c.photo && (
+                <img
+                  src={c.photo}
+                  alt={`${c.title} document`}
+                  className="mt-3 max-h-48 rounded-[var(--radius-tile)] border border-grout object-contain"
+                />
+              )}
+              {c.status !== "verified" && (
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <Button
+                    size="sm"
+                    busy={busyId === c.id}
+                    onClick={async () => {
+                      setBusyId(c.id);
+                      await run(() => reviewCredential(worker.id, c.id, true, ""), "Credential verified.");
+                      setBusyId(null);
+                    }}
+                  >
+                    Verify credential
+                  </Button>
+                  <input
+                    className="field !min-h-9 flex-1 text-xs"
+                    placeholder="Reason to decline (min 5 chars)"
+                    value={note}
+                    onChange={(e) => setDeclineNotes((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                  />
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    busy={busyId === c.id}
+                    disabled={note.trim().length < 5}
+                    onClick={async () => {
+                      setBusyId(c.id);
+                      await run(() => reviewCredential(worker.id, c.id, false, note), "Credential declined.");
+                      setBusyId(null);
+                    }}
+                  >
+                    Decline
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
