@@ -55,7 +55,7 @@ async function resolveImage(value: string): Promise<string> {
 async function hydrate(value: unknown, field = ""): Promise<unknown> {
   // A profile photo that can't be signed shows initials instead; it must never block the whole snapshot.
   if (typeof value === "string" && field === "avatar") return resolveImage(value).then((url) => url || undefined).catch(() => undefined);
-  if (typeof value === "string") return ["src", "frontPhoto", "selfie"].includes(field) ? resolveImage(value) : value;
+  if (typeof value === "string") return ["src", "frontPhoto", "selfie", "photo"].includes(field) ? resolveImage(value) : value;
   if (Array.isArray(value)) return Promise.all(value.map((item) => hydrate(item)));
   if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([key, item]) => [key, await hydrate(item, key)])));
   return value;
@@ -100,6 +100,9 @@ export async function liveAction<T>(action: string, input: Record<string, unknow
   if (action === "register_worker" || action === "resubmit_verification") {
     payload.frontPhoto = await uploadImage(payload.frontPhoto as string | undefined, "verification");
     payload.selfie = await uploadImage(payload.selfie as string | undefined, "verification");
+  }
+  if (action === "submit_credential" && typeof payload.photo === "string") {
+    payload.photo = await uploadImage(payload.photo, "verification");
   }
   if (action === "portfolio") payload.photo = (await uploadPhotos([payload.photo as Photo], "portfolio", true))[0];
   return rpc<T>("siesie_action", { action, input: payload });

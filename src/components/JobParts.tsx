@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { MapPinIcon } from "@phosphor-icons/react";
-import type { DisputeReason, Job, Photo } from "../data/types";
-import { BRAND, DISPUTE_REASONS, MOMO_NETWORKS, SERVICES } from "../config";
+import type { DisputeReason, Job, Photo, ReviewTag } from "../data/types";
+import { BRAND, DISPUTE_REASONS, MOMO_NETWORKS, REVIEW_TAGS, SERVICES } from "../config";
 import { Button, DefinitionRow, Dialog, Field, Gallery, StarInput, Tile } from "./ui";
 import { PhotoPicker } from "./PhotoPicker";
 import { dateTime, money, weekday } from "../lib/format";
@@ -124,24 +124,86 @@ export function Receipt({ job, perspective }: { job: Job; perspective: "customer
   );
 }
 
-export function ReviewForm({ who, onSubmit }: { who: string; onSubmit: (rating: number, text: string) => void }) {
+export function ReviewForm({
+  who,
+  showTags = false,
+  onSubmit,
+}: {
+  who: string;
+  showTags?: boolean;
+  onSubmit: (rating: number, text: string, meta?: { tags: ReviewTag[]; photos: Photo[] }) => void;
+}) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
+  const [tags, setTags] = useState<ReviewTag[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const toggleTag = (tag: ReviewTag) => {
+    setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+  };
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!rating) return setErr("Choose a star rating.");
-        onSubmit(rating, text);
+        onSubmit(rating, text, showTags ? { tags, photos } : undefined);
       }}
     >
       <StarInput label={`How was ${who}?`} value={rating} onChange={(v) => (setRating(v), setErr(null))} />
       {err && <p className="-mt-2 text-sm font-bold text-kiln-deep">{err}</p>}
+      {showTags && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-bold text-ink">
+            Quick highlights <span className="font-normal text-ink-soft">(optional)</span>
+          </legend>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(REVIEW_TAGS) as ReviewTag[]).map((tag) => {
+              const active = tags.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleTag(tag)}
+                  className={cn(
+                    "min-h-9 rounded-full border px-3 text-xs font-bold transition-colors",
+                    active
+                      ? "border-brand bg-brand-wash text-brand"
+                      : "border-line bg-tile text-ink-mid hover:border-ink-faint",
+                  )}
+                >
+                  {REVIEW_TAGS[tag]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       <Field label="What should others know?" optional>
-        {(p) => <textarea {...p} className="field !min-h-24" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Were they on time? Is the work neat? Would you book again?" />}
+        {(p) => <textarea {...p} className="field !min-h-24" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Were they on time? Careful with your space? Would you book again?" />}
       </Field>
+      {showTags && (
+        <div>
+          {!showPhotoUpload ? (
+            <button
+              type="button"
+              onClick={() => setShowPhotoUpload(true)}
+              className="text-xs font-bold text-brand underline underline-offset-4"
+            >
+              + Add a photo of the finished work (optional)
+            </button>
+          ) : (
+            <div>
+              <p className="mb-2 text-xs font-bold text-ink-soft">Finished work photos (up to 2 · kept on your booking record)</p>
+              <PhotoPicker value={photos} onChange={setPhotos} max={2} label="Add photo" />
+            </div>
+          )}
+        </div>
+      )}
       <Button type="submit" className="self-start">
         Post review
       </Button>
@@ -174,7 +236,15 @@ export function DisputeDialog({ open, onClose, onSubmit, amount, workerName, ini
         }}
       >
         <p className="rounded-[var(--radius-tile)] bg-kiln-wash p-3 text-[0.9375rem]">
-          The <span className="figure font-bold">{money(amount)}</span> stays frozen. {workerName} can't receive it and you can't be refunded until our team decides. They'll look at your photos and {workerName}'s side.
+          {reason === "no_show" ? (
+            <>
+              <strong>100% No-Show Protection:</strong> Your <span className="figure font-bold">{money(amount)}</span> is frozen right away. If {workerName} didn&apos;t arrive within 60 mins of the agreed window (no check-in PIN entered), Siesie refunds you in full.
+            </>
+          ) : (
+            <>
+              The <span className="figure font-bold">{money(amount)}</span> stays frozen. {workerName} can&apos;t receive it and you can&apos;t be refunded until our team decides. They&apos;ll look at your photos and {workerName}&apos;s side.
+            </>
+          )}
         </p>
         <fieldset>
           <legend className="mb-2 font-bold">What went wrong?</legend>

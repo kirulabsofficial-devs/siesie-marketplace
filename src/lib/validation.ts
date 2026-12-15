@@ -4,7 +4,15 @@ import { isValidCoords } from "./geo";
 import { isValidGhanaMobile } from "../payments/paystack";
 
 /** Stand-in numbers stored while an ID check runs or when an admin verifies manually: never a real document number. */
-const ID_PLACEHOLDERS = new Set(["DIDITKYC", "DIDITVERIFIEDID", "PERSONAKYC", "PERSONAVERIFIEDID", "ADMINVERIFIEDID"]);
+const ID_PLACEHOLDERS = new Set([
+  "DIDITKYC",
+  "DIDITVERIFIEDID",
+  "PERSONAKYC",
+  "PERSONAVERIFIEDID",
+  "ADMINVERIFIEDID",
+  "NIASLIPTEAMCHECK",
+  "TEAMVIDEOCHECK",
+]);
 
 export function normalizePhone(raw?: string | null): string {
   const digits = (raw ?? "").replace(/\D/g, "");
@@ -20,6 +28,14 @@ export function normalizeGhanaCard(raw?: string | null): string {
     .replace(/[–—−]/g, "-")
     .replace(/\s+/g, "")
     .replace(/^GHA-?(\d{9})-?(\d)$/, "GHA-$1-$2");
+}
+
+export function normalizeAltDocumentNumber(raw?: string | null): string {
+  return (raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[–—−]/g, "-")
+    .replace(/\s+/g, "");
 }
 
 export function normalizeDocNumber(raw?: string | null): string {

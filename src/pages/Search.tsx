@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { CrosshairIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
+import { CrosshairIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, SealCheckIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import type { ServiceId } from "../data/types";
 import { AREAS, BRAND, SERVICES, SERVICE_IDS } from "../config";
 import { findCustomer, updateCustomerLocation, useDb, workerStats } from "../data/store";
@@ -9,6 +9,7 @@ import { Button, Dialog, FilterChip } from "../components/ui";
 import { ProCard } from "../components/ProCard";
 import { areaCoords, clearLocation, detectLocation, setManualLocation, useGeoState, workerCoversLocation, workerDistanceKm } from "../lib/geo";
 import { useTitle } from "../lib/hooks";
+import { isCertifiedPro } from "../lib/verification";
 import { ServiceRail } from "../components/ServiceRail";
 import { TrustedProsStrip } from "../components/HomeCare";
 import { pluralWorker, SearchMatch } from "../components/SearchMatch";
@@ -33,6 +34,8 @@ export function Search() {
   const service = requestedService && SERVICE_IDS.includes(requestedService) ? requestedService : null;
   const area = params.get("area") ?? "";
   const query = params.get("q") ?? "";
+  const certifiedOnly = params.get("tier") === "certified";
+  const hasCertifiedPros = useDb((d) => d.workers.some((w) => w.verification === "verified" && isCertifiedPro(w)));
   // What the words ask for: "leaking pipes" is a plumbing job. A service the customer picked always wins.
   const reading = useMemo(() => readQuery(query), [query]);
   const matched = service ?? reading.service;
@@ -81,6 +84,7 @@ export function Search() {
   const todayDay = new Date().getDay();
   const results = useDb(d => {
     const eligible = d.workers.filter(w => w.verification === "verified")
+      .filter(w => !certifiedOnly || isCertifiedPro(w))
       .filter(w => !service || w.services.includes(service))
       .filter(w => !area || workerCoversLocation(w, area, location?.area === area ? location : null));
     const list = rankWorkers(eligible, reading, service).map(({ worker: w, score, service: fit, tier, mentions }) => {
@@ -117,7 +121,7 @@ export function Search() {
     const timer = window.setTimeout(() => logSearch({ query, service: matched, area: place, results: results.length }), 1200);
     return () => window.clearTimeout(timer);
   }, [query, service, matched, place, results.length]);
-  const activeFilterCount = Number(Boolean(area)) + Number(Boolean(query)) + Number(Boolean(service));
+  const activeFilterCount = Number(Boolean(area)) + Number(Boolean(query)) + Number(Boolean(service)) + Number(certifiedOnly);
   const stuck = useScrolled(180);
   // No one serves this neighbourhood yet: drop the area filter but keep sorting by distance from it.
   const showNearby = () => {
@@ -133,7 +137,7 @@ export function Search() {
         <div>
           <p className="sf-eyebrow">Local expertise. Personal care.</p>
           <h1>{service ? `${SERVICES[service].label}, taken care of.` : "Find your helping hand."}</h1>
-          <p>{area ? `Verified professionals serving ${area}.` : location ? `Verified professionals near ${location.area}.` : "Skilled, Ghana Card–verified professionals for the place you call home. Compare, choose and book with confidence."}</p>
+          <p>{area ? `Verified professionals serving ${area}.` : location ? `Verified professionals near ${location.area}.` : "Skilled, ID-verified professionals for your home and business. MoMo escrow protected."}</p>
         </div>
         <Link to={`/map${area ? `?area=${encodeURIComponent(area)}` : ""}`} className="discovery-map-link"><MapTrifoldIcon size={18} aria-hidden />Map view</Link>
       </div>
@@ -158,6 +162,18 @@ export function Search() {
         </button>
         {area && <button className="discovery-chip" onClick={() => handleSelectArea("")} aria-label={`Remove area filter ${area}`}><MapPinIcon size={15} aria-hidden />{area}<XIcon size={15} aria-hidden /></button>}
         {!area && location && <button className="discovery-chip" onClick={() => clearLocation()} aria-label={`Clear detected location ${location.area}`}><MapPinIcon size={15} aria-hidden />{location.area}<XIcon size={15} aria-hidden /></button>}
+        {(hasCertifiedPros || certifiedOnly) && (
+          <button
+            type="button"
+            className={cn("discovery-chip", certifiedOnly && "is-brand")}
+            aria-pressed={certifiedOnly}
+            onClick={() => setParam("tier", certifiedOnly ? null : "certified")}
+          >
+            <SealCheckIcon size={15} aria-hidden />
+            Certified / Commercial
+            {certifiedOnly && <XIcon size={14} aria-hidden />}
+          </button>
+        )}
       </div>
       {geoError && <p role="status" className="mt-3 rounded-xl bg-kiln-wash px-4 py-3 text-sm font-semibold text-kiln-deep">{geoError}</p>}
       <SearchMatch className="mt-4" reading={reading} chosen={service} count={results.length} area={place}

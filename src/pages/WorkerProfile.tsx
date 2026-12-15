@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, ClockIcon, ImagesIcon, MapPinIcon, ReceiptIcon, SealCheckIcon, ShieldCheckIcon, StarIcon, ToolboxIcon, type Icon as PhosphorIcon, type IconWeight } from "@phosphor-icons/react";
-import { BRAND, SERVICES, WEEKDAYS } from "../config";
+import { BRAND, CREDENTIAL_KINDS, REVIEW_TAGS, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
-import { Avatar, EmptyState, IconButton, Segmented, Stars, Tile } from "../components/ui";
+import { Avatar, EmptyState, Gallery, IconButton, Segmented, Stars, Tile } from "../components/ui";
 import { FavoriteButton, ShareProAndReferralCard } from "../components/HomeCare";
 import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
 import { PortfolioGallery } from "../components/Lightbox";
@@ -15,16 +15,16 @@ import { date, firstName, money } from "../lib/format";
 import { cn } from "../lib/cn";
 import { useTitle } from "../lib/hooks";
 import { titleFrom } from "../lib/serviceSearch";
-import type { ServiceId } from "../data/types";
+import type { Photo, ReviewTag, ServiceId } from "../data/types";
 import { useReveal } from "../lib/motion";
-import { LIVE_BACKEND } from "../data/runtime";
+import { isCertifiedPro, verificationBadgeLabel, verifiedCredentials } from "../lib/verification";
 import { NotFound } from "./NotFound";
 
-/** What every booking includes. The inspection promise only applies where escrow is switched on. */
+/** What every booking includes. */
 const PROMISES: { icon: PhosphorIcon; label: string; weight?: IconWeight }[] = [
+  { icon: ShieldCheckIcon, label: "MoMo escrow · 48h to inspect" },
   { icon: ToolboxIcon, label: "Brings professional tools" },
   { icon: CheckIcon, label: "Site cleaned afterwards", weight: "bold" },
-  ...(LIVE_BACKEND ? [] : [{ icon: ShieldCheckIcon, label: "48h to inspect the work" }]),
 ];
 
 export function WorkerProfile() {
@@ -33,12 +33,56 @@ export function WorkerProfile() {
   const navigate = useNavigate();
   const worker = useDb((d) => findWorker(d, id));
   const stats = useDb((d) => workerStats(d, id));
-  const reviews = useDb((d) =>
-    d.jobs
+  const reviews = useDb((d) => {
+    const fromJobs: Array<{
+      id: string;
+      rating: number;
+      text: string;
+      tags: ReviewTag[];
+      photos: Photo[];
+      at: string;
+      reviewerName: string;
+      meta: string;
+    }> = d.jobs
       .filter((j) => j.workerId === id && j.customerReview)
-      .sort((a, b) => b.customerReview!.at.localeCompare(a.customerReview!.at))
-      .map((j) => ({ job: j, customer: findCustomer(d, j.customerId)! })),
-  );
+      .map((j) => {
+        const c = findCustomer(d, j.customerId);
+        return {
+          id: j.id,
+          rating: j.customerReview!.rating,
+          text: j.customerReview!.text,
+          tags: j.customerReview!.tags ?? [],
+          photos: j.customerReview!.photos ?? [],
+          at: j.customerReview!.at,
+          reviewerName: c ? firstName(c.name) : "Verified customer",
+          meta: [j.area, j.title].filter(Boolean).join(" · "),
+        };
+      });
+    const seen = new Set(fromJobs.map((r) => `${r.at}|${r.rating}|${r.text}`));
+    const fromPublic = (d.reviews ?? [])
+      .filter((r) => r.workerId === id && !seen.has(`${r.at}|${r.rating}|${r.text ?? ""}`))
+      .map((r, i) => ({
+        id: `pub-${i}-${r.at}`,
+        rating: r.rating,
+        text: r.text ?? "",
+        tags: r.tags ?? [],
+        photos: [] as Photo[],
+        at: r.at,
+        reviewerName: r.name || "Verified customer",
+        meta: r.service && SERVICES[r.service] ? SERVICES[r.service].label : "Verified booking",
+      }));
+    return [...fromJobs, ...fromPublic].sort((a, b) => b.at.localeCompare(a.at));
+  });
+  const tagCounts = Object.entries(
+    reviews.reduce<Partial<Record<ReviewTag, number>>>((acc, r) => {
+      for (const tag of r.tags) acc[tag] = (acc[tag] ?? 0) + 1;
+      return acc;
+    }, {}),
+  )
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, 4) as Array<[ReviewTag, number]>;
+  const certs = verifiedCredentials(worker);
+  const certified = isCertifiedPro(worker);
   const isCustomer = useDb((d) => d.session?.role === "customer");
   const { location } = useGeoState();
   const distanceText = worker && location ? formatDistance(workerDistanceKm(worker, location)) : "";
@@ -93,7 +137,8 @@ export function WorkerProfile() {
             <Avatar name={worker.name} id={worker.id} src={worker.avatar} size="xl" className="profile-avatar" />
             <div className="min-w-0">
               <p className="profile-badges">
-                <span className="profile-verified"><SealCheckIcon size={15} aria-hidden /> Ghana Card verified</span>
+                <span className="profile-verified"><SealCheckIcon size={15} aria-hidden /> {verificationBadgeLabel(worker)}</span>
+                {certified && <span className="profile-verified"><ShieldCheckIcon size={15} aria-hidden /> Certified / Commercial</span>}
                 {worker.availableNow && <span className="profile-available"><span aria-hidden /> Available now</span>}
               </p>
               <h1>{worker.name}</h1>
@@ -116,6 +161,23 @@ export function WorkerProfile() {
                 <li key={label}><Icon size={16} weight={weight} aria-hidden />{label}</li>
               ))}
             </ul>
+            {certs.length > 0 && (
+              <div className="mt-4 border-t border-line pt-4">
+                <p className="eyebrow text-ink-soft">Verified credentials</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {certs.map((c) => (
+                    <li
+                      key={c.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-celadon/35 bg-celadon-wash/70 px-3 py-1 text-xs font-bold text-celadon-deep"
+                      title={c.issuer ? `${CREDENTIAL_KINDS[c.kind]?.label ?? c.kind} · ${c.issuer}` : CREDENTIAL_KINDS[c.kind]?.label}
+                    >
+                      <SealCheckIcon size={14} weight="fill" aria-hidden />
+                      {c.title}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <MessageLink peerId={worker.id} className="mt-5 lg:hidden">{`Message ${fn}`}</MessageLink>
           </Tile>
 
@@ -189,20 +251,41 @@ export function WorkerProfile() {
               </div>
               {stats.rating !== null && <span className="profile-score"><StarIcon size={18} weight="fill" aria-hidden /><strong className="figure">{stats.rating.toFixed(1)}</strong><span>· {stats.reviews} {stats.reviews === 1 ? "review" : "reviews"}</span></span>}
             </div>
+            {tagCounts.length > 0 && (
+              <div className="mb-4 flex flex-wrap gap-1.5" aria-label="Customer highlights">
+                {tagCounts.map(([tag, count]) => (
+                  <span key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-tile px-3 py-1 text-xs font-bold text-ink-mid">
+                    <CheckIcon size={12} weight="bold" className="text-celadon-deep" aria-hidden />
+                    {REVIEW_TAGS[tag]}
+                    <span className="text-ink-faint">({count})</span>
+                  </span>
+                ))}
+              </div>
+            )}
             {reviews.length === 0 ? (
               <EmptyState icon={<StarIcon size={32} weight="duotone" />} title="No reviews yet" body={`${fn} is newly verified on Siesie. Reviews appear here after completed bookings.`} />
             ) : (
               <ul className="profile-reviews">
-                {reviews.map(({ job, customer }) => (
-                  <li key={job.id}>
+                {reviews.map((rev) => (
+                  <li key={rev.id}>
                     <div className="flex items-center justify-between gap-3">
-                      <Stars value={job.customerReview!.rating} />
-                      <time className="text-sm text-ink-faint" dateTime={job.customerReview!.at}>{date(job.customerReview!.at, true)}</time>
+                      <Stars value={rev.rating} />
+                      <time className="text-sm text-ink-faint" dateTime={rev.at}>{date(rev.at, true)}</time>
                     </div>
-                    {job.customerReview!.text && <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-ink-mid">“{job.customerReview!.text}”</p>}
+                    {rev.tags.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {rev.tags.map((t) => (
+                          <span key={t} className="rounded-full bg-grout px-2.5 py-0.5 text-xs font-semibold text-ink-mid">
+                            {REVIEW_TAGS[t]}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {rev.text && <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-ink-mid">“{rev.text}”</p>}
+                    {rev.photos.length > 0 && <Gallery photos={rev.photos} className="mt-3" />}
                     <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
-                      <Avatar name={customer.name} size="sm" className="!size-7 !text-[11px]" />
-                      {firstName(customer.name)}, {job.area} · {job.title}
+                      <Avatar name={rev.reviewerName} size="sm" className="!size-7 !text-[11px]" />
+                      {rev.reviewerName}{rev.meta ? ` · ${rev.meta}` : ""}
                     </p>
                   </li>
                 ))}
@@ -224,8 +307,9 @@ export function WorkerProfile() {
             <button type="button" onClick={requestQuote} className="profile-cta">Request a quote <ArrowRightIcon size={18} aria-hidden /></button>
             <MessageLink peerId={worker.id} className="mt-2 w-full">{`Message ${fn}`}</MessageLink>
             <ul className="profile-quote-notes">
-              <li><SealCheckIcon size={16} aria-hidden />Ghana Card checked by Siesie</li>
-              <li><ReceiptIcon size={16} aria-hidden />You agree the quote before paying</li>
+              <li><SealCheckIcon size={16} aria-hidden />{verificationBadgeLabel(worker)} by Siesie</li>
+              <li><ShieldCheckIcon size={16} aria-hidden />MoMo &amp; card held in escrow until you approve</li>
+              <li><ReceiptIcon size={16} aria-hidden />100% refund if your pro doesn't show</li>
               <li><ChatCircleIcon size={16} aria-hidden />Scope, date and quote kept together</li>
             </ul>
           </div>

@@ -5,16 +5,20 @@
  */
 import { useSyncExternalStore } from "react";
 import type {
+  CredentialKind,
   Customer,
   Db,
   DisputeReason,
   EscrowState,
+  IdentityDocKind,
   Job,
   JobEvent,
   Notice,
   Payment,
   Photo,
+  ProCredential,
   RecurringSchedule,
+  ReviewTag,
   Role,
   ServiceId,
   Settings,
@@ -42,7 +46,8 @@ import {
   workerCoversLocation,
   workerMapCoords,
 } from "../lib/geo";
-import { normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
+import { normalizeAltDocumentNumber, normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
+import { identityDocLabel, verificationTierOf } from "../lib/verification";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
 import { checkLiveSignup, emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
@@ -1169,8 +1174,28 @@ export function recordPayment(jobId: string, payment: Omit<Payment, "paidAt">) {
     }
     job.payment = { ...payment, paidAt: now() };
     job.status = "in_progress";
+    job.arrivalPin = job.arrivalPin ?? String(1000 + Math.floor(Math.random() * 9000));
     log(job, "customer", `Paid ${money(payment.amount)}. Funds held by platform`);
     notify(d, job.workerId, `Payment secured for “${job.title}”. You can start the job.`, jobId);
+  });
+}
+
+/** POST /jobs/:id/check-in — worker confirms on-site arrival with the customer's 4-digit PIN. */
+export function checkInJob(jobId: string, pin: string) {
+  const cleanPin = pin.replace(/\D/g, "").slice(0, 4);
+  if (cleanPin.length !== 4) throw new ActionError("Enter the 4-digit arrival PIN from the customer.");
+  if (LIVE_BACKEND) return remoteAction("check_in", { jobId, pin: cleanPin });
+  commit((d) => {
+    const job = mustJob(d, jobId);
+    jobActor(d, job, "worker");
+    guard(job, ["in_progress"], "check in");
+    if (job.checkedInAt) return;
+    if (!job.arrivalPin || cleanPin !== job.arrivalPin) {
+      throw new ActionError("That 4-digit arrival PIN does not match. Ask the customer for the PIN on their booking screen.");
+    }
+    job.checkedInAt = now();
+    log(job, "worker", "Worker checked in on site with arrival PIN");
+    notify(d, job.customerId, `Your pro checked in on site for “${job.title}”.`, jobId);
   });
 }
 
@@ -1208,14 +1233,37 @@ export function openDispute(jobId: string, reason: DisputeReason, details: strin
 }
 
 /** POST /jobs/:id/reviews */
-export function leaveReview(jobId: string, by: "customer" | "worker", rating: number, text: string) {
-  if (LIVE_BACKEND) return remoteAction("review", { jobId, by, rating, text });
+export function leaveReview(
+  jobId: string,
+  by: "customer" | "worker",
+  rating: number,
+  text: string,
+  options?: { tags?: ReviewTag[]; photos?: Photo[] },
+) {
+  const tags = options?.tags?.length ? [...new Set(options.tags)] : undefined;
+  const photos = options?.photos?.length ? options.photos.slice(0, 2) : undefined;
+  if (LIVE_BACKEND) {
+    return remoteAction("review", {
+      jobId,
+      by,
+      rating,
+      text,
+      ...(tags ? { tags } : {}),
+      ...(photos ? { photos } : {}),
+    });
+  }
   commit((d) => {
     const job = mustJob(d, jobId);
     jobActor(d, job, by);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new ActionError("Choose a rating from 1 to 5.");
     guard(job, ["confirmed", "closed"], "leave a review");
-    const review = { rating, text: text.trim(), at: now() };
+    const review = {
+      rating,
+      text: text.trim(),
+      ...(tags ? { tags } : {}),
+      ...(photos ? { photos } : {}),
+      at: now(),
+    };
     if (by === "customer") {
       if (job.customerReview) throw new ActionError("You've already reviewed this job.");
       job.customerReview = review;
@@ -1574,19 +1622,35 @@ export function reviewVerification(
   workerId: string,
   approve: boolean,
   note: string,
-  options?: { ghanaCardNumber?: string },
+  options?: { ghanaCardNumber?: string; docKind?: IdentityDocKind; documentNumber?: string; documentType?: string },
 ) {
   const cleanNote = note.trim();
-  const normalizedCard = options?.ghanaCardNumber?.trim() ? normalizeGhanaCard(options.ghanaCardNumber) : "";
-  if (normalizedCard && !/^GHA-\d{9}-\d$/.test(normalizedCard)) {
-    throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  const docKind = options?.docKind;
+  const rawNumber = (options?.documentNumber ?? options?.ghanaCardNumber ?? "").trim();
+  let normalizedNumber = "";
+  if (rawNumber) {
+    if (!docKind || docKind === "ghana_card") {
+      normalizedNumber = normalizeGhanaCard(rawNumber);
+      if (!/^GHA-\d{9}-\d$/.test(normalizedNumber)) {
+        throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+      }
+    } else if (docKind === "nia_slip") {
+      normalizedNumber = rawNumber.toUpperCase().slice(0, 30);
+    } else {
+      normalizedNumber = normalizeAltDocumentNumber(rawNumber);
+      if (!/^[A-Z0-9/-]{5,24}$/.test(normalizedNumber)) {
+        throw new ActionError("Enter a valid document number (5–24 letters or numbers).");
+      }
+    }
   }
   if (LIVE_BACKEND) {
     return remoteAction("verify_worker", {
       workerId,
       approve,
       note: cleanNote,
-      ...(normalizedCard ? { ghanaCardNumber: normalizedCard } : {}),
+      ...(docKind ? { docKind } : {}),
+      ...(options?.documentType ? { documentType: options.documentType } : {}),
+      ...(normalizedNumber ? { documentNumber: normalizedNumber, ...(docKind === "ghana_card" || !docKind ? { ghanaCardNumber: normalizedNumber } : {}) } : {}),
     });
   }
   commit((d) => {
@@ -1595,11 +1659,12 @@ export function reviewVerification(
     if (!w) throw new ActionError("Worker not found.");
     if (approve) {
       if (w.verification === "verified") throw new ActionError("This worker is already verified.");
-      const docKey = normalizeDocNumber(normalizedCard || w.ghanaCard?.number);
+      const resolvedKind = docKind ?? w.ghanaCard?.docKind ?? "ghana_card";
+      const docKey = normalizeDocNumber(normalizedNumber || w.ghanaCard?.number);
       if (docKey && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docKey)) {
         throw new ActionError("This Ghana Card or ID number is already registered to another account.");
       }
-      const hasPhotos = Boolean(w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie);
+      const hasPhotos = Boolean((w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie) || (resolvedKind === "nia_slip" && w.ghanaCard?.selfie));
       const providerPassed =
         (w.ghanaCard?.provider === "persona" || w.ghanaCard?.provider === "didit") &&
         /^(approved|completed|passed)$/i.test(w.ghanaCard?.personaStatus ?? w.ghanaCard?.diditStatus ?? "");
@@ -1609,17 +1674,23 @@ export function reviewVerification(
         throw new ActionError("Add a short note (at least 10 characters) explaining how you verified this worker.");
       }
       const verifiedAt = now();
+      const docLabel =
+        options?.documentType ||
+        w.ghanaCard?.documentType ||
+        (resolvedKind === "ghana_card" && isOverride && !normalizedNumber ? "Admin manual check" : identityDocLabel(resolvedKind));
       w.ghanaCard = {
         ...(w.ghanaCard ?? { number: "Admin Verified ID", submittedAt: verifiedAt }),
         provider: providerPassed ? w.ghanaCard!.provider : "manual",
-        number: normalizedCard || w.ghanaCard?.number || "Admin Verified ID",
-        documentType: w.ghanaCard?.documentType || "Admin manual check",
+        docKind: resolvedKind,
+        number: normalizedNumber || w.ghanaCard?.number || (resolvedKind === "nia_slip" ? "NIA Slip / Team Check" : "Admin Verified ID"),
+        documentType: docLabel,
         submittedAt: w.ghanaCard?.submittedAt ?? verifiedAt,
         verifiedAt,
         verifiedByAdminId: d.session?.userId,
-        ...(isOverride ? { manualOverride: true } : {}),
+        manualOverride: isOverride ? true : undefined,
       };
       w.verification = "verified";
+      w.verificationTier = verificationTierOf(w);
       w.verificationNote = cleanNote || "Verified by a Siesie admin.";
       notify(d, workerId, "You're verified. Your profile is now visible to customers.");
     } else {
@@ -1632,25 +1703,145 @@ export function reviewVerification(
   });
 }
 
-export async function resubmitVerification(workerId: string, ghanaCardNumber: string, documents?: { frontPhoto?: string; selfie?: string }) {
-  const normalizedCard = normalizeGhanaCard(ghanaCardNumber);
-  if (!/^GHA-\d{9}-\d$/.test(normalizedCard)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+export async function resubmitVerification(
+  workerId: string,
+  documentNumber: string,
+  documents?: {
+    docKind?: IdentityDocKind;
+    frontPhoto?: string;
+    selfie?: string;
+    momoNameConfirmed?: boolean;
+    guarantorName?: string;
+    guarantorPhone?: string;
+  },
+) {
+  const docKind: IdentityDocKind = documents?.docKind ?? "ghana_card";
+  let normalizedNumber = "";
+  if (docKind === "ghana_card") {
+    normalizedNumber = normalizeGhanaCard(documentNumber);
+    if (!/^GHA-\d{9}-\d$/.test(normalizedNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+  } else if (docKind === "nia_slip") {
+    normalizedNumber = documentNumber.trim().toUpperCase().slice(0, 30) || "NIA Slip / Team Check";
+    if (!documents?.momoNameConfirmed) {
+      throw new ActionError("Confirm that your payout Mobile Money account is registered in your own legal name.");
+    }
+    if (!documents?.selfie) throw new ActionError("Add a clear selfie so our team can verify you.");
+  } else {
+    normalizedNumber = normalizeAltDocumentNumber(documentNumber);
+    if (!/^[A-Z0-9/-]{5,24}$/.test(normalizedNumber)) {
+      throw new ActionError("Enter a valid document number (5–24 letters or numbers).");
+    }
+    if (docKind === "voter_id" && !documents?.momoNameConfirmed) {
+      throw new ActionError("Confirm that your payout Mobile Money account is registered in your own legal name.");
+    }
+  }
+  const guarantorPhone = documents?.guarantorPhone?.trim() ? normalizePhone(documents.guarantorPhone) : undefined;
+  if (guarantorPhone && !/^0[235]\d{8}$/.test(guarantorPhone)) {
+    throw new ActionError("Enter a valid Ghana mobile number for your guarantor.");
+  }
+  const guarantorName = documents?.guarantorName?.trim().slice(0, 100) || undefined;
+
   if (LIVE_BACKEND) {
-    const check = await checkLiveSignup({ ghanaCardNumber: normalizedCard });
-    if (!check.ok) throw new ActionError(check.message || "This Ghana Card or ID number is already registered to another account.");
-    return remoteAction("resubmit_verification", { workerId, ghanaCardNumber: normalizedCard, ...documents });
+    if (normalizeDocNumber(normalizedNumber)) {
+      const check = await checkLiveSignup({ ghanaCardNumber: normalizedNumber });
+      if (!check.ok) throw new ActionError(check.message || "This Ghana Card or ID number is already registered to another account.");
+    }
+    return remoteAction("resubmit_verification", {
+      workerId,
+      docKind,
+      documentNumber: normalizedNumber,
+      ...(docKind === "ghana_card" ? { ghanaCardNumber: normalizedNumber } : {}),
+      ...(documents?.frontPhoto ? { frontPhoto: documents.frontPhoto } : {}),
+      ...(documents?.selfie ? { selfie: documents.selfie } : {}),
+      ...(documents?.momoNameConfirmed ? { momoNameConfirmed: true } : {}),
+      ...(guarantorName ? { guarantorName } : {}),
+      ...(guarantorPhone ? { guarantorPhone } : {}),
+    });
   }
   commit((d) => {
     requireActor(d, "worker", workerId);
     const w = findWorker(d, workerId)!;
-    if (w.verification !== "rejected" && w.verification !== "not_submitted") throw new ActionError("Only rejected submissions can be resubmitted.");
-    const docNumber = normalizeDocNumber(normalizedCard);
+    if (w.verification !== "rejected" && w.verification !== "not_submitted") throw new ActionError("This submission is already under review.");
+    const docNumber = normalizeDocNumber(normalizedNumber);
     if (docNumber && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docNumber)) {
       throw new ActionError("This Ghana Card or ID number is already registered to another account.");
     }
     w.verification = "pending";
     w.verificationNote = undefined;
-    w.ghanaCard = { ...(w.ghanaCard ?? {}), ...documents, number: normalizedCard, submittedAt: now() };
+    w.ghanaCard = {
+      ...(w.ghanaCard ?? {}),
+      provider: "manual",
+      docKind,
+      documentType: identityDocLabel(docKind),
+      frontPhoto: documents?.frontPhoto,
+      selfie: documents?.selfie,
+      momoNameConfirmed: documents?.momoNameConfirmed,
+      guarantorName,
+      guarantorPhone,
+      manualOverride: undefined,
+      number: normalizedNumber,
+      submittedAt: now(),
+    };
+  });
+}
+
+/** POST /workers/:id/credentials — worker submits a trade license, business registration, or insurance document. */
+export function submitCredential(
+  workerId: string,
+  input: { kind: CredentialKind; title: string; issuer?: string; reference?: string; photo?: string },
+) {
+  const title = input.title.trim();
+  if (title.length < 3) throw new ActionError("Enter the certification or license name.");
+  if (LIVE_BACKEND) {
+    return remoteAction("submit_credential", {
+      workerId,
+      kind: input.kind,
+      title,
+      ...(input.issuer?.trim() ? { issuer: input.issuer.trim() } : {}),
+      ...(input.reference?.trim() ? { reference: input.reference.trim() } : {}),
+      ...(input.photo ? { photo: input.photo } : {}),
+    });
+  }
+  commit((d) => {
+    requireActor(d, "worker", workerId);
+    const w = findWorker(d, workerId)!;
+    const list = w.credentials ?? [];
+    if (list.length >= 6) throw new ActionError("You can list up to 6 credentials.");
+    const cred: ProCredential = {
+      id: uid("cred"),
+      kind: input.kind,
+      title,
+      ...(input.issuer?.trim() ? { issuer: input.issuer.trim() } : {}),
+      ...(input.reference?.trim() ? { reference: input.reference.trim() } : {}),
+      ...(input.photo ? { photo: input.photo } : {}),
+      status: "pending",
+      submittedAt: now(),
+    };
+    w.credentials = [cred, ...list];
+  });
+}
+
+/** POST /admin/workers/:id/credentials — admin verifies or declines a submitted worker credential. */
+export function reviewCredential(workerId: string, credentialId: string, approve: boolean, note = "") {
+  const cleanNote = note.trim();
+  if (!approve && cleanNote.length < 5) throw new ActionError("Add a short note explaining why this credential was declined.");
+  if (LIVE_BACKEND) {
+    return remoteAction("review_credential", { workerId, credentialId, approve, note: cleanNote });
+  }
+  commit((d) => {
+    requireActor(d, "admin");
+    const w = findWorker(d, workerId);
+    if (!w) throw new ActionError("Worker not found.");
+    const cred = (w.credentials ?? []).find((c) => c.id === credentialId);
+    if (!cred) throw new ActionError("Credential not found.");
+    cred.status = approve ? "verified" : "rejected";
+    cred.verifiedAt = approve ? now() : undefined;
+    cred.note = cleanNote || undefined;
+    notify(
+      d,
+      workerId,
+      approve ? `Your credential “${cred.title}” is now verified on your profile.` : `Your credential “${cred.title}” wasn't verified: ${cleanNote}`,
+    );
   });
 }
 

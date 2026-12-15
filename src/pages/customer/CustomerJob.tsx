@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, CheckIcon, PhoneIcon } from "@phosphor-icons/react";
-import { BRAND, DISPUTE_REASONS } from "../../config";
+import { ArrowLeftIcon, CheckCircleIcon, CheckIcon, KeyIcon, PhoneIcon } from "@phosphor-icons/react";
+import { BRAND, DISPUTE_REASONS, REVIEW_TAGS } from "../../config";
+import type { DisputeReason } from "../../data/types";
 import { cancelRequest, confirmCompletion, findCustomer, findJob, findWorker, leaveReview, openDispute, recordPayment, refreshSession, useDb, workerStats } from "../../data/store";
+import { verificationBadgeLabel } from "../../lib/verification";
 import { JobMoneyTrack } from "../../components/MoneyTrack";
 import { DisputeDialog, JobDetails, Receipt, ReviewForm, Timeline } from "../../components/JobParts";
 import { FastQuoteBackupPanel, PostJobRetentionCard, RecurringScheduleCard } from "../../components/HomeCare";
@@ -29,6 +31,7 @@ export function CustomerJob() {
   const settings = useDb((d) => d.settings);
   const [paying, setPaying] = useState(false);
   const [disputing, setDisputing] = useState(false);
+  const [disputePreset, setDisputePreset] = useState<{ reason?: DisputeReason; details?: string }>({});
   const [confirming, setConfirming] = useState(false);
   const returning = usePaymentReturn(job?.status);
   useTitle(`${job?.title ?? "Job"} · ${BRAND.name}`);
@@ -88,7 +91,9 @@ export function CustomerJob() {
               Decline this price
             </Button>
           </div>
-          <p className="mt-3 text-sm text-ink-soft">Paying confirms the booking. {w} is paid only after you confirm the job is done.</p>
+          <p className="mt-3 text-sm text-ink-soft">
+            Held in MoMo or card escrow. {w} is paid only after you inspect and approve the work — 100% refund if {w} doesn&apos;t show up.
+          </p>
         </ActionPanel>
       );
       break;
@@ -107,12 +112,55 @@ export function CustomerJob() {
       panel = (
         <ActionPanel title={`${w} is doing the job`}>
           <p>
-            {w} can see your payment is secured. When {w} marks the job complete, you'll see an update here and have {settings.confirmWindowHours} hours to check it.
+            {w} can see your payment is secured in escrow. When {w} marks the job complete, you&apos;ll have {settings.confirmWindowHours} hours to inspect it before funds release.
           </p>
-          <p className="mt-2 text-ink-soft">If {w} doesn't show up or stops before finishing, report it and the money stays frozen.</p>
-          <Button variant="danger" className="mt-4" onClick={() => setDisputing(true)}>
-            Report a problem
-          </Button>
+          {job.checkedInAt ? (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-[var(--radius-tile)] bg-celadon-wash px-3.5 py-2 text-sm font-bold text-celadon-deep">
+              <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden />
+              {w} checked in on site · {dateTime(job.checkedInAt)}
+            </p>
+          ) : job.arrivalPin ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-tile)] border border-brand-edge bg-brand-wash/70 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <KeyIcon className="size-5 shrink-0 text-brand" weight="fill" aria-hidden />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Arrival check-in PIN</p>
+                  <p className="text-xs text-ink-mid">Share this with {w} when they arrive on site.</p>
+                </div>
+              </div>
+              <span className="figure rounded-lg bg-tile px-3 py-1 text-xl font-extrabold tracking-[0.22em] text-ink shadow-xs">
+                {job.arrivalPin}
+              </span>
+            </div>
+          ) : null}
+          <p className="mt-3 text-sm text-ink-soft">
+            If {w} hasn&apos;t arrived within 60 mins of the agreed start window, report a no-show to freeze the money for a 100% refund.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!job.checkedInAt && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setDisputePreset({
+                    reason: "no_show",
+                    details: `${w} did not arrive within 60 minutes of the agreed start time and has not checked in.`,
+                  });
+                  setDisputing(true);
+                }}
+              >
+                Pro didn&apos;t show? (100% refund)
+              </Button>
+            )}
+            <Button
+              variant="danger"
+              onClick={() => {
+                setDisputePreset({});
+                setDisputing(true);
+              }}
+            >
+              Report a problem
+            </Button>
+          </div>
         </ActionPanel>
       );
       break;
@@ -150,7 +198,7 @@ export function CustomerJob() {
       ) : (
         <ActionPanel title={`Rate ${w}`}>
           <p className="mb-4 text-ink-soft">Your review shows on {w}'s profile and helps other customers choose.</p>
-          <ReviewForm who={w} onSubmit={(r, t) => run(() => leaveReview(job.id, "customer", r, t), "Review posted.")} />
+          <ReviewForm who={w} showTags onSubmit={(r, t, meta) => run(() => leaveReview(job.id, "customer", r, t, meta), "Review posted.")} />
         </ActionPanel>
       );
       break;
@@ -190,11 +238,25 @@ export function CustomerJob() {
             </p>
           )}
           {!job.customerReview && r?.outcome !== "refund" ? (
-            <ReviewForm who={w} onSubmit={(rt, t) => run(() => leaveReview(job.id, "customer", rt, t), "Review posted.")} />
+            <ReviewForm who={w} showTags onSubmit={(rt, t, meta) => run(() => leaveReview(job.id, "customer", rt, t, meta), "Review posted.")} />
           ) : job.customerReview ? (
-            <p className="text-ink-soft">
-              You rated {w} {job.customerReview.rating} out of 5{job.customerReview.text ? `: “${job.customerReview.text}”` : "."}
-            </p>
+            <div>
+              <p className="text-ink-soft">
+                You rated {w} {job.customerReview.rating} out of 5{job.customerReview.text ? `: “${job.customerReview.text}”` : "."}
+              </p>
+              {job.customerReview.tags && job.customerReview.tags.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {job.customerReview.tags.map((t) => (
+                    <span key={t} className="rounded-full bg-grout px-2.5 py-0.5 text-xs font-semibold text-ink-mid">
+                      {REVIEW_TAGS[t]}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {job.customerReview.photos && job.customerReview.photos.length > 0 && (
+                <Gallery photos={job.customerReview.photos} className="mt-3" />
+              )}
+            </div>
           ) : null}
         </ActionPanel>
       );
@@ -244,7 +306,7 @@ export function CustomerJob() {
                   {worker.name}
                 </Link>
                 <div>
-                  <VerifiedBadge status={worker.verification} />
+                  <VerifiedBadge status={worker.verification} label={verificationBadgeLabel(worker)} />
                 </div>
                 {stats && <Stars value={stats.rating} count={stats.reviews} />}
               </div>
@@ -280,11 +342,19 @@ export function CustomerJob() {
 
       <DisputeDialog
         open={disputing}
-        onClose={() => setDisputing(false)}
+        onClose={() => {
+          setDisputing(false);
+          setDisputePreset({});
+        }}
         amount={amount}
         workerName={w}
+        initialReason={disputePreset.reason}
+        initialDetails={disputePreset.details}
         onSubmit={async (reason, details, evidence) => {
-          if (await run(() => openDispute(job.id, reason, details, evidence), "Problem reported. The payment is frozen.")) setDisputing(false);
+          if (await run(() => openDispute(job.id, reason, details, evidence), "Problem reported. The payment is frozen.")) {
+            setDisputing(false);
+            setDisputePreset({});
+          }
         }}
       />
 

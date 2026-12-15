@@ -408,7 +408,7 @@ export function statusLabel(status: JobStatus) {
   return STATUS[status].label;
 }
 
-export function VerifiedBadge({ status, compact, variant = "id" }: { status: VerificationStatus; compact?: boolean; variant?: "id" | "top_rated" }) {
+export function VerifiedBadge({ status, compact, variant = "id", label }: { status: VerificationStatus; compact?: boolean; variant?: "id" | "top_rated"; label?: string }) {
   if (status !== "verified") return null;
 
   if (variant === "top_rated") {
@@ -420,13 +420,14 @@ export function VerifiedBadge({ status, compact, variant = "id" }: { status: Ver
     );
   }
 
+  const text = label || "Verified";
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full border border-celadon/30 bg-celadon-wash px-2.5 py-1 text-xs font-bold text-celadon-deep"
-      title="Ghana Card checked by our team"
+      title={`${text} by Siesie`}
     >
       <SealCheckIcon className="size-3.5" aria-hidden />
-      {compact ? <span className="sr-only">Verified</span> : "Verified"}
+      {compact ? <span className="sr-only">{text}</span> : text}
     </span>
   );
 }
