@@ -37,7 +37,7 @@ export function SiteFooter({
   if (compact) {
     return (
       <footer className={cn("app-footer", className)}>
-        <p>© {new Date().getFullYear()} {BRAND.name} · Accra, Tema and Kumasi</p>
+        <p>© {new Date().getFullYear()} {BRAND.name}™ · Dekiru Company Limited (Kirulabs)</p>
         <nav aria-label="Footer">
           <a href={`https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp support</a>
           <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>
@@ -119,7 +119,7 @@ export function SiteFooter({
         </div>
 
         <div className="footer-inner footer-copyright">
-          <p>© {new Date().getFullYear()} {BRAND.name}.{!LIVE_BACKEND && " Payments protected by Paystack."}</p>
+          <p>© {new Date().getFullYear()} {BRAND.name}™ · Dekiru Company Limited (Kirulabs).{!LIVE_BACKEND && " Payments protected by Paystack."}</p>
           <div>
             <Link to="/terms">Terms of Service</Link>
             <Link to="/privacy">Privacy Policy</Link>

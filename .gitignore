@@ -23,3 +23,6 @@ Siesie-screens.zip
 
 # Launch video output (includes third-party music)
 brag-output/
+
+# Private trademark & common-law first-use evidence vault (keep personal receipts out of git)
+brand-evidence/

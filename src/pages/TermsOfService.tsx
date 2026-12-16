@@ -147,7 +147,7 @@ export function TermsOfService() {
             <div className="mt-4 space-y-4">
               <h3 className="font-bold text-ink">Our intellectual property</h3>
               <p>
-                We are the owner or the licensee of all intellectual property rights in our Services, including all source code, databases, functionality, software, website designs, audio, video, text, photographs, and graphics in the Services (collectively, the &apos;Content&apos;), as well as the trademarks, service marks, and logos contained therein (the &apos;Marks&apos;).
+                We are the owner or the licensee of all intellectual property rights in our Services, including all source code, databases, functionality, software, website designs, audio, video, text, photographs, and graphics in the Services (collectively, the &apos;Content&apos;), as well as the trademarks, service marks, and logos contained therein (the &apos;Marks&apos;). Without limitation, the Marks include the wordmark <strong>Siesie™</strong>, the Siesie emblem and kente brand marks, the domain <strong>siesie.app</strong>, and the taglines <em>&ldquo;Your home. Sorted.&rdquo;</em> and <em>&ldquo;Siesie. Your services, made simple.&rdquo;</em>, all owned by <strong>Dekiru Company Limited (d/b/a Kirulabs)</strong>.
               </p>
               <p>
                 Our Content and Marks are protected by copyright and trademark laws (and various other intellectual property rights and unfair competition laws) and treaties around the world.
