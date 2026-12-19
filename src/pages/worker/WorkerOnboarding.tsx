@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { CameraIcon, CrosshairIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { AREAS, BANKS, CREDENTIAL_KINDS, MOMO_NETWORKS, SERVICE_IDS, SERVICES } from "../../config";
-import { KenteBand } from "../../components/Kente";
 import { toThumb } from "../../components/PhotoPicker";
 import { ProCard } from "../../components/ProCard";
 import { ServiceIcon } from "../../components/ServiceRail";
-import { Button, Field } from "../../components/ui";
+import { Answers, StepScreen, Switch, useStepFlow } from "../../components/StepFlow";
+import { Field } from "../../components/ui";
 import { LIVE_BACKEND } from "../../data/runtime";
 import type { WorkerProfileInput } from "../../data/store";
 import type { CredentialKind, MomoNetwork, ServiceId, Worker } from "../../data/types";
@@ -20,7 +20,6 @@ import {
 import { readAsTyped } from "../../lib/serviceSearch";
 import { PERSONA_SIMULATED } from "../../lib/verification";
 import { isPartnerCode, normalizeWorkerReferralCode } from "../../lib/workerReferrals";
-import "../../styles/onboarding.css";
 
 const ASK: Record<StepId, { title: string; lead: ReactNode }> = {
   you: { title: "What should we call you?", lead: "Use the name on your ID. Customers see your name; they get your number only after they pay for a job." },
@@ -45,10 +44,7 @@ const ID_NOTE = !LIVE_BACKEND
 type Set = (patch: Partial<Draft>) => void;
 interface StepProps { draft: Draft; set: Set; errors: StepErrors }
 
-/**
- * Worker sign-up, one question per screen. The step is in the address, so the phone's own
- * Back button goes back one question, and the draft stays on the device until it is sent.
- */
+/** Worker sign-up, one question per screen. The draft stays on the device until it is sent. */
 export function WorkerOnboarding({ owner, name, phone, referralCode, status, onFinish }: {
   /** Whose draft this is. */
   owner: string;
@@ -59,9 +55,6 @@ export function WorkerOnboarding({ owner, name, phone, referralCode, status, onF
   status: string;
   onFinish: (profile: WorkerProfileInput, certificates: Certificate[]) => Promise<unknown>;
 }) {
-  const [params, setParams] = useSearchParams();
-  const { state } = useLocation();
-  const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(() => {
     const saved = loadDraft(owner);
     return emptyDraft({ ...saved, name: saved.name || name, phone: saved.phone || phone, referralCode: referralCode || saved.referralCode || "" });
@@ -74,28 +67,10 @@ export function WorkerOnboarding({ owner, name, phone, referralCode, status, onF
   const [problem, setProblem] = useState("");
 
   const steps = STEPS.filter((s) => s !== "you" || askYou);
-  // Nobody can open a step from the address, or come back to one, with earlier questions unanswered.
-  const firstOpen = steps.findIndex((s) => !stepReady(s, draft));
-  const asked = steps.indexOf(params.get("step") as StepId);
-  const index = asked < 0 ? firstOpen : Math.min(asked, firstOpen);
-  const step = steps[index];
-  const editing = params.get("edit") === "1" && step !== "review";
+  const flow = useStepFlow(steps, (s) => stepReady(s, draft));
+  const { step } = flow;
 
-  // Which way the next screen slides in.
-  const [shown, setShown] = useState({ index, dir: 0 });
-  if (shown.index !== index) setShown({ index, dir: index > shown.index ? 1 : -1 });
-
-  const form = useRef<HTMLFormElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    setErrors({});
-    setProblem("");
-    if (first.current) { first.current = false; return; }
-    window.scrollTo(0, 0);
-    heading.current?.focus({ preventScroll: true });
-  }, [step]);
-  useEffect(() => { form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [errors]);
+  useEffect(() => { setErrors({}); setProblem(""); }, [step]);
   // Not while it sends: once the profile is saved the draft is cleared, and must stay cleared.
   useEffect(() => { if (!sending) saveDraft(owner, draft, certificates.length > 0); }, [owner, draft, certificates, sending]);
 
@@ -103,16 +78,6 @@ export function WorkerOnboarding({ owner, name, phone, referralCode, status, onF
     setDraft((d) => ({ ...d, ...patch }));
     if (Object.keys(errors).length) setErrors({});
   };
-  function go(to: StepId, edit = false, replace = false) {
-    const next = new URLSearchParams(params);
-    next.set("step", to);
-    if (edit) next.set("edit", "1"); else next.delete("edit");
-    setParams(next, { replace, state: { inFlow: true } });
-  }
-  function back() {
-    if ((state as { inFlow?: boolean } | null)?.inFlow) navigate(-1);
-    else go(editing ? "review" : steps[index - 1], false, true);
-  }
   async function next(event: FormEvent) {
     event.preventDefault();
     if (sending) return;
@@ -120,7 +85,7 @@ export function WorkerOnboarding({ owner, name, phone, referralCode, status, onF
     if (Object.keys(found).length) { setErrors(found); return; }
     if (step !== "review") {
       setDraft((d) => ({ ...d, done: d.done.includes(step) ? d.done : [...d.done, step], photosGone: step === "certificates" ? false : d.photosGone }));
-      if (editing) back(); else go(steps[index + 1]);
+      flow.advance();
       return;
     }
     setSending(true);
@@ -133,38 +98,20 @@ export function WorkerOnboarding({ owner, name, phone, referralCode, status, onF
   const skip = step === "certificates" && !certificates.length;
   const props: StepProps = { draft, set, errors };
   return (
-    <>
-      <div className="ob-progress" role="progressbar" aria-label="Sign-up" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={`Step ${index + 1} of ${steps.length}`}>
-        <span style={{ clipPath: `inset(0 ${100 - ((index + 1) / steps.length) * 100}% 0 0)` }}><KenteBand className="ob-kente" /></span>
-      </div>
-      <div className={cn("ob", step === "review" && "is-review")}>
-        <form ref={form} className="ob-form" onSubmit={next} noValidate aria-busy={sending || undefined}>
-          <div key={step} className="ob-step" style={{ "--ob-dir": shown.dir } as React.CSSProperties}>
-            <p className="ob-count">Step {index + 1} of {steps.length}</p>
-            <h1 ref={heading} tabIndex={-1}>{ASK[step].title}</h1>
-            <p className="ob-lead">{ASK[step].lead}</p>
-            <div className="ob-body">
-              {step === "you" && <You {...props} />}
-              {step === "work" && <Work {...props} />}
-              {step === "area" && <Area {...props} />}
-              {step === "experience" && <Experience {...props} />}
-              {step === "price" && <Price {...props} />}
-              {step === "certificates" && <Certificates draft={draft} value={certificates} onChange={setCertificates} />}
-              {step === "payout" && <Payout {...props} />}
-              {step === "review" && <Review draft={draft} set={set} certificates={certificates} edit={(s) => { if (s === "you") setAskYou(true); go(s, true); }} />}
-            </div>
-            {problem && <p className="ob-problem" role="alert">{problem}</p>}
-          </div>
-          <div className="ob-actions">
-            {index > 0 && <Button type="button" variant="secondary" size="lg" disabled={sending} onClick={back}>Back</Button>}
-            <Button type="submit" size="lg" variant={skip ? "secondary" : "primary"} busy={sending} className="ob-next">
-              {sending ? status || "Saving…" : step === "review" ? (LIVE_BACKEND ? "Continue to ID check" : "Finish") : editing ? "Save" : skip ? "Skip for now" : "Next"}
-            </Button>
-          </div>
-        </form>
-        <Preview draft={draft} />
-      </div>
-    </>
+    <StepScreen
+      flow={flow} label="Sign-up" title={ASK[step].title} lead={ASK[step].lead} errors={errors} problem={problem} sending={sending} final={step === "review"} onSubmit={next} quietNext={skip}
+      next={sending ? status || "Saving…" : step === "review" ? (LIVE_BACKEND ? "Continue to ID check" : "Finish") : flow.editing ? "Save" : skip ? "Skip for now" : "Next"}
+      aside={<Preview draft={draft} />}
+    >
+      {step === "you" && <You {...props} />}
+      {step === "work" && <Work {...props} />}
+      {step === "area" && <Area {...props} />}
+      {step === "experience" && <Experience {...props} />}
+      {step === "price" && <Price {...props} />}
+      {step === "certificates" && <Certificates draft={draft} value={certificates} onChange={setCertificates} />}
+      {step === "payout" && <Payout {...props} />}
+      {step === "review" && <Review draft={draft} set={set} certificates={certificates} edit={(s) => { if (s === "you") setAskYou(true); flow.go(s, true); }} />}
+    </StepScreen>
   );
 }
 
@@ -353,26 +300,12 @@ function Review({ draft, set, certificates, edit }: { draft: Draft; set: Set; ce
     ["payout", "Paid to", <>{payout.type === "momo" ? MOMO_NETWORKS[payout.network].label : payout.bank}, {payout.type === "momo" ? formatPhone(payout.number) : payout.number}<br />{payout.name}</>],
   ];
   return <>
-    <dl className="ob-review">
-      {rows.map(([id, term, detail]) => (
-        <div key={id}><dt>{term}</dt><dd>{detail}</dd><button type="button" onClick={() => edit(id)}>Edit<span className="sr-only"> {term.toLowerCase()}</span></button></div>
-      ))}
-    </dl>
+    <Answers rows={rows} edit={edit} />
     {asking
       ? <Field label="Invite code" optional hint={isPartnerCode(normalizeWorkerReferralCode(draft.referralCode)) ? "From a Siesie Partner Manager. Joining is free: nobody should ask you for money." : "From another Siesie worker or a Partner Manager."}>{(p) => <input {...p} className="field figure max-w-xs uppercase" maxLength={20} autoCapitalize="characters" value={draft.referralCode} onChange={(e) => set({ referralCode: e.target.value.toUpperCase() })} />}</Field>
       : <button type="button" className="ob-link" onClick={() => setAsking(true)}>I have an invite code</button>}
     <p className="ob-quiet">{ID_NOTE} By continuing you agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
   </>;
-}
-
-/** Two choices side by side, one of them always on. */
-function Switch<T extends string>({ label, name, value, options, onChange }: { label: string; name: string; value: T; options: [T, string][]; onChange: (next: T) => void }) {
-  return (
-    <fieldset className="ob-switch">
-      <legend className="sr-only">{label}</legend>
-      {options.map(([id, text]) => <label key={id}><input type="radio" name={name} className="sr-only" checked={value === id} onChange={() => onChange(id)} /><span>{text}</span></label>)}
-    </fieldset>
-  );
 }
 
 /** The card customers will see in search, filling in with each answer. Beside the questions on a wide screen, under the summary on a phone. */

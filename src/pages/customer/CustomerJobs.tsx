@@ -27,7 +27,7 @@ export function CustomerJobs() {
   const geo = useGeoState();
   const currentArea = customer?.area || geo.location?.area || AREAS[0];
   const jobs = useDb((d) => d.jobs.filter((j) => j.customerId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-  const workerName = useDb((d) => (id: string) => findWorker(d, id)?.name ?? "Your pro");
+  const workerName = useDb((d) => (id: string) => findWorker(d, id)?.name ?? "Your worker");
 
   const needsYou = jobs.filter((j) => j.status === "quoted" || j.status === "completed" || (j.status === "confirmed" && !j.customerReview) || (j.status === "closed" && !j.customerReview && j.dispute?.resolution?.outcome !== "refund"));
   const counts = Object.fromEntries(TABS.map((t) => [t.id, jobs.filter((j) => t.statuses.includes(j.status)).length]));

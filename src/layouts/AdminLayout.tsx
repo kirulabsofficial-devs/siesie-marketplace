@@ -67,7 +67,7 @@ export function AdminLayout() {
       items: [
         { to: "/admin/signups", label: "Sign-ups", icon: UserPlusIcon },
         { to: "/admin/bookings", label: "Bookings", icon: CalendarCheckIcon },
-        { to: "/admin/professionals", label: "Professionals", icon: HardHatIcon },
+        { to: "/admin/professionals", label: "Workers", icon: HardHatIcon },
         { to: "/admin/customers", label: "Customers", icon: UsersIcon },
         { to: "/admin/transactions", label: "Escrow & payments", icon: ReceiptIcon },
       ],

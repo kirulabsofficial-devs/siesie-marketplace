@@ -137,18 +137,18 @@ export function Search() {
         <div>
           <p className="sf-eyebrow">Local expertise. Personal care.</p>
           <h1>{service ? `${SERVICES[service].label}, taken care of.` : "Find your helping hand."}</h1>
-          <p>{area ? `Verified professionals serving ${area}.` : location ? `Verified professionals near ${location.area}.` : "Skilled, ID-verified professionals for your home and business. MoMo escrow protected."}</p>
+          <p>{area ? `Verified workers serving ${area}.` : location ? `Verified workers near ${location.area}.` : "Skilled, ID-verified workers for your home and business. MoMo escrow protected."}</p>
         </div>
         <Link to={`/map${area ? `?area=${encodeURIComponent(area)}` : ""}`} className="discovery-map-link"><MapTrifoldIcon size={18} aria-hidden />Map view</Link>
       </div>
       <div className={cn("discovery-controls", stuck && "is-stuck")}>
         <SearchCombobox
-          id="search-input" className="discovery-search-wrap" label="Describe the job, or search a service, professional or neighbourhood"
+          id="search-input" className="discovery-search-wrap" label="Describe the job, or search a service, worker or neighbourhood"
           value={searchInput} onChange={setSearchInput} area={place} placeholder="What needs doing? e.g. leaking pipe"
           onSearch={(text) => runSearch(text)} onService={(s, text) => runSearch(text, s)}
           field={(input) => (
             <form role="search" className="discovery-search" onSubmit={e => { e.preventDefault(); runSearch(searchInput); }}>
-              <MagnifyingGlassIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Describe the job, or search a service, professional or neighbourhood</label>{input}
+              <MagnifyingGlassIcon size={19} aria-hidden /><label htmlFor="search-input" className="sr-only">Describe the job, or search a service, worker or neighbourhood</label>{input}
               {searchInput && <button type="button" aria-label="Clear search" onClick={() => { setSearchInput(""); setParam("q", null); }}><XIcon size={18} aria-hidden /></button>}
               <button type="submit" className="search-submit">Search</button>
             </form>
@@ -181,14 +181,14 @@ export function Search() {
         onClear={() => { setSearchInput(""); const next = new URLSearchParams(params); next.delete("q"); next.delete("service"); next.delete("sort"); setParams(next, { replace: true }); }} />
       {!query && <TrustedProsStrip service={service} />}
       <ServiceRail matched={matched} />
-      <section aria-label="Professional search results">
-        <div className="discovery-results-bar"><h2 aria-live="polite">{results.length} {results.length === 1 ? "professional" : "professionals"} found</h2><label htmlFor="sort-results">Sort by<select id="sort-results" value={sort} onChange={e => setParam("sort", e.target.value)}>{sorts.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label></div>
+      <section aria-label="Worker search results">
+        <div className="discovery-results-bar"><h2 aria-live="polite">{results.length} {results.length === 1 ? "worker" : "workers"} found</h2><label htmlFor="sort-results">Sort by<select id="sort-results" value={sort} onChange={e => setParam("sort", e.target.value)}>{sorts.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label></div>
         {results.length
           ? <div className="pro-grid">{results.map(({ w, stats, distanceKm, fit }) => <ProCard key={w.id} worker={w} rating={stats.rating} reviews={stats.reviews} distanceKm={distanceKm} service={fit ?? service} need={reading.service || service ? query : ""} />)}</div>
           : <SearchRecovery reading={reading} query={query} service={service} area={area}
             onService={(s) => setParam("service", s)} onNearby={showNearby} onReset={resetAll} onTry={(text) => runSearch(text)} />}
       </section>
-      <Dialog open={filterModalOpen} onClose={() => setFilterModalOpen(false)} title="Filter and sort"><div className="flex flex-col gap-5 pt-1"><div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="filter-area" className="text-sm font-bold text-ink">Neighbourhood or city</label><button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand hover:underline"><CrosshairIcon size={15} aria-hidden />{geoStatus === "locating" ? "Finding you…" : "Use my location"}</button></div><select id="filter-area" className="field" value={area} onChange={e => handleSelectArea(e.target.value)}><option value="">All areas (Accra, Tema and Kumasi)</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select></div><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Service</legend><select className="field" aria-label="Service" value={service ?? ""} onChange={e => setParam("service", e.target.value || null)}><option value="">Any service</option>{SERVICE_IDS.map(s => <option key={s} value={s}>{SERVICES[s].label}</option>)}</select></fieldset><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Sort results by</legend><div className="flex flex-wrap gap-2">{sorts.map(s => <FilterChip key={s.id} active={sort === s.id} onClick={() => setParam("sort", s.id)}>{s.label}</FilterChip>)}</div></fieldset><div className="flex flex-wrap gap-2 border-t border-line pt-4"><Button variant="secondary" onClick={resetAll}>Clear all</Button><Button className="flex-1" onClick={() => setFilterModalOpen(false)}>Show {results.length} {results.length === 1 ? "pro" : "pros"}</Button></div></div></Dialog>
+      <Dialog open={filterModalOpen} onClose={() => setFilterModalOpen(false)} title="Filter and sort"><div className="flex flex-col gap-5 pt-1"><div><div className="mb-2 flex items-center justify-between gap-2"><label htmlFor="filter-area" className="text-sm font-bold text-ink">Neighbourhood or city</label><button type="button" onClick={handleUseMyLocation} disabled={geoStatus === "locating"} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand hover:underline"><CrosshairIcon size={15} aria-hidden />{geoStatus === "locating" ? "Finding you…" : "Use my location"}</button></div><select id="filter-area" className="field" value={area} onChange={e => handleSelectArea(e.target.value)}><option value="">All areas (Accra, Tema and Kumasi)</option>{AREAS.map(a => <option key={a} value={a}>{a}</option>)}</select></div><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Service</legend><select className="field" aria-label="Service" value={service ?? ""} onChange={e => setParam("service", e.target.value || null)}><option value="">Any service</option>{SERVICE_IDS.map(s => <option key={s} value={s}>{SERVICES[s].label}</option>)}</select></fieldset><fieldset><legend className="mb-2 block text-sm font-bold text-ink">Sort results by</legend><div className="flex flex-wrap gap-2">{sorts.map(s => <FilterChip key={s.id} active={sort === s.id} onClick={() => setParam("sort", s.id)}>{s.label}</FilterChip>)}</div></fieldset><div className="flex flex-wrap gap-2 border-t border-line pt-4"><Button variant="secondary" onClick={resetAll}>Clear all</Button><Button className="flex-1" onClick={() => setFilterModalOpen(false)}>Show {results.length} {results.length === 1 ? "worker" : "workers"}</Button></div></div></Dialog>
     </div>
   );
 }
@@ -208,11 +208,11 @@ function SearchRecovery({ reading, query, service, area, onService, onNearby, on
     return fits.find((s) => d.workers.some((w) => w.verification === "verified" && w.services.includes(s))) ?? null;
   });
   const anyForTrade = useDb((d) => !matched || d.workers.some((w) => w.verification === "verified" && w.services.includes(matched)));
-  const who = matched ? pluralWorker(matched) : "pros";
+  const who = matched ? pluralWorker(matched) : "workers";
   const title = area ? `No ${who} in ${area} yet.`
     : matched && !anyForTrade ? `No ${who} on Siesie yet.`
-      : query ? `Nothing matches “${query}” yet.` : "No professionals match these filters.";
-  const body = area ? "Pros from neighbouring areas often travel. See who works closest to you."
+      : query ? `Nothing matches “${query}” yet.` : "No workers match these filters.";
+  const body = area ? "Workers from neighbouring areas often travel. See who works closest to you."
     : matched && !anyForTrade ? "We're adding them now. Searches like yours show us where they're needed most."
       : "Describe the problem in your own words, or try one of these.";
   return (

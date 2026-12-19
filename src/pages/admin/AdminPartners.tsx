@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { HandCoinsIcon, HandshakeIcon, HardHatIcon, TrayIcon } from "@phosphor-icons/react";
-import { Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, Field, PageHeader, Tile } from "../../components/ui";
+import { HandCoinsIcon, HandshakeIcon, HardHatIcon, TrayIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, Field, LinkButton, PageHeader, Tile } from "../../components/ui";
 import { useAction } from "../../components/Toast";
 import { approvePartner, declinePartner, partnerOverview, payPartner, savePartnerSettings, updatePartner, useRemote, type PartnerApplication, type PartnerBonusTerms, type PartnerOverview, type PartnerRow } from "../../data/partners";
-import { ago, commissionOn, date, money, moneyShort, phone as formatPhone, round2 } from "../../lib/format";
+import { ago, commissionOn, date, firstName, money, moneyShort, phone as formatPhone, round2 } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
+import { whatsAppChat } from "../../lib/partnerApplication";
 import { siesieKeeps } from "../../lib/partnerBonus";
 import { Metrics } from "./shared";
 import "../../styles/partner.css";
@@ -62,12 +63,14 @@ function Application({ item, terms, reload }: { item: PartnerApplication; terms:
   const run = useAction();
   const [asking, setAsking] = useState<"approve" | "decline" | null>(null);
   const [reason, setReason] = useState("");
+  const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
+  const certified = !!item.registrationNo;
   async function answer(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     const ok = asking === "approve"
-      ? await run(() => approvePartner(item.id), `${item.businessName} is now a Partner Manager. Their link is on its way by email and text.`)
+      ? await run(() => approvePartner(item.id, verified), `${item.businessName} is now a Partner Manager. Their link is on its way by email and text.`)
       : await run(() => declinePartner(item.id, reason), `Declined. We've told ${item.name} why.`);
     setBusy(false);
     if (ok) { setAsking(null); await reload(); }
@@ -80,12 +83,15 @@ function Application({ item, terms, reload }: { item: PartnerApplication; terms:
         <DefinitionRow term="Contact">{item.name}</DefinitionRow>
         <DefinitionRow term="Phone"><a className="figure text-brand underline underline-offset-2" href={`tel:${item.phone}`}>{formatPhone(item.phone)}</a></DefinitionRow>
         <DefinitionRow term="Email"><a className="break-all text-brand underline underline-offset-2" href={`mailto:${item.email}`}>{item.email}</a></DefinitionRow>
-        <DefinitionRow term="TIN or registration number"><span className="figure">{item.registrationNo}</span></DefinitionRow>
+        {certified
+          ? <DefinitionRow term="TIN or registration number"><span className="figure">{item.registrationNo}</span></DefinitionRow>
+          : <DefinitionRow term="Business certificate">None. Verify on WhatsApp.</DefinitionRow>}
         {item.workersKnown !== undefined && <DefinitionRow term="Skilled workers they know">{item.workersKnown}</DefinitionRow>}
       </dl>
       {item.note && <p className="mt-3 rounded-[var(--radius-tile)] bg-tile-dim p-3 text-[0.9375rem] text-ink-mid">{item.note}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
         <Button onClick={() => setAsking("approve")}>Approve</Button>
+        <LinkButton variant="secondary" target="_blank" rel="noopener noreferrer" to={whatsAppChat(item.phone, `Hello ${firstName(item.name)}, this is Siesie. Thank you for applying to be a Partner Manager. We'd like to verify you here on WhatsApp. Is now a good time?`)}><WhatsappLogoIcon size={20} aria-hidden />WhatsApp</LinkButton>
         <Button variant="danger" onClick={() => setAsking("decline")}>Decline</Button>
       </div>
       <Dialog open={!!asking} onClose={() => { if (!busy) setAsking(null); }} title={asking === "decline" ? `Decline ${item.businessName}?` : `Approve ${item.businessName}?`}>
@@ -93,13 +99,16 @@ function Application({ item, terms, reload }: { item: PartnerApplication; terms:
           {asking === "approve" ? (
             <>
               <p>They start on {terms.sharePct}% of our commission{terms.bonusAmount > 0 && <>, plus {moneyShort(terms.bonusAmount)} once for each worker who finishes {moneyShort(terms.bonusAfter)} of jobs</>}. Their partner link goes to them by email and text. They can create a Siesie account even while Siesie is in waitlist mode.</p>
-              <p className="rounded-[var(--radius-tile)] bg-grout p-3 text-sm text-ink-mid">Before you approve: call them, check the business registration number, and confirm the office.</p>
+              <p className="rounded-[var(--radius-tile)] bg-grout p-3 text-sm text-ink-mid">{certified
+                ? "Before you approve: call or WhatsApp them, check the business registration number, and confirm the office."
+                : "They have no business certificate. Before you approve, video call them on WhatsApp and ask to see their Ghana Card and their shop or office."}</p>
+              {!certified && <div className="pm-checks"><label><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /><span>I have verified {item.name} on WhatsApp.</span></label></div>}
             </>
           ) : (
             <Field label="Reason" hint="We send this to the applicant.">{(p) => <textarea {...p} className="field !min-h-24" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" busy={busy} variant={asking === "decline" ? "danger" : "primary"} disabled={asking === "decline" && reason.trim().length < 10}>{asking === "decline" ? "Decline application" : "Approve partner"}</Button>
+            <Button type="submit" busy={busy} variant={asking === "decline" ? "danger" : "primary"} disabled={asking === "decline" ? reason.trim().length < 10 : !certified && !verified}>{asking === "decline" ? "Decline application" : "Approve partner"}</Button>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setAsking(null)}>Cancel</Button>
           </div>
         </form>

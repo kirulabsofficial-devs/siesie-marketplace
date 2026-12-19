@@ -22,7 +22,7 @@ try {
   const role = async (name) => {
     if (await page.getByRole('button', { name: 'Switch view' }).isVisible()) await page.getByRole('button', { name: 'Switch view' }).click();
     await page.getByRole('button', { name: `View prototype as ${name}`, exact: true }).click();
-    await page.waitForURL(base + ({ customer: '/jobs', pro: '/work', admin: '/admin' })[name]);
+    await page.waitForURL(base + ({ customer: '/jobs', worker: '/work', admin: '/admin' })[name]);
   };
   await visit('/');
   const results = await page.evaluate(`(${await readFile('tests/store_contract.js', 'utf8')})()`);
@@ -53,6 +53,8 @@ try {
   const asks = (title) => page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
   await page.getByLabel('Full name', { exact: true }).fill('QA Sample Worker');
   await page.getByLabel('Phone number', { exact: true }).fill('0249876540');
+  await next(); await asks('What work do you do?');
+  await page.goBack(); await page.getByLabel('Full name', { exact: true }).waitFor(); // the first address had no step in it
   await next(); await asks('What work do you do?');
   await page.getByRole('checkbox', { name: 'Cleaning', exact: true }).check();
   await next(); await asks('Where do you work?');
@@ -95,7 +97,7 @@ try {
   await page.getByRole('heading', { name: 'QA Sample Worker', exact: true }).waitFor();
   console.log('PASS Worker registration, Persona ID check, admin dashboard sign-ups & verification journey');
 
-  await role('pro'); await visit('/work/profile');
+  await role('worker'); await visit('/work/profile');
   await page.getByLabel('About your work').fill('Updated tiling profile with bathroom and kitchen installation experience.');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.reload();
@@ -107,9 +109,9 @@ try {
   await visit('/');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Map', exact: true }).click();
   await page.waitForURL(base + '/map');
-  await page.getByRole('heading', { name: 'Nearby professionals map', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Nearby workers map', exact: true }).waitFor();
 
-  const mapSection = page.getByRole('region', { name: 'Interactive nearby professionals map' });
+  const mapSection = page.getByRole('region', { name: 'Interactive nearby workers map' });
   await mapSection.waitFor({ state: 'visible' });
   assert.equal(await mapSection.getByLabel('Search radius').inputValue(), '2', 'Default discovery radius must be 2 km');
 
@@ -137,13 +139,13 @@ try {
   // Empty state when no matching professionals are within 2 km
   await page.locator('#map-search-input').fill('welder');
   await mapSection.locator('button[data-worker-marker="w_yaw"]').waitFor({ state: 'detached' });
-  await mapSection.getByText('No available professionals within 2 km').waitFor({ state: 'visible' });
+  await mapSection.getByText('No available workers within 2 km').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Clear map search' }).click();
   await mapSection.locator('button[data-worker-marker="w_kwame"]').waitFor({ state: 'visible' });
 
   // Tapping a worker marker opens the compact worker details card and initiates booking
   await mapSection.locator('button[data-worker-marker="w_kwame"]').click();
-  const workerDialog = mapSection.getByRole('dialog', { name: /Selected professional: Kwame Asante/ });
+  const workerDialog = mapSection.getByRole('dialog', { name: /Selected worker: Kwame Asante/ });
   await workerDialog.waitFor({ state: 'visible' });
   await workerDialog.getByRole('button', { name: 'Request service' }).click();
   await page.waitForURL(/\/book\/w_kwame\?service=tiling/);
@@ -158,7 +160,7 @@ try {
   await suggestions.getByRole('option', { name: /Leaking pipes/ }).waitFor();
   await need.fill('overgrown edges');
   await suggestions.getByRole('option', { name: /^Gardening and landscaping/ }).waitFor();
-  assert.ok(await suggestions.getByRole('group', { name: 'Verified pros' }).getByRole('option').count() >= 1, 'Verified pros are suggested');
+  assert.ok(await suggestions.getByRole('group', { name: 'Verified workers' }).getByRole('option').count() >= 1, 'Verified workers are suggested');
   await need.press('ArrowDown');
   assert.equal(await need.getAttribute('aria-activedescendant'), 'home-need-suggestions-0');
   await need.press('Enter');
@@ -182,12 +184,12 @@ try {
   await role('admin');
   await visit('/admin/insights');
   const demand = page.locator('#searches');
-  await demand.getByRole('heading', { name: 'Where more pros are needed' }).waitFor();
-  assert.ok(await demand.getByRole('list', { name: 'Searches with no pros' }).getByText('skimming', { exact: true }).isVisible(), 'The empty search shows where pros are needed');
+  await demand.getByRole('heading', { name: 'Where more workers are needed' }).waitFor();
+  assert.ok(await demand.getByRole('list', { name: 'Searches with no workers' }).getByText('skimming', { exact: true }).isVisible(), 'The empty search shows where workers are needed');
   console.log('PASS Search suggestions by keyboard, the context line, recovery from no results, the phone sheet, and search demand for admins');
 
   const routes = {
-    pro: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
+    worker: ['/work', '/work/jobs', '/work/jobs/SS-10482', '/work/earnings', '/work/profile'],
     admin: ['/admin', '/admin/signups', '/admin/verifications', '/admin/payouts', '/admin/disputes', '/admin/disputes/SS-10455', '/admin/transactions', '/admin/settings'],
     customer: ['/', '/search', '/map', '/workers/w_kwame', '/book/w_kwame', '/jobs', '/join', '/login'],
   };

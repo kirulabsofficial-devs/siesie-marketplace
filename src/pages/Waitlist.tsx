@@ -161,7 +161,7 @@ export function Waitlist() {
         <section className="wl-hero" aria-labelledby="wl-title">
           <div className="wl-hero-copy">
             <h1 id="wl-title">Your home, sorted.</h1>
-            <p className="wl-lede">Verified pros in Accra, Tema &amp; Kumasi. Upfront quotes and escrow-protected payments.</p>
+            <p className="wl-lede">Verified workers in Accra, Tema &amp; Kumasi. Upfront quotes and escrow-protected payments.</p>
             <div className="wl-hero-action">
               <button type="button" className="wl-button" onClick={() => goToForm()}>Join the waitlist <ArrowRightIcon size={18} aria-hidden /></button>
               <p className="wl-quiet">Opening soon in Accra, Tema &amp; Kumasi</p>
@@ -181,7 +181,7 @@ export function Waitlist() {
                 <span><strong className="figure">GH₵ 450.00</strong> held by Siesie<small>Released when you confirm the job is done</small></span>
               </div>
             </div>
-            <figcaption className="sr-only">An electrician at work, and an example of a verified pro and a payment held in escrow in Siesie.</figcaption>
+            <figcaption className="sr-only">An electrician at work, and an example of a verified worker and a payment held in escrow in Siesie.</figcaption>
           </figure>
         </section>
 
@@ -196,7 +196,7 @@ export function Waitlist() {
         <section id="standard" className="wl-standard" aria-labelledby="wl-standard-title">
           <h2 id="wl-standard-title" className="wl-h2">The Siesie standard</h2>
           <ol>
-            <li><span className="wl-num">01</span><h3>ID verified</h3><p>Every pro is verified before taking bookings.</p></li>
+            <li><span className="wl-num">01</span><h3>ID verified</h3><p>Every worker is verified before taking bookings.</p></li>
             <li><span className="wl-num">02</span><h3>Upfront GH₵ quotes</h3><p>Agree the scope and price before work starts.</p></li>
             <li><span className="wl-num">03</span><h3>Escrow protection</h3><p>Payment is held safely until the job is done.</p></li>
           </ol>
@@ -205,20 +205,20 @@ export function Waitlist() {
         <section className="wl-audiences" aria-label="Who Siesie is for">
           <div id="for-customers" className="wl-audience">
             <h2 className="wl-h2">For customers</h2>
-            <p>Book verified pros, see clear prices upfront, and release payment only when the work is done.</p>
+            <p>Book verified workers, see clear prices upfront, and release payment only when the work is done.</p>
             <button type="button" className="wl-button" onClick={() => goToForm(setRole, "customer")}>Join as a customer <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
           <div className="wl-audience is-pros" id="for-pros">
-            <h2 className="wl-h2">For service pros</h2>
+            <h2 className="wl-h2">For workers</h2>
             <p>Get local job requests with secured payments sent straight to your MoMo or bank.</p>
-            <button type="button" className="wl-button is-light" onClick={() => goToForm(setRole, "provider")}>Join as a service pro <ArrowRightIcon size={18} aria-hidden /></button>
+            <button type="button" className="wl-button is-light" onClick={() => goToForm(setRole, "provider")}>Join as a worker <ArrowRightIcon size={18} aria-hidden /></button>
           </div>
         </section>
 
         <section id="join" className="wl-join" aria-labelledby="wl-join-title">
           <div className="wl-join-intro">
             <h2 id="wl-join-title" className="wl-h2">Be first through the door.</h2>
-            <p>Join for early access in your area. Verified pros get invited first.</p>
+            <p>Join for early access in your area. Verified workers get invited first.</p>
             <p className="wl-quiet">Launching area by area across Ghana.</p>
           </div>
           <WaitlistForm role={role} setRole={setRole} partnerCode={partnerCode} />

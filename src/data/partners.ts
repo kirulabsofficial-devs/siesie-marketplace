@@ -17,12 +17,16 @@ import type { MomoNetwork, ServiceId, VerificationStatus } from "./types";
 export interface PartnerBonusTerms { bonusAmount: number; bonusAfter: number }
 export interface PartnerProgramme extends PartnerBonusTerms { open: boolean; sharePct: number; commissionPct: number }
 export interface PartnerApplicationInput {
-  name: string; email: string; phone: string; businessName: string; registrationNo: string;
+  name: string; email: string; phone: string; businessName: string;
+  /** Has a business certificate. Without one, `registrationNo` is ignored and an admin verifies them on WhatsApp. */
+  registered: boolean; registrationNo: string;
   city: "Accra" | "Tema" | "Kumasi" | "Elsewhere"; area: string; workersKnown: string; note: string;
   hasOffice: boolean; hasSmartphone: boolean; freeForWorkers: boolean;
 }
 export interface PartnerApplication {
-  id: string; name: string; email: string; phone: string; businessName: string; registrationNo: string; city: PartnerApplicationInput["city"]; area: string;
+  id: string; name: string; email: string; phone: string; businessName: string;
+  /** Missing when they have no business certificate. */
+  registrationNo?: string; city: PartnerApplicationInput["city"]; area: string;
   workersKnown?: number; note?: string; status: "new" | "approved" | "declined"; decisionNote?: string; createdAt: string; decidedAt?: string;
 }
 export interface PartnerPayout { network: MomoNetwork; number: string; name: string }
@@ -80,7 +84,8 @@ async function admin(action: AdminAction, input: Record<string, unknown>) {
 }
 export type PartnerTerms = PartnerBonusTerms & { sharePct: number };
 export const savePartnerSettings = (settings: PartnerTerms & { open: boolean }) => admin("settings", { ...settings });
-export const approvePartner = (applicationId: string) => admin("approve", { applicationId });
+/** `verifiedOnWhatsApp` is required for an applicant who has no business certificate. */
+export const approvePartner = (applicationId: string, verifiedOnWhatsApp: boolean) => admin("approve", { applicationId, verifiedOnWhatsApp });
 export const declinePartner = (applicationId: string, reason: string) => admin("decline", { applicationId, reason });
 export const updatePartner = (partnerId: string, patch: Partial<PartnerTerms> & { status?: "active" | "paused" }) => admin("update", { partnerId, ...patch });
 export const payPartner = (partnerId: string, amount: number, reference: string) => admin("pay", { partnerId, amount, reference });

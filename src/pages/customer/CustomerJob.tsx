@@ -148,7 +148,7 @@ export function CustomerJob() {
                   setDisputing(true);
                 }}
               >
-                Pro didn&apos;t show? (100% refund)
+                Worker didn&apos;t show? (100% refund)
               </Button>
             )}
             <Button

@@ -19,7 +19,7 @@ const day = (value: string) => new Date(value).toLocaleDateString([], { month: "
 const STAR_WORDS = ["", "Poor", "Not great", "Okay", "Good", "Excellent"];
 const PAID: Job["status"][] = ["in_progress", "completed", "disputed", "confirmed", "closed"];
 const whatsapp = (text: string) => `https://wa.me/${BRAND.supportWhatsApp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
-const firstName = (name?: string) => name?.trim().split(/\s+/)[0] ?? "your pro";
+const firstName = (name?: string) => name?.trim().split(/\s+/)[0] ?? "your worker";
 /** What the assistant learnt, as the dispute form's starting point. */
 const DISPUTE_REASON: Record<IssueCategory, DisputeReason> = { unfinished: "unfinished", quality: "poor_quality", damage: "damage", punctuality: "other", price: "other", conduct: "other", other: "other" };
 
@@ -98,7 +98,7 @@ export function AssistantThreadView({ base }: { base: string }) {
           <div className="chat-thread-empty">
             <SiesieAvatar />
             <p>Hi! I'm Siesie Assistant.</p>
-            <span>When a pro finishes a job, I check in here before the payment is released. You can also ask about a payment or report a problem.</span>
+            <span>When a worker finishes a job, I check in here before the payment is released. You can also ask about a payment or report a problem.</span>
           </div>
         )}
         {thread.messages.map((m, i) => {
@@ -175,8 +175,8 @@ function ActionRow({ actions, job, feedback, onReport }: { actions: AssistantAct
       case "report": return <Button key={i} size="sm" variant="secondary" onClick={onReport}>{a.label}</Button>;
       case "save":
         if (!job) return null;
-        if (saved) return <Link key={i} className="assistant-state is-done" to="/account#trusted-pros"><HeartIcon size={16} weight="fill" aria-hidden />Saved to My Trusted Pros</Link>;
-        return <Button key={i} size="sm" variant="secondary" onClick={() => void run(() => savePro(job.workerId, true), `${w} saved to My Trusted Pros.`)}><HeartIcon size={16} aria-hidden />{a.label}</Button>;
+        if (saved) return <Link key={i} className="assistant-state is-done" to="/account#trusted-pros"><HeartIcon size={16} weight="fill" aria-hidden />Saved to My Trusted Workers</Link>;
+        return <Button key={i} size="sm" variant="secondary" onClick={() => void run(() => savePro(job.workerId, true), `${w} saved to My Trusted Workers.`)}><HeartIcon size={16} aria-hidden />{a.label}</Button>;
       case "release":
         if (!job) return null;
         if (job.status === "completed") return <Button key={i} size="sm" variant={variant} onClick={() => setReleasing(true)}>{a.label}</Button>;
@@ -245,7 +245,7 @@ function QuickReplies({ offered, onBusy, onReport }: { offered: Set<string>; onB
     <div className="assistant-answer">
       <div className="assistant-chips" role="group" aria-label="Suggestions">
         {last && worker && !offered.has(`/workers/${last.workerId}`) && <Link className="assistant-chip" to={`/workers/${last.workerId}`}><ArrowsClockwiseIcon size={16} aria-hidden />Book {firstName(worker.name)} again</Link>}
-        {last && !offered.has(`/search?service=${last.service}`) && <Link className="assistant-chip" to={`/search?service=${last.service}`}><MagnifyingGlassIcon size={16} aria-hidden />Find another {SERVICES[last.service]?.worker.toLowerCase() ?? "pro"}</Link>}
+        {last && !offered.has(`/search?service=${last.service}`) && <Link className="assistant-chip" to={`/search?service=${last.service}`}><MagnifyingGlassIcon size={16} aria-hidden />Find another {SERVICES[last.service]?.worker.toLowerCase() ?? "worker"}</Link>}
         <button type="button" className="assistant-chip" disabled={sending} onClick={() => void send({ ask: "payments" })}><WalletIcon size={16} aria-hidden />Check my escrow status</button>
         <Link className="assistant-chip" to="/account#home-todo"><ListChecksIcon size={16} aria-hidden />My home to-do list</Link>
         {paid.length > 0 && <button type="button" className="assistant-chip" disabled={sending} onClick={onReport}><FlagIcon size={16} aria-hidden />Report an issue</button>}

@@ -25,7 +25,7 @@ const steps = (turns) => turns.map((t) => t.patch.step);
 const closingActions = (turns) => turns.at(-1).messages.at(-1).prompt.actions;
 const claudeSays = (json, stop_reason = 'end_turn') => async () => ({ stop_reason, content: [{ type: 'text', text: typeof json === 'string' ? json : JSON.stringify(json) }] });
 
-test('opens when the pro finishes: names the pro and the booking, and asks for stars', () => {
+test('opens when the worker finishes: names the worker and the booking, and asks for stars', () => {
   const [line] = openingMessages(ctx);
   assert.equal(line.body, 'Hi Ama! 👋 Jerry has finished “Retile the bathroom”. How well did Jerry do the job?');
   assert.equal(line.prompt.kind, 'rating');
@@ -41,7 +41,7 @@ test('a happy customer with the payment held: the default questions, then releas
   assert.equal(turns[4].echo, 'Great communication · Clean finish');
   assert.deepEqual(state.answers, { tidiness: 'spotless', priceClarity: 'clear', rebook: 'yes', tags: ['communication', 'clean'] });
   assert.match(turns.at(-1).messages.at(-1).body, /payment of GH₵ 450\.00 is held by Siesie until you're happy/);
-  assert.deepEqual(closingActions(turns), [{ kind: 'release', label: 'Release payment & post review' }, { kind: 'save', label: 'Save Jerry to My Trusted Pros' }, { kind: 'link', label: 'Book Jerry again', href: '/workers/w1' }]);
+  assert.deepEqual(closingActions(turns), [{ kind: 'release', label: 'Release payment & post review' }, { kind: 'save', label: 'Save Jerry to My Trusted Workers' }, { kind: 'link', label: 'Book Jerry again', href: '/workers/w1' }]);
   assert.equal(turns.some((t) => t.supportCase), false);
 });
 
@@ -97,9 +97,9 @@ test('after release, an unhappy customer whose problem is sorted is asked whethe
   assert.equal(accepted.at(-1).supportCase.summary, 'He was rude to my mother.');
 });
 
-test('"No, match me with someone else" offers another pro for the same service', () => {
+test('"No, match me with someone else" offers another worker for the same service', () => {
   const { turns } = play([{ rating: 5 }, { choice: 'spotless' }, { choice: 'clear' }, { choice: 'no' }, { skip: true }], { ctx: released });
-  assert.deepEqual(closingActions(turns), [{ kind: 'link', label: 'Match me with another pro', href: '/search?service=tiling' }]);
+  assert.deepEqual(closingActions(turns), [{ kind: 'link', label: 'Match me with another worker', href: '/search?service=tiling' }]);
 });
 
 test('an open review: the closing points to the booking instead of the payment', () => {
@@ -165,7 +165,7 @@ test('free text: keyword intents, and template replies that never invent anythin
   assert.equal(intentWithRules('What are your opening hours?'), 'other');
   const inbox = { customerFirst: 'Ama', jobs: [{ id: 'SS-A', title: 'Fix the tap', status: 'confirmed', amount: 300, confirmBy: null, workerFirst: 'Kofi', workerId: 'w2', service: 'plumbing', createdAt: new Date().toISOString() }] };
   assert.deepEqual(replyTo('book_again', inbox)[0].prompt.actions, [{ kind: 'link', label: 'Book Kofi again', href: '/workers/w2' }]);
-  assert.deepEqual(replyTo('find_pro', inbox)[0].prompt.actions, [{ kind: 'link', label: 'Find another pro', href: '/search?service=plumbing' }]);
+  assert.deepEqual(replyTo('find_pro', inbox)[0].prompt.actions, [{ kind: 'link', label: 'Find another worker', href: '/search?service=plumbing' }]);
   assert.deepEqual(replyTo('report_problem', inbox)[0].prompt.actions, [{ kind: 'report', label: 'Report an issue' }]);
   assert.deepEqual(replyTo('other', inbox)[0].prompt.actions, [{ kind: 'support', label: 'Message Siesie support' }]);
   assert.match(replyTo('thanks', inbox)[0].body, /^You're welcome, Ama!/);

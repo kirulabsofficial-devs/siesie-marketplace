@@ -101,7 +101,7 @@ export function Messages() {
             <span className="chat-list-meta"><time dateTime={last?.createdAt || c.createdAt}>{last ? new Date(last.createdAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "New"}</time>{unread > 0 && <span className="chat-unread">{unread}<span className="sr-only"> unread messages</span></span>}</span>
           </Link>;
         })}
-        {!loading && !conversations.length && <div className="chat-list-empty"><ChatCircleIcon size={32} weight="duotone" /><h2>A little hello. A great start.</h2><p>{customer ? "Ask a pro about your project, availability or the details." : "Keep your customers in the loop, from first question to finished job."}</p><button onClick={() => setPicking(true)}>Start a conversation <ArrowUpRightIcon size={16} aria-hidden /></button></div>}
+        {!loading && !conversations.length && <div className="chat-list-empty"><ChatCircleIcon size={32} weight="duotone" /><h2>A little hello. A great start.</h2><p>{customer ? "Ask a worker about your project, availability or the details." : "Keep your customers in the loop, from first question to finished job."}</p><button onClick={() => setPicking(true)}>Start a conversation <ArrowUpRightIcon size={16} aria-hidden /></button></div>}
         {!!conversations.length && !conversations.some((c) => peerFor(c)?.name.toLowerCase().includes(search.toLowerCase())) && <p className="chat-no-results">No conversations match “{search}”.</p>}
       </div>
       <div className="chat-local-note"><span className="prototype-dot" />{connectionError ? "Reconnecting…" : STATIC_PROTOTYPE ? "Demo messages · saved in this browser" : "Private conversation · shared across sessions"}</div>
@@ -113,12 +113,12 @@ export function Messages() {
         <ChatsCircleIcon size={56} weight="duotone" className="chat-welcome-icon" />
         <p className="chat-eyebrow">LET’S TALK ABOUT THE DETAILS</p>
         <h2>{id ? "Conversation unavailable" : <>A conversation away<br />from a job well done.</>}</h2>
-        <p>{id ? "This conversation isn’t available to your account. Choose a conversation or start a new one." : "Questions, plans and progress. Keep everything in one place with your " + (customer ? "pro." : "customer.")}</p>
+        <p>{id ? "This conversation isn’t available to your account. Choose a conversation or start a new one." : "Questions, plans and progress. Keep everything in one place with your " + (customer ? "worker." : "customer.")}</p>
         <button className="message-link" onClick={() => setPicking(true)}><PlusIcon size={17} />New conversation</button>
       </section>}
 
-    <Dialog open={picking} onClose={() => setPicking(false)} title={customer ? "Message a pro" : "Message a customer"}>
-      <p className="mb-4 text-sm text-ink-soft">{customer ? "Find your pro and get the conversation started." : "Choose a customer from your jobs."}</p>
+    <Dialog open={picking} onClose={() => setPicking(false)} title={customer ? "Message a worker" : "Message a customer"}>
+      <p className="mb-4 text-sm text-ink-soft">{customer ? "Find your worker and get the conversation started." : "Choose a customer from your jobs."}</p>
       <label className="chat-search"><MagnifyingGlassIcon size={17} aria-hidden /><input aria-label="Search contacts" placeholder="Search by name" value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} /></label>
       {error && <p role="alert" className="chat-error">{error}</p>}
       <div className="chat-contacts">
@@ -180,7 +180,7 @@ function ConversationView({ conversation, peer, base, customer, userId }: {
   return <section className="chat-thread" aria-label={`Conversation with ${peer.name}`}>
     <header className="chat-thread-header">
       <Link to={base} className="chat-icon-button chat-back" aria-label="Back to messages"><ArrowLeftIcon size={20} /></Link>
-      <Avatar name={peer.name} src={peerPhoto} size="sm" /><div className="chat-peer"><h2>{peer.name}</h2><p>{customer ? "Your service pro" : "Your customer"}</p></div>
+      <Avatar name={peer.name} src={peerPhoto} size="sm" /><div className="chat-peer"><h2>{peer.name}</h2><p>{customer ? "Your worker" : "Your customer"}</p></div>
       {LIVE_BACKEND && <div className="chat-call-buttons" aria-label="Call this person">
         <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "voice")} aria-label={`Voice call ${peer.name}`} title="Voice call"><PhoneIcon size={20} /></button>
         <button className="chat-icon-button" disabled={!!callState.call || callState.busy} onClick={() => void startCall(conversation.id, "video")} aria-label={`Video call ${peer.name}`} title="Video call"><VideoCameraIcon size={21} /></button>

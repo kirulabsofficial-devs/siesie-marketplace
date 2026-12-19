@@ -1,6 +1,6 @@
 # Connect Siesie to Supabase
 
-The live code supports email/password accounts, customer and professional roles, shared bookings and quotes, private messages, read receipts, notifications, professional verification and private image uploads. The customer and pro inboxes also support bidirectional voice/video calls with incoming-call dialogs across the app, accept/decline, mute, camera toggle and hang-up.
+The live code supports email/password accounts, customer and worker roles, shared bookings and quotes, private messages, read receipts, notifications, worker verification and private image uploads. The customer and worker inboxes also support bidirectional voice/video calls with incoming-call dialogs across the app, accept/decline, mute, camera toggle and hang-up.
 
 **Changes on 13 November 2026 that need deploying** (details in [LIVE-RELEASE.md](LIVE-RELEASE.md)): call tokens are again signed only by the `call-ice` function, which now requires its two Agora secrets; two new migrations add rate limits, retention and money checks; the payment functions gained a per-person cooldown. Until `call-ice` is redeployed with `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` set, calls from the new frontend will report "Calling is temporarily unavailable".
 
@@ -25,7 +25,7 @@ In Supabase Authentication:
 - Enable email/password sign-in and email confirmation. Set a password minimum of 10 characters.
 - Set the Site URL to the final HTTPS Vercel URL. Add `https://YOUR_DOMAIN/login**` to allowed redirect URLs; add your exact local development URL only if needed. Both confirmation and password reset return to `/login`.
 - Configure a custom SMTP sender before inviting public users. Supabase's default mail service is limited and does not deliver freely to arbitrary users.
-- Create real customer and professional accounts through the site's login page. Professionals submit their profiles and identity photos before an admin can approve public listing.
+- Create real customer and worker accounts through the site's login page. Workers submit their profiles and identity photos before an admin can approve public listing.
 
 An admin must be granted manually by a trusted project owner. After that person signs up, find their UUID in Authentication and run:
 
@@ -34,7 +34,7 @@ update public.siesie_profiles set role = 'admin'
 where id = 'THE_VERIFIED_ADMIN_USER_UUID' and role = 'customer';
 ```
 
-Account metadata cannot grant admin access. No admin account or password is seeded. Admins can review verification documents and bookings but cannot read private customer–pro chats or call signaling.
+Account metadata cannot grant admin access. No admin account or password is seeded. Admins can review verification documents and bookings but cannot read private customer–worker chats or call signaling.
 
 ## 2. Live frontend on Vercel
 
@@ -90,9 +90,9 @@ The other person's voice is played by Agora's own player and their picture by th
 
 `npm run test:agora` makes a real voice and video call between two browsers through your Agora project, using `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE` from the environment or the ignored `.env`. Run it after changing the secrets or the call code. It simulates Supabase, so it does not check the deployed function, its secrets or `SITE_ORIGINS`; test those with two signed-in devices.
 
-Customers open **Messages**, choose a professional, then tap the phone or camera button. Professionals use the same buttons in their customer conversations. Both participants must be signed in with the site open. Incoming calls show a dialog on any page. This version has no background push notifications, closed-browser ringing, call recording or PSTN/telephone dialing. Browsers may pause background tabs; a visible tab is the reliable path. Permission prompts are shown only when initiating or accepting a call. Decline, hang-up, logout and page exit release camera/microphone tracks. A reload does not resume an answered call on a different device.
+Customers open **Messages**, choose a worker, then tap the phone or camera button. Workers use the same buttons in their customer conversations. Both participants must be signed in with the site open. Incoming calls show a dialog on any page. This version has no background push notifications, closed-browser ringing, call recording or PSTN/telephone dialing. Browsers may pause background tabs; a visible tab is the reliable path. Permission prompts are shown only when initiating or accepting a call. Decline, hang-up, logout and page exit release camera/microphone tracks. A reload does not resume an answered call on a different device.
 
-**On the call screen** the other person is named with their role ("Tiler · Siesie Pro" or "Customer"), a *Ghana Card verified* badge for verified pros, and the booking the call is about ("In-app Siesie call · Linked to booking #SS-…"). A dropped connection shows an amber *Reconnecting…* banner. After a call, the summary offers *Call again* and *Message*; if a call could not start (no microphone permission, no network) it offers *Message instead*, *Try again* and, where Siesie already shares the number (a paid booking), *Call their phone*. Customers and pros can also call from the booking page (*Call [name] in the app*).
+**On the call screen** the other person is named with their role ("Tiler · Siesie Worker" or "Customer"), a *Ghana Card verified* badge for verified workers, and the booking the call is about ("In-app Siesie call · Linked to booking #SS-…"). A dropped connection shows an amber *Reconnecting…* banner. After a call, the summary offers *Call again* and *Message*; if a call could not start (no microphone permission, no network) it offers *Message instead*, *Try again* and, where Siesie already shares the number (a paid booking), *Call their phone*. Customers and workers can also call from the booking page (*Call [name] in the app*).
 
 ## 4. Payments with Paystack
 
@@ -148,7 +148,7 @@ Everyone gets notifications inside the site, under the bell in the top bar. Whil
 
 - a payout is due (manual mode) or a Paystack transfer fails;
 - a customer opens a dispute;
-- a professional sends their ID for verification;
+- a worker sends their ID for verification;
 - a refund needs attention.
 
 Each admin notification opens the page where the admin deals with it.
@@ -166,14 +166,14 @@ Each channel is off until its secret is set. Add these under Edge Functions → 
 
 Alert texts are kept to one 160-character SMS, so each alert costs one SMS credit per admin. No redeploy is needed after adding the secrets. The next payout run uses them, and the run's response in `net._http_response` includes an `alerts` count.
 
-## 6. Emails to customers and pros
+## 6. Emails to customers and workers
 
 Siesie emails people at the key moments of a booking, from `Siesie <hello@siesie.app>` through Resend (the same `RESEND_API_KEY` as admin alerts). Replies go to the support address.
 
 | Who | Email |
 | --- | --- |
-| Pro | New job request, request withdrawn, paid (you can start), problem reported, dispute decision, payout receipt, verification approved or needs a fix |
-| Customer | Price received, pro can't take it, payment receipt, check the work, dispute decision, refund receipt, refund of a payment the booking couldn't take |
+| Worker | New job request, request withdrawn, paid (you can start), problem reported, dispute decision, payout receipt, verification approved or needs a fix |
+| Customer | Price received, worker can't take it, payment receipt, check the work, dispute decision, refund receipt, refund of a payment the booking couldn't take |
 
 Database triggers add each email to `public.siesie_emails` in the same transaction as the booking change, with a snapshot of the details at that moment. The `siesie-mail` Edge Function renders and sends them, straight away through a pg_net trigger and every 5 minutes through pg_cron. Each email is sent at most once (Resend's idempotency key is the email's id). Failures are retried up to 6 times over 3 days.
 
@@ -209,7 +209,7 @@ Added on 13 November 2026. In the SQL editor run `supabase/migrations/2026111300
 
 | What | Limit | Message shown |
 | --- | --- | --- |
-| Booking requests waiting for a pro's answer | 10 at once | "You have 10 requests waiting for a reply…" |
+| Booking requests waiting for a worker's answer | 10 at once | "You have 10 requests waiting for a reply…" |
 | Booking requests sent | 30 an hour | "That is a lot of booking requests in a short time…" |
 | New messages | 30 a minute (retries of a sent message don't count) | "You are sending messages very quickly…" |
 | New conversations started by a customer | 30 an hour | "You have started a lot of conversations…" |
@@ -226,7 +226,7 @@ The last two use `public.siesie_throttle`, which only the service role can call.
 
 **Lighter polling.** An open inbox still checks for messages every two seconds. Other pages check every six seconds for the unread badge, and the contact list is fetched only when an inbox opens. Reading a conversation no longer locks its row. The snapshot returns a person's 100 most recent notices. This reduces load; it does not replace push delivery, which would need Supabase Realtime.
 
-## 8. Google Maps for the nearby-professionals map
+## 8. Google Maps for the nearby-workers map
 
 The Map page (`/map`) draws on Google Maps when a key is available, and on Siesie's own built-in map otherwise. Everything on the page works on either; Google adds real streets, satellite view, a full-screen map and "Search this area".
 
@@ -253,18 +253,18 @@ It needs no login (visitors can open the map before they have an account) and on
 
 ## 9. Siesie Assistant (customer check-ins and support)
 
-Siesie Assistant is Siesie's own thread, pinned at the top of every customer's Messages and marked **Siesie Verified**. Pros never see it, and never see what customers tell it.
+Siesie Assistant is Siesie's own thread, pinned at the top of every customer's Messages and marked **Siesie Verified**. Workers never see it, and never see what customers tell it.
 
-**When it speaks.** When a pro marks a job done, the payment is still held: the assistant checks in then, so a problem is caught before any money moves. One conversation runs at a time; the next booking waits its turn. It asks for 1–5 stars, then one-tap questions that adapt to the answers:
+**When it speaks.** When a worker marks a job done, the payment is still held: the assistant checks in then, so a problem is caught before any money moves. One conversation runs at a time; the next booking waits its turn. It asks for 1–5 stars, then one-tap questions that adapt to the answers:
 
-- 4–5 stars: on time and tidy? (Yes, spotless / Mostly / Needs improvement), was the price clear? (Yes, transparent / Slightly unclear / Issue with price), would you book the pro again? (Definitely / Maybe / No, match me with someone else), then optional tags and a note.
+- 4–5 stars: on time and tidy? (Yes, spotless / Mostly / Needs improvement), was the price clear? (Yes, transparent / Slightly unclear / Issue with price), would you book the worker again? (Definitely / Maybe / No, match me with someone else), then optional tags and a note.
 - 1–3 stars: it says straight away that the payment is still held, then asks what went wrong, what happened, and whether they'd rebook.
 
 **The last message acts on the money.** While the payment is held it offers **Release payment & post review** or, if anything was wrong, **Hold payment & open a review** (the booking's existing dispute, filled in from the answers), **Release payment anyway** and **Message Siesie support** (WhatsApp). Both buttons call the same `confirm` and `dispute` actions as the booking page, and show what happened instead once the money has moved, wherever it was moved from. Once the money has gone, a problem that is still not put right opens a **support case** (`SC-…`) for the admin team instead.
 
 **Reviews.** The stars become the booking's public review when the payment is released (by the customer, from the thread or the booking page, or when the inspection window closes), or straight away if it already was. One rating per booking, however it is given. Everything else the customer answers or writes stays private to Siesie.
 
-**Outside a check-in** the customer can tap *Book [pro] again*, *Find another [service] pro*, *Check my escrow status* (every payment, in plain words) or *Report an issue* (choose a booking; the thread asks what went wrong), or just type. Replies are templates built from the customer's own bookings; nothing is invented.
+**Outside a check-in** the customer can tap *Book [worker] again*, *Find another [service] worker*, *Check my escrow status* (every payment, in plain words) or *Report an issue* (choose a booking; the thread asks what went wrong), or just type. Replies are templates built from the customer's own bookings; nothing is invented.
 
 **Claude.** The `siesie-assistant` Edge Function uses Claude Haiku (`claude-haiku-5-5`) for two small jobs: reading what a customer writes (is a problem still unresolved? how urgent?) and working out what a typed message is asking for. It never decides money, never writes payment details and never promises outcomes. Without a key, or when Claude is unavailable, keyword rules make the same decisions, so the assistant always works.
 
@@ -276,22 +276,22 @@ supabase functions deploy siesie-assistant
 
 `ANTHROPIC_API_KEY` belongs in Edge Function secrets only: never in a `VITE_` variable, the repository or browser code.
 
-**Admins** get **Customer insights** (`/admin/insights`): check-in rating, repeat booking rate, rebook intent (Definitely vs No), how tidy and how clear the price was, the tags customers pick, **low ratings to follow up** (held payments first, with the hours left before they release, a call button and a link to the booking or its review), support cases to resolve (the customer is told the resolution), how each pro is doing, and which customers have gone quiet. Every figure comes from recorded bookings and answers.
+**Admins** get **Customer insights** (`/admin/insights`): check-in rating, repeat booking rate, rebook intent (Definitely vs No), how tidy and how clear the price was, the tags customers pick, **low ratings to follow up** (held payments first, with the hours left before they release, a call button and a link to the booking or its review), support cases to resolve (the customer is told the resolution), how each worker is doing, and which customers have gone quiet. Every figure comes from recorded bookings and answers.
 
 **Data.** `202611160001_feedback_assistant` adds `siesie_feedback` (one row per booking: rating, structured answers, status), `siesie_assistant_messages` and `siesie_support_cases`, all behind RLS with no direct browser access. Customers read their thread through `siesie_assistant('thread')`; only the Edge Function (service role) can write to it, through `siesie_assistant_service`, and each request carries a retry key so a resend after a dropped connection is saved once.
 
-## 10. Coming back to Siesie: Trusted Pros, Home To-Do, reminders and tiers
+## 10. Coming back to Siesie: Trusted Workers, Home To-Do, reminders and tiers
 
 The reasons to come back cost nothing: no discounts, points or money.
 
-- **My Trusted Pros.** The heart on a pro (search results, profiles, the Book again cards) saves them to the customer's account, on every device. Pros a customer has finished a booking with are included automatically. Explore shows them as a **Book again** strip, and the Account page lists them.
-- **Book again in two taps.** *Book again* opens the request form filled in from the last booking with that pro (service, title, details, area, address and map pin); only the date is new.
+- **My Trusted Workers.** The heart on a worker (search results, profiles, the Book again cards) saves them to the customer's account, on every device. Workers a customer has finished a booking with are included automatically. Explore shows them as a **Book again** strip, and the Account page lists them.
+- **Book again in two taps.** *Book again* opens the request form filled in from the last booking with that worker (service, title, details, area, address and map pin); only the date is new.
 - **Home To-Do.** On the Account page customers note small jobs ("Fix the guest bathroom tap"); Siesie guesses the service from the words, and each item has *Find a worker*.
-- **Home Care Schedule.** After a happy check-in for cleaning, AC servicing, gardening, pest control or laundry, Siesie Assistant asks "Want a reminder to book this again?" (in 2 weeks, a month or 3 months). Customers can also add, change or stop reminders on the Account page. When one falls due it arrives in the customer's Siesie thread, with a notice and a *Book [pro] again* button, the next time they open Siesie. Nothing is sent by text, email or call.
+- **Home Care Schedule.** After a happy check-in for cleaning, AC servicing, gardening, pest control or laundry, Siesie Assistant asks "Want a reminder to book this again?" (in 2 weeks, a month or 3 months). Customers can also add, change or stop reminders on the Account page. When one falls due it arrives in the customer's Siesie thread, with a notice and a *Book [worker] again* button, the next time they open Siesie. Nothing is sent by text, email or call.
 - **One next-job suggestion.** After a finished job that is often followed by another (tiling or painting, then a deep clean; plumbing, then a maintenance check; moving, then furniture assembly), Bookings shows one quiet card. It disappears once dismissed or once that service is booked.
-- **Recognition tiers.** Member, Regular (2 finished bookings) and Trusted (5). The customer sees theirs on the Account page; pros see "Regular customer · 3 finished" on requests and jobs. Pros see only the tier and count, never the customer's other bookings.
+- **Recognition tiers.** Member, Regular (2 finished bookings) and Trusted (5). The customer sees theirs on the Account page; workers see "Regular customer · 3 finished" on requests and jobs. Workers see only the tier and count, never the customer's other bookings.
 
-**Data.** `202611170001_home_care` adds `siesie_saved_pros`, `siesie_home_todos` and `siesie_care_reminders` (RLS on, no direct browser access), the customer-only `siesie_home` function (save, to-do, reminders, and delivering due reminders), and the reminder question in check-ins. The snapshot gains the customer's own saved pros, to-dos and reminders, and each visible customer's finished-booking count.
+**Data.** `202611170001_home_care` adds `siesie_saved_pros`, `siesie_home_todos` and `siesie_care_reminders` (RLS on, no direct browser access), the customer-only `siesie_home` function (save, to-do, reminders, and delivering due reminders), and the reminder question in check-ins. The snapshot gains the customer's own saved workers, to-dos and reminders, and each visible customer's finished-booking count.
 
 ## 11. Waitlist mode and live mode
 
@@ -319,17 +319,17 @@ Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`
 
 ## 12. Search suggestions and search demand
 
-**Matching happens in the browser.** The snapshot already holds every verified pro, so `src/lib/serviceSearch.ts` reads the words (stems, synonyms and Ghanaian terms for all 20 services, common misspellings, unfinished words completed as they're typed) and ranks pros with no round trip: suggestions keep up with typing on a slow connection. Order for "Best match": how well the pro fits the words (named, leads with the trade, offers it on the side, profile mentions it), then the neighbourhood, then trust from real reviews and finished jobs, then who is free today. No rating is ever invented: a pro without reviews sits at a neutral middle for ordering only. A server-side search (`pg_trgm`, full-text, embeddings) is only worth adding once the snapshot stops carrying every pro.
+**Matching happens in the browser.** The snapshot already holds every verified worker, so `src/lib/serviceSearch.ts` reads the words (stems, synonyms and Ghanaian terms for all 20 services, common misspellings, unfinished words completed as they're typed) and ranks workers with no round trip: suggestions keep up with typing on a slow connection. Order for "Best match": how well the worker fits the words (named, leads with the trade, offers it on the side, profile mentions it), then the neighbourhood, then trust from real reviews and finished jobs, then who is free today. No rating is ever invented: a worker without reviews sits at a neutral middle for ordering only. A server-side search (`pg_trgm`, full-text, embeddings) is only worth adding once the snapshot stops carrying every worker.
 
-**Search demand** (`202611190001_search_logs`). Each settled search on Explore, and each pro chosen from the suggestions, adds one anonymous row to `siesie_search_logs` through `siesie_log_search()`: the words in lower case with email addresses and phone or account numbers removed (by the browser and again by the database), the matched service, the neighbourhood and how many pros were shown. No account, IP address or device is kept. The table has RLS on and no grants; anyone may call the function, which drops anything malformed, accepts at most 240 rows a minute in total, and deletes rows older than 180 days. Only admins can read the totals, through `siesie_search_insights(days)`, shown under **Admin → Customer insights → What customers search for**: top searches, searches no pro answered (where to recruit), demand by trade, and neighbourhoods that came up empty.
+**Search demand** (`202611190001_search_logs`). Each settled search on Explore, and each worker chosen from the suggestions, adds one anonymous row to `siesie_search_logs` through `siesie_log_search()`: the words in lower case with email addresses and phone or account numbers removed (by the browser and again by the database), the matched service, the neighbourhood and how many workers were shown. No account, IP address or device is kept. The table has RLS on and no grants; anyone may call the function, which drops anything malformed, accepts at most 240 rows a minute in total, and deletes rows older than 180 days. Only admins can read the totals, through `siesie_search_insights(days)`, shown under **Admin → Customer insights → What customers search for**: top searches, searches no worker answered (where to recruit), demand by trade, and neighbourhoods that came up empty.
 
 ## 13. Profile photos, and sign-in security
 
-**Profile photos** (`202611200001_profile_photos_signup`). Customers set theirs on Account and professionals on Your profile, with the same control (`src/components/ProfilePhoto.tsx`). Only JPEG, PNG or WebP under 5 MB is accepted; the browser re-draws the photo as a small square JPEG, which also drops EXIF data such as location, and both storage buckets enforce the same types and size. The old file is deleted when a photo is replaced or removed.
+**Profile photos** (`202611200001_profile_photos_signup`). Customers set theirs on Account and workers on Your profile, with the same control (`src/components/ProfilePhoto.tsx`). Only JPEG, PNG or WebP under 5 MB is accepted; the browser re-draws the photo as a small square JPEG, which also drops EXIF data such as location, and both storage buckets enforce the same types and size. The old file is deleted when a photo is replaced or removed.
 
-- A customer's photo lives in the private bucket (`<id>/avatar/`) and is seen only by them, admins, and the pros they have a booking or a conversation with (`siesie_private.can_see_avatar`, used by the snapshot and the storage read policy).
-- A professional's photo lives in the public bucket (`<id>/avatar/`), like their portfolio, because their profile is public.
-- `siesie_update_profile` accepts a photo only if it is the person's own upload in the right bucket; pros can change only their photo there.
+- A customer's photo lives in the private bucket (`<id>/avatar/`) and is seen only by them, admins, and the workers they have a booking or a conversation with (`siesie_private.can_see_avatar`, used by the snapshot and the storage read policy).
+- A worker's photo lives in the public bucket (`<id>/avatar/`), like their portfolio, because their profile is public.
+- `siesie_update_profile` accepts a photo only if it is the person's own upload in the right bucket; workers can change only their photo there.
 - Chat shows the photos in the conversation list, the thread header and the new-message picker; anyone without one shows initials.
 
 **Sign-in security.** Signing in, signing up and password resets go from the browser straight to Supabase Auth, so the guards that stop a determined script are Supabase Auth settings, not app code:
@@ -355,20 +355,21 @@ The database checks every new account whatever sent it (`siesie_private.new_acco
 
 ## 14. Partner Managers
 
-Added on 19 December 2026. Local businesses apply at `/partner`. An admin answers under **Admin → Partner Managers**. Each partner gets a link and a code (`PM-` and six characters) and earns a share of Siesie's commission on jobs done by the workers they bring.
+Added on 19 December 2026. Local businesses read about it at `/partner` and apply at `/partner/apply`, one question per screen. An admin answers under **Admin → Partner Managers**. Each partner gets a link and a code (`PM-` and six characters) and earns a share of Siesie's commission on jobs done by the workers they bring.
 
 To switch it on, in this order:
 
 1. In the SQL editor run `supabase/migrations/202612190001_partner_managers.sql` once, after every earlier migration.
-2. Run `supabase/migrations/202612190003_partner_bonus.sql` once, after `202612190002`.
+2. Run `supabase/migrations/202612190003_partner_bonus.sql` once, after `202612190002`. Then run `202612190004_say_worker.sql`: it changes only wording, so that messages and alerts say "worker". Last, run `202612190005_partner_without_certificate.sql`. Until it has run, the form's "No certificate" answer is refused.
 3. `supabase functions deploy siesie-mail --no-verify-jwt`, so the approval, decline and payment emails can be sent.
 4. Redeploy the site. The pages need the new database functions, so do this last.
 
 How it works:
 
+- **Verifying applicants.** A business certificate (TIN or registration number) is optional. Everyone gets a **Verify on WhatsApp** button once they have applied, and the admin page has a **WhatsApp** button that messages the applicant. Someone without a certificate can't be approved until the admin ticks that they were verified on WhatsApp. The database checks this too, and the admin log records it. A video call showing their Ghana Card and their shop is enough. Don't keep photos of ID cards in WhatsApp.
 - **The share.** 20% of Siesie's commission to start with. At a 5% commission that is GH₵ 10 on a GH₵ 1,000 job. Change it under Admin → Partner Managers → Programme settings. The public page shows the new figure at once. Partners who are already approved keep the share they were approved with, unless you edit that partner.
 - **The bonus.** A partner also gets GH₵ 20, once for each worker, when that worker has finished GH₵ 1,000 of jobs. Siesie pays it out of its commission: the worker still pays 5% and nothing more. At GH₵ 1,000 Siesie takes GH₵ 50, the share is GH₵ 10, the bonus is GH₵ 20 and GH₵ 20 is left, which about covers Paystack's fees (GH₵ 19.50 to take GH₵ 1,000, plus GH₵ 1 for each MoMo payout). So Siesie roughly breaks even on a worker's first GH₵ 1,000 and earns from the jobs after it. Both amounts are under Programme settings, and 0 switches the bonus off. A bonus higher than what Siesie keeps from that much work is refused, so inventing jobs to collect it can't pay. If you lower the commission later, check the bonus too. The page warns you when it no longer fits.
-- **Which workers count.** A worker who signs up with the link, or joins the waitlist with it and later creates an account with the same email address. They count for one partner only. The partner's own account, workers who have already had a job, and workers another pro referred do not count.
+- **Which workers count.** A worker who signs up with the link, or joins the waitlist with it and later creates an account with the same email address. They count for one partner only. The partner's own account, workers who have already had a job, and workers another worker referred do not count.
 - **When a share is earned.** When the worker's payout is marked as sent. If that transfer later fails, the unpaid share is removed again, and so is an unpaid bonus if the worker drops below the amount.
 - **Paying partners.** Siesie does not send this money automatically. Once a month, send each partner what is due (share and bonuses together) by mobile money, then choose **Record payment** and enter the transaction ID. A payment can't be recorded twice or for a different amount.
 - **Pausing.** New sign-ups and new jobs stop counting. What is already due stays due.
@@ -402,6 +403,6 @@ npm run test:vercel
 
 `test:consistency` checks that the service list is the same in the frontend, the local server and the SQL; that every area has coordinates; that `install.sql` matches the migrations; and that no signing secret or production address is written into shipped code. `test:supabase` runs real PostgreSQL migrations and permission/state checks in PGlite, including the rate limits, money checks and housekeeping. `test:payments` runs the payment Edge Functions' shared logic against those migrations and a scripted fake Paystack: checkout, webhook signatures, replays, refunds, payouts, failed and unanswered transfers, expired inspection windows and dispute splits. `test:live` builds the live frontend using explicitly fake test connection values in `test-results/live-build`, mocks Supabase HTTP auth, and routes RPCs to that local database. It checks independent account sessions, shared messages, the Paystack checkout round trip, both call directions, real browser audio/video packets on loopback, media controls, decline and cleanup. Its test-only ICE override does not enter the shipped app. Never deploy `test-results/live-build`.
 
-After connecting the real services, test sign-up + email confirmation + password reset, pro registration + document approval, shared bookings/messages, and calls in both directions on two devices on different networks. Check decline, denied permissions, logout during a call, offline recovery, protected deep links, and cross-account private-file access. Check that `call-ice` issues a token on every address people use (with and without `www.`). These deployment checks remain outstanding.
+After connecting the real services, test sign-up + email confirmation + password reset, worker registration + document approval, shared bookings/messages, and calls in both directions on two devices on different networks. Check decline, denied permissions, logout during a call, offline recovery, protected deep links, and cross-account private-file access. Check that `call-ice` issues a token on every address people use (with and without `www.`). These deployment checks remain outstanding.
 
 References: [Supabase email/password authentication](https://supabase.com/docs/guides/auth/passwords), [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Edge Function authentication](https://supabase.com/docs/guides/functions/auth).

@@ -42,7 +42,7 @@ try {
     const switcher = page.getByRole('button', { name: 'Switch view', exact: true });
     if (await switcher.isVisible()) await switcher.click();
     await page.getByRole('button', { name: `View prototype as ${role}`, exact: true }).click();
-    await page.waitForURL(base + ({ customer: '/jobs', pro: '/work', admin: '/admin' })[role]);
+    await page.waitForURL(base + ({ customer: '/jobs', worker: '/work', admin: '/admin' })[role]);
   };
   const login = async (phone) => {
     await page.getByLabel('Phone number', { exact: true }).fill(phone);
@@ -114,7 +114,7 @@ try {
   await send('Hello from the Vercel prototype.');
   await page.reload();
   await page.getByRole('log').getByText('Hello from the Vercel prototype.', { exact: true }).waitFor();
-  await choose('pro');
+  await choose('worker');
   await visit('/work/messages/' + conversationId);
   await page.getByRole('log').getByText('Hello from the Vercel prototype.', { exact: true }).waitFor();
   await send('Your message is saved in this browser.');

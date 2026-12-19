@@ -94,23 +94,23 @@ export function AdminUsers() {
     { id: "all", label: "All accounts", count: accounts.length },
     { id: "recent", label: "New (7 days)", count: recentCount },
     { id: "customers", label: "Customers", count: db.customers.length },
-    { id: "workers", label: "Professionals", count: db.workers.length },
-    { id: "incomplete", label: "Incomplete pros", count: incompletePros },
+    { id: "workers", label: "Workers", count: db.workers.length },
+    { id: "incomplete", label: "Incomplete workers", count: incompletePros },
   ];
 
   return (
     <div ref={listRef}>
       <PageHeader
         title="Sign-ups & accounts"
-        lead="Every customer and professional account on Siesie, newest first — including professionals who haven't finished their ID check yet."
+        lead="Every customer and worker account on Siesie, newest first — including workers who haven't finished their ID check yet."
       />
 
       <Metrics
         items={[
-          { label: "Total accounts", value: String(accounts.length), note: "Customers and professionals", tone: "brand", icon: <UsersIcon className="size-4.5" aria-hidden /> },
+          { label: "Total accounts", value: String(accounts.length), note: "Customers and workers", tone: "brand", icon: <UsersIcon className="size-4.5" aria-hidden /> },
           { label: "New in last 7 days", value: String(recentCount), note: "Recent sign-ups", tone: "held", icon: <UserPlusIcon className="size-4.5" aria-hidden /> },
           { label: "Customers", value: String(db.customers.length), icon: <UserIcon className="size-4.5" aria-hidden /> },
-          { label: "Professionals", value: String(db.workers.length), note: `${pendingPros} in progress · ${incompletePros} incomplete`, tone: "released", icon: <SealCheckIcon className="size-4.5" aria-hidden /> },
+          { label: "Workers", value: String(db.workers.length), note: `${pendingPros} in progress · ${incompletePros} incomplete`, tone: "released", icon: <SealCheckIcon className="size-4.5" aria-hidden /> },
         ]}
       />
 
@@ -138,7 +138,7 @@ export function AdminUsers() {
 
       <div className="mt-6 flex flex-col gap-3">
         {!filtered.length ? (
-          <EmptyState title="No matching accounts." body="New customer and professional sign-ups appear here automatically." />
+          <EmptyState title="No matching accounts." body="New customer and worker sign-ups appear here automatically." />
         ) : (
           filtered.map((item, i) => (
             <Tile key={item.id} data-reveal style={{ ["--i" as string]: Math.min(i, 8) }} className="p-4 sm:p-5">
@@ -150,7 +150,7 @@ export function AdminUsers() {
                       <h2 className="display-narrow text-base text-ink">{item.name}</h2>
                       <span className="inline-flex items-center gap-1 rounded-full bg-brand-wash px-2.5 py-0.5 text-xs font-bold text-brand">
                         {item.role === "worker" ? <BriefcaseIcon className="size-3" aria-hidden /> : <UserIcon className="size-3" aria-hidden />}
-                        {item.role === "worker" ? "Professional" : "Customer"}
+                        {item.role === "worker" ? "Worker" : "Customer"}
                       </span>
                       {item.verification && <VerificationPill status={item.verification} />}
                       {item.warnings.length > 0 && (

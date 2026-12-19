@@ -50,7 +50,7 @@ export const FREQUENCY_META: Record<
     label: "Weekly schedule (1–3 days/week)",
     short: "Weekly plan",
     defaultVisits: 2,
-    cycleLabel: "Weekly escrow · Auto backup pro",
+    cycleLabel: "Weekly escrow · Auto backup worker",
     badge: "GH₵ 25 off plan",
   },
   biweekly: {

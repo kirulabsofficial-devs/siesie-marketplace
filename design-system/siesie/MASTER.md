@@ -5,7 +5,8 @@ The source of truth is the code: `src/styles/tokens.css` (colours, type, radii, 
 ## Principles
 
 - **Warm minimalism.** Calm surfaces, generous spacing, one accent used with restraint. Expensive comes from control, not decoration.
-- **Trust is shown, not claimed.** Verified badges, real prices, real reviews. Never invent metrics, reviews or pros; empty states say so plainly.
+- **People who do the work are "workers".** Never "pro" or "professional", in the app, emails, texts or alerts. `tests/consistency.test.mjs` checks this. Code names such as `.pro-card` and the `PRO-` referral codes stay as they are.
+- **Trust is shown, not claimed.** Verified badges, real prices, real reviews. Never invent metrics, reviews or workers; empty states say so plainly.
 - **Escrow wording is gated.** Escrow and payment-protection claims appear only where `LIVE_BACKEND` is false, until live payments, payouts and refunds have been checked end to end. Transactional states on a real booking ("Siesie is holding it") stay, because they describe what actually happened.
 
 ## Colour
@@ -42,14 +43,14 @@ On a coloured fill (`bg-kiln`, `bg-celadon-fill`, `bg-brand-fill`) the text is `
 
 - **Buttons** (`Button`, `LinkButton`): primary, secondary, ghost, danger, light, dark. Pill shaped, at least 44px tall, rise 1px on hover, `busy` shows a spinner and blocks double submission.
 - **Status pills** (`StatusPill`): colour plus icon plus words, never colour alone. 6px radius, 22px tall: a tag, not a fat pill.
-- **Tags** (`.tag`, with `.tag-brand`, `.tag-held`, `.tag-released`, `.tag-upper`, `.tag-dot`): small labels such as NEW, payout status and map visibility. A hairline, 6px radius, tight padding; only money states take a faint tint. The "Pro" mark beside the wordmark (`.brand-suffix`) follows the same rule.
+- **Tags** (`.tag`, with `.tag-brand`, `.tag-held`, `.tag-released`, `.tag-upper`, `.tag-dot`): small labels such as NEW, payout status and map visibility. A hairline, 6px radius, tight padding; only money states take a faint tint. The "Worker" mark beside the wordmark (`.brand-suffix`) follows the same rule.
 - **Stat cards** (`StatCard`): flat, on `.surface-flat` (tile, 1px `--color-line`, 12px radius, no shadow). A small muted label with an optional 16px icon inline before it (no box), then a bold tabular figure. `tone` colours only that icon.
-- **Flat surfaces** (`.surface-flat`, `Tile flat`, `JobRow flat`): the pro workspace uses hairlines instead of blurred shadows; linked cards (`.surface-flat-link`) answer hover with their border, not a lift.
+- **Flat surfaces** (`.surface-flat`, `Tile flat`, `JobRow flat`): the worker workspace uses hairlines instead of blurred shadows; linked cards (`.surface-flat-link`) answer hover with their border, not a lift.
 - **Empty states** (`EmptyState`): say what is missing and offer the next step.
 - **Missing photos** (`PhotoPlaceholder`): the service icon on a tiled ground with a line of text. Never a broken image.
 - **Service icons** (`ServiceIcon`): Siesie's 3D icons, one per service, sitting straight on the surface (no tinted square behind them). On the home service cards the icon fills its box (`fill`: 72px on phones, 80px tablet, 84px desktop) at 105%, 110% on hover; every PNG keeps at least a 4.4% transparent margin, so neither clips. 48px in the discovery rail, at least 20px anywhere else. Service cards show the title only. Masters (512px) live in `design-system/siesie/service-icons`; the app ships 160px exports in `public/icons/services`. A new service needs both, and `npm run test:consistency` fails until it has them.
 - **Interface icons**: Phosphor only (`@phosphor-icons/react`, the `…Icon` exports). No Lucide, no hand-drawn SVGs, no sparkle icons. `main.tsx` sets the defaults: 24px, regular weight, hidden from screen readers (the words beside an icon, or its button's label, carry the meaning).
-  - Bottom bars (`TabDock`, shared by customers and pros): one full-width bar, near-solid tile on a 1px warm hairline, no pill behind the active tab. Active: 22px `fill` icon in `--color-nav-active` (#1B4332), bold label, and a 2px bar on the top edge that slides between tabs. Inactive: `regular` in `--color-nav-idle`. Count badges are 16px, tight to the icon's top-right corner. Never 3D icons in navigation.
+  - Bottom bars (`TabDock`, shared by customers and workers): one full-width bar, near-solid tile on a 1px warm hairline, no pill behind the active tab. Active: 22px `fill` icon in `--color-nav-active` (#1B4332), bold label, and a 2px bar on the top edge that slides between tabs. Inactive: `regular` in `--color-nav-idle`. Count badges are 16px, tight to the icon's top-right corner. Never 3D icons in navigation.
   - Headers (`.header-icon`, `.header-action`): 20px `regular` glyphs on 44px targets, no rings or borders; a soft square answers hover. Badges on header icons are 16px.
   - Value props and empty states: duotone, straight on the surface, never in a tinted box. Value props 26px in `--color-icon` (#1B4332) with the `icon-duotone` class, which turns the soft layer `--color-icon-soft` (#52796F). Empty states 32px in `--color-icon-soft` (`EmptyState` colours it).
   - Ticks: `Check` bold or `CheckCircle` fill in `--color-icon`. Dates: `CalendarBlank` regular in `--color-icon-soft`.

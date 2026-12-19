@@ -10,8 +10,8 @@ import { Dialog } from "./ui";
 
 const HOME: Record<Role, string> = { customer: "/jobs", worker: "/work", admin: "/admin" };
 const roles = [
-  { role: "customer" as const, label: "Customer", who: "Ama", icon: UserIcon, description: "Find your pro. Make a plan. Enjoy your home." },
-  { role: "worker" as const, label: "Pro", who: "Kwame", icon: BriefcaseIcon, description: "Meet your customers and manage your work." },
+  { role: "customer" as const, label: "Customer", who: "Ama", icon: UserIcon, description: "Find your worker. Make a plan. Enjoy your home." },
+  { role: "worker" as const, label: "Worker", who: "Kwame", icon: BriefcaseIcon, description: "Meet your customers and manage your work." },
   { role: "admin" as const, label: "Admin", who: "Adjoa", icon: ShieldCheckIcon, description: "Keep an eye on bookings, reviews and payouts." },
 ];
 let demoDialogOpen = false;
@@ -54,7 +54,7 @@ export function DemoBar() {
     <Dialog open={open} onClose={() => setOpen(false)} title="Explore another side of Siesie">
       <p className="prototype-dialog-intro">Choose a sample account to step inside.</p>
       <div className="prototype-role-list">{roles.map((r) => <button key={r.role} disabled={pending} aria-label={`View prototype as ${r.label.toLowerCase()}`} onClick={() => void enter(r.role)}><r.icon size={22} weight="light" /><span><strong>{r.label} <small>· {r.who}</small></strong><span>{r.description}</span></span><ArrowUpRightIcon size={18} /></button>)}</div>
-      <p className="prototype-dialog-note">{STATIC_PROTOTYPE ? "Switch between customer and pro to try messaging in this browser. Accounts and messages stay on this device; use sample details." : "Messages are shared between demo accounts. Use sample details while exploring."}</p>
+      <p className="prototype-dialog-note">{STATIC_PROTOTYPE ? "Switch between customer and worker to try messaging in this browser. Accounts and messages stay on this device; use sample details." : "Messages are shared between demo accounts. Use sample details while exploring."}</p>
     </Dialog>
   </>;
 }

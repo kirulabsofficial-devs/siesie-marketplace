@@ -1,5 +1,14 @@
 # Live release status
 
+## Partner sign-up in steps, no certificate needed, "worker" everywhere: 19 December 2026
+
+- **Partner sign-up:** `/partner/apply` asks one question per screen. A business certificate is optional, and applicants can be verified on WhatsApp. See section 14 of `SUPABASE-LIVE.md`.
+- **Back button:** the phone's Back button now reaches the first question in the worker and partner sign-ups.
+- **Wording:** people who do the work are called workers in the app, emails, texts and database messages. The `PRO-` referral codes and the address `/admin/professionals` stay the same, so nothing already shared breaks. Older notices and booking histories keep their original words.
+- **Database:** `202612190004_say_worker` and `202612190005_partner_without_certificate` applied in one transaction, after a read-only check and a rolled-back run on production.
+- **Edge Functions:** `siesie-mail`, `siesie-assistant` and `persona-verification` redeployed. The live assistant was an older copy, from 15 November.
+- **Frontend:** goes live with the push to `main`.
+
 ## Partner Manager bonus: 19 December 2026
 
 - **What it is:** GH₵ 20 for a partner, once for each worker they brought, when that worker has finished GH₵ 1,000 of jobs. It comes out of Siesie's commission. Workers still pay 5%. See section 14 of `SUPABASE-LIVE.md`.

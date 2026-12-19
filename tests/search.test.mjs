@@ -90,9 +90,9 @@ test('ranking: only the matched trade, specialists first, the problem in the pro
   assert.deepEqual(ids('sparking socket'), ['w4']);
   assert.deepEqual(ids('overgrown edges'), ['w3']);
   assert.deepEqual(ids('leak').sort(), ['w1', 'w2', 'w5'], 'unclear: plumbers and roofers both shown');
-  assert.deepEqual(ids('plumber in East Legon'), ['w2', 'w1'], 'the named neighbourhood lifts pros who cover it');
+  assert.deepEqual(ids('plumber in East Legon'), ['w2', 'w1'], 'the named neighbourhood lifts workers who cover it');
   assert.deepEqual(ids('Kwame'), ['w5'], 'a name finds the person');
-  assert.deepEqual(ids('Osu'), ['w1', 'w3', 'w4'].sort().filter((id) => ids('Osu').includes(id)), 'a place finds pros there');
+  assert.deepEqual(ids('Osu'), ['w1', 'w3', 'w4'].sort().filter((id) => ids('Osu').includes(id)), 'a place finds workers there');
   assert.deepEqual(ids('please help'), ['w1', 'w2', 'w3', 'w4', 'w5'], 'nothing to go on: everyone');
   assert.deepEqual(ids('leaking pipes', 'maintenance'), ['w2'], 'a service the customer picked narrows the list');
   assert.equal(rankWorkers(pros, readQuery('leaking pipes'))[0].service, 'plumbing');
@@ -154,7 +154,7 @@ test('best match: intent first, then the neighbourhood, then trust from real rec
     { id: 'side', name: 'Yaw', bio: 'Handyman', services: ['maintenance', 'plumbing'], baseArea: 'Osu', areas: ['Osu'] },
   ];
   assert.deepEqual(rankWorkers(pros, readQuery('leaking pipes')).map((r) => [r.worker.id, r.tier]), [['lead', 2], ['side', 1]]);
-  assert.equal(rankWorkers(pros, readQuery('Ama')).find((r) => r.worker.id === 'lead').tier, 3, 'named pros come first');
+  assert.equal(rankWorkers(pros, readQuery('Ama')).find((r) => r.worker.id === 'lead').tier, 3, 'named workers come first');
 });
 
 test('searches are kept without personal details', () => {

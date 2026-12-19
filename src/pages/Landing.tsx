@@ -121,9 +121,9 @@ function HomeHero() {
         </div>
         <div className="hero-visual">
           <div className="hero-photo-frame">
-            <img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A home professional adding the finishing touches to a freshly cleaned room" width={560} height={640} fetchPriority="high" />
+            <img src={SERVICE_PHOTOS["svc-cleaning"]} alt="A worker adding the finishing touches to a freshly cleaned room" width={560} height={640} fetchPriority="high" />
           </div>
-          <p className="hero-proof"><SealCheckIcon size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every pro on Siesie</small></span></p>
+          <p className="hero-proof"><SealCheckIcon size={16} aria-hidden /><span><strong>Ghana Card checked</strong><small>Every worker on Siesie</small></span></p>
         </div>
 
         <form className="hero-search" onSubmit={search} role="search" aria-label="Find a worker">
@@ -298,7 +298,7 @@ function FeaturedPros() {
         </div>
         {!filtered.length && (
           <div className="sf-empty">
-            <p><strong>No verified {filter === "all" ? "professionals" : `${SERVICES[filter].label.toLowerCase()} pros`} yet.</strong> New workers are verified every week.</p>
+            <p><strong>No verified {filter === "all" ? "workers" : `${SERVICES[filter].label.toLowerCase()} workers`} yet.</strong> New workers are verified every week.</p>
             <button type="button" onClick={() => setFilter("all")}>Show all services</button>
           </div>
         )}
@@ -313,7 +313,7 @@ const DEMO: Record<PaymentStep, { state: EscrowState; title: string; copy: strin
   unpaid: { state: "unpaid", title: "A price you both agree on", copy: "Kwame quoted GH₵ 1,850 for bathroom tiling. Nothing has been paid yet." },
   working: { state: "held", title: "Held safely while work happens", copy: "Your payment is held by Siesie. Kwame can see the funds are secured before he starts." },
   check: { state: "held", title: "Your turn to check the work", copy: "The job is complete. Inspect the result and confirm, or report an issue within the inspection window." },
-  released: { state: "released", title: "Great work. Payment released.", copy: "After you confirm, the money goes to your professional." },
+  released: { state: "released", title: "Great work. Payment released.", copy: "After you confirm, the money goes to your worker." },
   disputed: { state: "disputed", title: "An issue? The payment stays put.", copy: "The funds stay frozen while the issue is reviewed and a resolution is agreed." },
   settled: { state: "split", title: "A fair resolution", copy: "In this example, GH₵ 370 returns to you and the rest covers the work and platform fee." },
 };
@@ -331,7 +331,7 @@ function PaymentProtection() {
         <div className="protection-copy">
           <p className="hero-eyebrow"><LockKeyIcon size={14} aria-hidden /> Siesie escrow protection</p>
           <h2 id="protection-title">Money that only moves when the work is done.</h2>
-          <p>Your payment is held securely while the work happens, so you can check the result before your pro is paid.</p>
+          <p>Your payment is held securely while the work happens, so you can check the result before your worker is paid.</p>
           <ul>
             <li><CheckIcon size={18} weight="bold" aria-hidden /> Pay with Mobile Money or card</li>
             <li><CheckIcon size={18} weight="bold" aria-hidden /> {hours} hours to inspect the finished work</li>
@@ -360,7 +360,7 @@ function ForPros() {
           <KenteBand className="worker-kente" />
         </div>
         <div className="worker-invite-copy">
-          <p className="sf-eyebrow">For service pros</p>
+          <p className="sf-eyebrow">For workers</p>
           <h2 id="pros-invite-title">Good work deserves to be found.</h2>
           <p>{LIVE_BACKEND ? "Join with your Ghana Card, build a profile that shows your craft, and send quotes to customers in your area." : "Join with your Ghana Card, build a profile that shows your craft, and see that payment is secured before work begins."}</p>
           <ul>
@@ -370,7 +370,7 @@ function ForPros() {
           </ul>
           <div className="worker-invite-actions">
             <LinkButton to="/join" size="lg">Join with Ghana Card <ArrowRightIcon size={18} aria-hidden /></LinkButton>
-            <Link to="/login?as=worker" className="worker-signin">Already a pro? Sign in</Link>
+            <Link to="/login?as=worker" className="worker-signin">Already a worker on Siesie? Sign in</Link>
           </div>
         </div>
       </div>
@@ -381,13 +381,13 @@ function ForPros() {
 function Faq() {
   const hours = useDb((d) => d.settings.confirmWindowHours);
   const questions = [
-    { question: "Where can I book a service?", answer: "Siesie connects you with workers across Accra, Tema and Kumasi. Choose your neighbourhood when you search, or allow location access to see the pros closest to you." },
-    { question: "How do I choose the right professional?", answer: "Compare each professional's work, service packages, experience and customer reviews. Verified profiles have passed the Ghana Card identity check. Send a booking request to agree on the scope and final quote." },
+    { question: "Where can I book a service?", answer: "Siesie connects you with workers across Accra, Tema and Kumasi. Choose your neighbourhood when you search, or allow location access to see who is closest to you." },
+    { question: "How do I choose the right worker?", answer: "Compare their work, service packages, experience and customer reviews. Verified profiles have passed the Ghana Card identity check. Send a booking request to agree on the scope and final quote." },
     LIVE_BACKEND
-      ? { question: "Can I pay through Siesie?", answer: "Yes. Create an account, request a booking, receive a quote, message your professional and pay for the service securely in the app." }
-      : { question: "When is my professional paid?", answer: `Your payment is held while the work is in progress. After it's finished, you have ${hours} hours to inspect it. Your confirmation, or the end of that window without a dispute, releases the payment.` },
+      ? { question: "Can I pay through Siesie?", answer: "Yes. Create an account, request a booking, receive a quote, message your worker and pay for the service securely in the app." }
+      : { question: "When is my worker paid?", answer: `Your payment is held while the work is in progress. After it's finished, you have ${hours} hours to inspect it. Your confirmation, or the end of that window without a dispute, releases the payment.` },
     LIVE_BACKEND
-      ? { question: "How do I discuss my booking?", answer: "Open Messages to talk with your professional. Your booking keeps the scope, proposed date and quote together." }
+      ? { question: "How do I discuss my booking?", answer: "Open Messages to talk with your worker. Your booking keeps the scope, proposed date and quote together." }
       : { question: "What if something isn't right?", answer: "Report the issue from your booking during the inspection window, with photos if you can. The payment stays frozen while the dispute is reviewed." },
   ];
   return (

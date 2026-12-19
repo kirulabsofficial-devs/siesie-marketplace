@@ -43,7 +43,7 @@ function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
 }
 
 /** Open to anyone in waitlist mode: the team sign-in, the legal pages and the Partner Manager pages. */
-const OPEN_PAGES = new Set(["/login", "/terms", "/privacy", "/waitlist", "/partner", "/partners", "/partner/hub"]);
+const OPEN_PAGES = new Set(["/login", "/terms", "/privacy", "/waitlist", "/partner", "/partners", "/partner/apply", "/partner/hub"]);
 
 /**
  * Waitlist mode: the gate in front of every page. Until the server has said which mode
@@ -132,6 +132,7 @@ const router = createRouter([{
         { path: "/login", element: <Login /> },
         { path: "/join", ...page(workerArea, "WorkerJoin") },
         { path: "/partner", ...page(partnerPages, "BecomePartner") },
+        { path: "/partner/apply", ...page(partnerPages, "PartnerApply") },
         { path: "/partners", element: <Navigate to="/partner" replace /> },
         // Not behind RequireRole: a partner may hold a customer or a professional account. The server decides whose page it is.
         { path: "/partner/hub", ...page(partnerPages, "PartnerHub") },

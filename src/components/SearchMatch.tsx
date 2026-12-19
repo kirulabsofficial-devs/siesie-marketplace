@@ -58,7 +58,7 @@ export function SearchMatch({ reading, chosen, count, area, onChoose, onClear, c
       <div className={cn("search-match", className)} role="status">
         <div className="search-match-text">
           <p className="search-match-title">{words} could be a few trades{where}</p>
-          <p className="search-match-why">Showing pros for each. Choose one to narrow it down.</p>
+          <p className="search-match-why">Showing workers for each. Choose one to narrow it down.</p>
           <div className="search-match-alt">{links(reading.candidates.map((c) => c.service))}</div>
         </div>
         {clear}
@@ -68,7 +68,7 @@ export function SearchMatch({ reading, chosen, count, area, onChoose, onClear, c
   return (
     <div className={cn("search-match", className)} role="status">
       <div className="search-match-text">
-        <p className="search-match-title">{count ? <>Showing pros matching {words}{where}</> : <>No service matched {words}</>}</p>
+        <p className="search-match-title">{count ? <>Showing workers matching {words}{where}</> : <>No service matched {words}</>}</p>
         <p className="search-match-why">{count ? "By name, neighbourhood or profile." : "Describe the problem in your own words, like “leaking pipe”, “sparking socket” or “overgrown grass”."}</p>
       </div>
       {clear}

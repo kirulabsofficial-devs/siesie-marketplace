@@ -11,6 +11,7 @@ import { LIVE_BACKEND } from "../../data/runtime";
 import { cn } from "../../lib/cn";
 import { ago, date, money, moneyShort, plural } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
+import { verifyMeUrl } from "../../lib/partnerApplication";
 import { generateQrSvg } from "../../lib/qr";
 import { normalizePhone } from "../../lib/validation";
 import { partnerInviteUrl, partnerInviteWhatsAppUrl } from "../../lib/workerReferrals";
@@ -49,13 +50,13 @@ function NotAPartner({ application }: { application: { status: "new" | "approved
       icon={<HandshakeIcon size={32} weight="duotone" />}
       title={waiting ? "We have your application" : application?.status === "declined" ? "Your application wasn't approved" : "This account isn't a partner account"}
       body={waiting
-        ? `You applied on ${date(application.at)}. We'll call you to talk it through. If you are approved, this page opens with your link.`
+        ? `You applied on ${date(application.at)}. We verify you by phone or on WhatsApp. If you are approved, this page opens with your link.`
         : application?.status === "declined"
           ? "The reason is in the email we sent you. You're welcome to apply again if things have changed."
           : "If you were approved as a Partner Manager, log in with the email address you applied with."}
-      action={waiting ? undefined : (
+      action={waiting ? <LinkButton to={verifyMeUrl()} target="_blank" rel="noopener noreferrer">Verify on WhatsApp</LinkButton> : (
         <div className="flex flex-wrap justify-center gap-2">
-          <LinkButton to="/partner#apply">Apply to be a partner</LinkButton>
+          <LinkButton to="/partner/apply">Apply to be a partner</LinkButton>
           {!application && <Button variant="secondary" onClick={() => void signOut()}>Use another account</Button>}
         </div>
       )}

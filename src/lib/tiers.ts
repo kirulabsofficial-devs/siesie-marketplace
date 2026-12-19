@@ -17,14 +17,14 @@ export const TIERS: Record<Tier, { label: string; from: number; what: string; pe
   regular: {
     label: "Regular",
     from: 2,
-    what: "Pros see you're a Regular customer when you send a request.",
+    what: "Workers see you're a Regular customer when you send a request.",
     perk: "Get GH₵ 25 off when you book again or refer a friend.",
   },
   trusted: {
     label: "Trusted",
     from: 5,
-    what: "Pros see you're a Trusted customer, with five or more finished bookings.",
-    perk: "Get GH₵ 25 off repeat bookings & referrals, plus priority pro matching.",
+    what: "Workers see you're a Trusted customer, with five or more finished bookings.",
+    perk: "Get GH₵ 25 off repeat bookings & referrals, plus priority worker matching.",
   },
 };
 export function tierFor(completed: number): { tier: Tier; label: string; next: { label: string; remaining: number } | null; perk: string } {
@@ -46,7 +46,7 @@ export const NEXT_JOB: Partial<Record<ServiceId, { service: ServiceId; title: st
   tiling: { service: "cleaning", title: "Post-work deep clean", why: "Tiling leaves fine dust everywhere. A cleaner can get the room back to normal." },
   painting: { service: "cleaning", title: "Post-work deep clean", why: "Paint jobs leave drips and dust. A cleaner can get the room back to normal." },
   roofing: { service: "cleaning", title: "Clean-up after the roof work", why: "Roof work leaves debris in the compound and gutters." },
-  plumbing: { service: "maintenance", title: "Whole-home maintenance check", why: "While a pro is round, a handyman can check the rest: sockets, locks, leaks." },
+  plumbing: { service: "maintenance", title: "Whole-home maintenance check", why: "While a worker is round, a handyman can check the rest: sockets, locks, leaks." },
   electrical: { service: "appliance_repair", title: "Check your appliances", why: "After electrical work, it's a good time to have appliances checked and serviced." },
   moving: { service: "handyman", title: "Furniture assembly", why: "New place? A furniture installer can put beds, wardrobes and shelves together." },
   interior_design: { service: "painting", title: "A fresh coat of paint", why: "A new look often starts with the walls." },
@@ -61,6 +61,6 @@ export const NEXT_JOB: Partial<Record<ServiceId, { service: ServiceId; title: st
   handyman: { service: "cleaning", title: "Quick tidy-up & room refresh", why: "Once installations and mountings are done, a cleaner leaves the room spotless." },
   laundry: { service: "cleaning", title: "Bedroom & wardrobe deep clean", why: "Pair fresh laundry with a clean bedroom, mattress vacuum and wardrobe refresh." },
   beauty: { service: "photography", title: "Portrait or event photoshoot", why: "Looking your best? Book a verified photographer for your event or portraits." },
-  photography: { service: "beauty", title: "At-home grooming & makeup", why: "Preparing for another shoot or event? Book an at-home beauty pro." },
+  photography: { service: "beauty", title: "At-home grooming & makeup", why: "Preparing for another shoot or event? Book an at-home beauty worker." },
   maintenance: { service: "air_conditioning", title: "Seasonal AC filter & gas service", why: "Round out your home maintenance by getting your air conditioners serviced." },
 };

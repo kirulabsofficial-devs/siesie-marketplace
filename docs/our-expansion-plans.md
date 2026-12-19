@@ -1,6 +1,6 @@
 # Our Expansion Plans
 
-Siesie grows through five interconnected revenue engines: **Marketplace Escrow Commission, Recurring Home Care Plans, Estates & Short-Let B2B, Trade Materials & Pro Tools, and Artisan Micro-Finance**.
+Siesie grows through five interconnected revenue engines: **Marketplace Escrow Commission, Recurring Home Care Plans, Estates & Short-Let B2B, Trade Materials & Worker Tools, and Artisan Micro-Finance**.
 
 ## <mark style="color:$tint;">Expansion at a Glance</mark>
 
@@ -18,5 +18,5 @@ Siesie grows through five interconnected revenue engines: **Marketplace Escrow C
 | Marketplace Escrow Commission | 85% | 65% | 50% | 40% |
 | Recurring Home Care Plans | 15% | 25% | 25% | 25% |
 | Estates & Short-Let B2B | – | 10% | 15% | 15% |
-| Trade Materials & Pro Tools | – | – | 10% | 10% |
+| Trade Materials & Worker Tools | – | – | 10% | 10% |
 | Artisan Micro-Finance & Protection | – | – | – | 10% |

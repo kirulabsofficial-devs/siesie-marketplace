@@ -3,7 +3,7 @@ import { ChatCircleIcon } from "@phosphor-icons/react";
 import { useDb } from "../data/store";
 import { cn } from "../lib/cn";
 
-export function MessageLink({ peerId, children = "Message pro", className, perspective = "customer" }: {
+export function MessageLink({ peerId, children = "Message worker", className, perspective = "customer" }: {
   peerId: string; children?: string; className?: string; perspective?: "customer" | "worker";
 }) {
   const session = useDb((db) => db.session);

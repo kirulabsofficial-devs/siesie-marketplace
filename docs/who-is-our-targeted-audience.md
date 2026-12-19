@@ -12,6 +12,6 @@ Our primary audience is **urban households and verified tradespeople across Ghan
 
 * **Core Daily & Weekly Trades:** Cleaners, Laundry Specialists, Gardeners, Car Wash & Detailing, Home Maintenance Handymen
 * **Skilled Technical Trades:** Tilers, Plumbers, Electricians, AC Technicians, Appliance Repair Technicians, Carpenters, Painters, Welders, Roofers, CCTV & Security Technicians
-* **Lifestyle & Event Pros:** Caterers & Private Chefs, Makeup Artists, Hairstylists, Tailors & Seamstresses, Photographers, Event Decorators, Pest Control, Movers, Errand & Delivery Riders
+* **Lifestyle & Event Workers:** Caterers & Private Chefs, Makeup Artists, Hairstylists, Tailors & Seamstresses, Photographers, Event Decorators, Pest Control, Movers, Errand & Delivery Riders
 
 <mark style="color:$info;">Our 5-year vision is to scale across Africa, bringing Siesie to **30+ cities in 8+ African countries**, empowering **100,000+ verified workers** and protecting **1,000,000+ monthly home bookings**.</mark>

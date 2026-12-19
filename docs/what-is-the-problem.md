@@ -4,7 +4,7 @@
 
 Today, over 90% of home repairs, cleaning, and maintenance in Ghana happen through informal word-of-mouth channels, roadside signs, or unmoderated classifieds. There is no verification, no price transparency, no payment protection, and no recourse when things go wrong.
 
-Homeowners are forced to gamble with strangers in their private spaces, pay cash upfront with zero guarantee of completion, and chase artisans on WhatsApp for days. Meanwhile, honest, hardworking professionals lose out because customers have been burned too many times before.
+Homeowners are forced to gamble with strangers in their private spaces, pay cash upfront with zero guarantee of completion, and chase artisans on WhatsApp for days. Meanwhile, honest, hardworking workers lose out because customers have been burned too many times before.
 
 #### <mark style="color:$tint;">But the problem is bigger than a late handyman. Without trust infrastructure, the market suffers from:</mark>
 

@@ -124,7 +124,7 @@ function handle(path: string, data?: unknown): unknown {
     return user ? signIn(state, user) : { needsRegistration: true };
   }
   if (route === "/test/register" && writing) {
-    if ((input.role !== "customer" && input.role !== "worker") || input.code !== "123456") return fail(400, "Choose a customer or pro demo account.");
+    if ((input.role !== "customer" && input.role !== "worker") || input.code !== "123456") return fail(400, "Choose a customer or worker demo account.");
     const phone = normalizePhone(text(input.phone, "phone"));
     if (!/^0\d{9}$/.test(phone)) return fail(400, "Enter a 10-digit phone number.");
     if (state.users.some((person) => normalizePhone(person.phone) === phone)) return fail(409, "This phone number already has an account. Log in instead.");
@@ -153,7 +153,7 @@ function handle(path: string, data?: unknown): unknown {
     save(state);
     return sessionResult(user);
   }
-  if (user.role === "admin") return fail(403, "Messaging is available to customers and pros.");
+  if (user.role === "admin") return fail(403, "Messaging is available to customers and workers.");
   if (route === "/contacts" && !writing) return {
     userId: user.id, contacts: state.users.filter((peer) => canContact(state, user, peer)).sort((a, b) => a.name.localeCompare(b.name)).map(contact),
   };

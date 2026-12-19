@@ -66,7 +66,7 @@ export function AdminBookings() {
       {rows.length ? (
         <div className="admin-table" role="table" aria-label="Bookings">
           <div role="row" className="admin-table-head admin-cols-bookings">
-            <span role="columnheader">Booking</span><span role="columnheader">Customer → Pro</span><span role="columnheader">Area</span><span role="columnheader">Amount</span><span role="columnheader">Status</span>
+            <span role="columnheader">Booking</span><span role="columnheader">Customer → Worker</span><span role="columnheader">Area</span><span role="columnheader">Amount</span><span role="columnheader">Status</span>
           </div>
           {rows.map((j) => <BookingRow key={j.id} job={j} />)}
         </div>
@@ -76,7 +76,7 @@ export function AdminBookings() {
 }
 
 function BookingRow({ job }: { job: Job }) {
-  const names = useDb((d) => ({ customer: findCustomer(d, job.customerId)?.name ?? "Customer", worker: findWorker(d, job.workerId)?.name ?? "Pro" }));
+  const names = useDb((d) => ({ customer: findCustomer(d, job.customerId)?.name ?? "Customer", worker: findWorker(d, job.workerId)?.name ?? "Worker" }));
   const href = job.dispute && job.status === "disputed" ? `/admin/disputes/${job.id}` : undefined;
   return (
     <div role="row" className="admin-table-row admin-cols-bookings">
@@ -105,7 +105,7 @@ export function VerificationPill({ status }: { status: VerificationStatus }) {
 }
 
 export function AdminProfessionals() {
-  useTitle(`Professionals · ${BRAND.name} admin`);
+  useTitle(`Workers · ${BRAND.name} admin`);
   const db = useDb((d) => d);
   const [q, setQ] = useState("");
   const rows = useMemo(() => {
@@ -116,12 +116,12 @@ export function AdminProfessionals() {
   }, [db, q]);
   return (
     <div>
-      <PageHeader title="Professionals" lead="Everyone who has joined as a pro, newest first, with their verification status." actions={<Link to="/admin/verifications" className="message-link">Open verification queue</Link>} />
+      <PageHeader title="Workers" lead="Everyone who has joined as a worker, newest first, with their verification status." actions={<Link to="/admin/verifications" className="message-link">Open verification queue</Link>} />
       <div className="admin-toolbar"><SearchBox value={q} onChange={setQ} label="Search name, service, area or phone" /></div>
       {rows.length ? (
-        <div className="admin-table" role="table" aria-label="Professionals">
+        <div className="admin-table" role="table" aria-label="Workers">
           <div role="row" className="admin-table-head admin-cols-pros">
-            <span role="columnheader">Professional</span><span role="columnheader">Services</span><span role="columnheader">Base area</span><span role="columnheader">Jobs · rating</span><span role="columnheader">Verification</span>
+            <span role="columnheader">Worker</span><span role="columnheader">Services</span><span role="columnheader">Base area</span><span role="columnheader">Jobs · rating</span><span role="columnheader">Verification</span>
           </div>
           {rows.map((w) => {
             const stats = workerStats(db, w.id);
@@ -148,7 +148,7 @@ export function AdminProfessionals() {
             );
           })}
         </div>
-      ) : <EmptyState title="No professionals match." body="Try a different name, service or area." />}
+      ) : <EmptyState title="No workers match." body="Try a different name, service or area." />}
     </div>
   );
 }

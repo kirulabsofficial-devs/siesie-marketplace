@@ -80,7 +80,7 @@ export function ProCard({ worker, rating, reviews, distanceKm, service: matched,
             {rating === null ? <span className="pro-card-new">New on Siesie</span> : <><StarIcon size={14} aria-hidden /><strong>{rating.toFixed(1)}</strong><span>({reviews})<span className="sr-only"> reviews</span></span></>}
           </span>
         </p>
-        <p className="pro-card-bio">{worker.bio || "This pro hasn't written an introduction yet."}</p>
+        <p className="pro-card-bio">{worker.bio || "This worker hasn't written an introduction yet."}</p>
         <div className="pro-card-bottom">
           <p><span>Starting from</span><strong className="figure">{priceFrom(worker)}</strong> <small>{worker.pricing.unit}</small></p>
           <span className="pro-card-link" aria-hidden>View<ArrowRightIcon size={16} /></span>

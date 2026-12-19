@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
 
     if (!allowed) return reply(403, { error: "Origin is not allowed." });
     const user = await userFrom(req);
-    if (!user) return reply(401, { error: "Log in to your professional account to verify your identity." });
+    if (!user) return reply(401, { error: "Log in to your worker account to verify your identity." });
 
     const action = typeof body.action === "string" ? body.action : "check_session";
 

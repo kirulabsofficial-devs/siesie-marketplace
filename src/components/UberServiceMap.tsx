@@ -258,7 +258,7 @@ export function UberServiceMap({
 
   return (
     <section
-      aria-label="Interactive nearby professionals map"
+      aria-label="Interactive nearby workers map"
       className={cn(
         "overflow-hidden border-[#d8e2e8] bg-[#e9f0f4]",
         expanded
@@ -276,7 +276,7 @@ export function UberServiceMap({
           </span>
           <div className="min-w-0">
             <p className="truncate text-xs font-extrabold text-ink sm:text-sm" aria-live="polite">
-              {visibleWorkers.length} available {visibleWorkers.length === 1 ? "professional" : "professionals"} within {radiusKm} km
+              {visibleWorkers.length} available {visibleWorkers.length === 1 ? "worker" : "workers"} within {radiusKm} km
               {activeService ? ` · ${SERVICES[activeService].label}` : ""}
               {searchQuery ? ` · “${searchQuery}”` : ""}
             </p>
@@ -505,7 +505,7 @@ export function UberServiceMap({
           <div
             data-map-interactive="true"
             role="dialog"
-            aria-label={`Selected professional: ${selectedWorker.w.name}`}
+            aria-label={`Selected worker: ${selectedWorker.w.name}`}
             className={cn("animate-rise absolute inset-x-3 z-30 mx-auto max-w-xl rounded-[18px] border border-line-strong/95 bg-tile/98 p-4 shadow-[0_20px_50px_-15px_rgba(20,46,67,0.45)] backdrop-blur-xl sm:inset-x-4 sm:p-5", onGoogle ? "bottom-8 sm:bottom-9" : "bottom-3 sm:bottom-4")}
           >
             <div className="flex items-start justify-between gap-3">
@@ -603,12 +603,12 @@ export function UberServiceMap({
             className={cn("absolute inset-x-4 z-20 mx-auto max-w-md rounded-2xl border border-line-strong bg-tile/96 p-5 text-center shadow-lg backdrop-blur-md", onGoogle ? "bottom-9" : "bottom-4")}
           >
             <p className="text-sm font-extrabold text-ink">
-              No available professionals within {radiusKm} km
+              No available workers within {radiusKm} km
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-soft">
               {searchQuery || activeService
-                ? `No available professionals matching your search are currently within ${radiusKm} km of ${selectedArea || userLocation?.area || "your location"}.`
-                : `There are currently no available professionals sharing their live location within ${radiusKm} km of ${selectedArea || userLocation?.area || "your location"}.`}
+                ? `No available workers matching your search are currently within ${radiusKm} km of ${selectedArea || userLocation?.area || "your location"}.`
+                : `There are currently no available workers sharing their live location within ${radiusKm} km of ${selectedArea || userLocation?.area || "your location"}.`}
             </p>
             <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
               {radiusKm < 15 && (

@@ -174,7 +174,7 @@ export function BookingRequest() {
       schedule
         ? `\nSchedule: ${FREQUENCY_META[frequency].label} (${visitsPerCycle} visit${visitsPerCycle === 1 ? "" : "s"}/cycle${
             frequency === "daily" || frequency === "weekly" ? ` on ${daysOfWeek.map((d) => WEEKDAYS[d]).join(", ")}` : ""
-          }). Weekly escrow cycle.${autoBackupPro ? " Auto-backup pro within 2 km enabled." : ""}`
+          }). Weekly escrow cycle.${autoBackupPro ? " Auto-backup worker within 2 km enabled." : ""}`
         : "";
     const ok = await run(async () => {
       id = await requestBooking({
@@ -243,8 +243,8 @@ export function BookingRequest() {
             {protectionOpen && (
               <ul className="mt-2.5 flex flex-col gap-1.5 border-t border-celadon/25 pt-2.5 text-xs leading-relaxed text-ink-mid">
                 <li><strong>Escrow holds your payment:</strong> Pay with MTN MoMo, Telecel, AirtelTigo, or card only after you accept a quote. {fn} is paid after you inspect and approve the work (48h window).</li>
-                <li><strong>100% no-show refund:</strong> Confirm on-site arrival with your 4-digit check-in PIN. If {fn} misses the agreed window by 60+ mins, request a full refund or backup pro.</li>
-                <li><strong>Honest scope:</strong> Escrow protects your booking payment and funds stay frozen in a dispute. Property liability insurance applies only where a pro lists verified liability cover.</li>
+                <li><strong>100% no-show refund:</strong> Confirm on-site arrival with your 4-digit check-in PIN. If {fn} misses the agreed window by 60+ mins, request a full refund or backup worker.</li>
+                <li><strong>Honest scope:</strong> Escrow protects your booking payment and funds stay frozen in a dispute. Property liability insurance applies only where a worker lists verified liability cover.</li>
               </ul>
             )}
           </div>
@@ -410,7 +410,7 @@ export function BookingRequest() {
                       onChange={(e) => setAutoBackupPro(e.target.checked)}
                     />
                     <span className="font-semibold text-ink">
-                      Send a backup pro if {fn} is unavailable on a scheduled day
+                      Send a backup worker if {fn} is unavailable on a scheduled day
                     </span>
                   </label>
                 </div>
@@ -420,7 +420,7 @@ export function BookingRequest() {
 
           <section className="book-step" aria-labelledby="step-where">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <Step n={4} id="step-where" title="Where" lead="Your exact address is shared with your pro only after you pay." />
+              <Step n={4} id="step-where" title="Where" lead="Your exact address is shared with your worker only after you pay." />
               <button type="button" onClick={handleUseCurrentLocation} disabled={geoStatus === "locating"} className="press inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-wash px-4 text-sm font-bold text-brand hover:bg-brand-edge">
                 <CrosshairIcon className="size-4" aria-hidden />
                 {geoStatus === "locating" ? "Finding you…" : pinnedCoords ? `Pinned near ${pinnedCoords.area ?? area}` : "Use my location"}
@@ -435,7 +435,7 @@ export function BookingRequest() {
                 </select>
               )}
             </Field>
-            <Field id="book-address" label="Address or landmark" error={show("address")} hint="House number and street, or a landmark your pro can find.">
+            <Field id="book-address" label="Address or landmark" error={show("address")} hint="House number and street, or a landmark your worker can find.">
               {(p) => <input {...p} className="field" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House 14, Lagos Avenue, near the Shell station" autoComplete="street-address" />}
             </Field>
 
@@ -448,7 +448,7 @@ export function BookingRequest() {
                 onChange={(e) => setAutoBackupMatch(e.target.checked)}
               />
               <span className="font-semibold text-ink">
-                Share with a backup pro if {fn} doesn't reply in 30 mins
+                Share with a backup worker if {fn} doesn't reply in 30 mins
               </span>
             </label>
           </section>

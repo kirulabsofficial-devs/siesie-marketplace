@@ -34,7 +34,7 @@ export function WorkerJoin() {
     if (!LIVE_BACKEND || !ready || !session || session.role !== "customer" || claiming.current || claimError) return;
     claiming.current = true;
     void claimWorkerRole(pendingRef).catch((e: unknown) => {
-      setClaimError(e instanceof Error ? e.message : "This account couldn't be switched to a professional account.");
+      setClaimError(e instanceof Error ? e.message : "This account couldn't be switched to a worker account.");
     });
   }, [ready, session, claimError, pendingRef]);
 
@@ -54,11 +54,11 @@ export function WorkerJoin() {
     return <Navigate to="/work" replace />;
   }
   if (LIVE_BACKEND && session?.role === "customer") {
-    if (!claimError) return <p className="session-loading">Setting up your professional account…</p>;
+    if (!claimError) return <p className="session-loading">Setting up your worker account…</p>;
     return (
       <div className="mx-auto max-w-lg px-4 py-14 text-center">
-        <h1 className="display-narrow text-2xl">This account can't become a pro account</h1>
-        <p role="alert" className="mt-3 text-ink-soft">{claimError} Sign out, then create a separate professional account with another email address.</p>
+        <h1 className="display-narrow text-2xl">This account can't become a worker account</h1>
+        <p role="alert" className="mt-3 text-ink-soft">{claimError} Sign out, then create a separate worker account with another email address.</p>
         <Button className="mt-6" onClick={async () => { await signOut(); navigate(loginSignupUrl, { replace: true }); }}>Sign out</Button>
       </div>
     );

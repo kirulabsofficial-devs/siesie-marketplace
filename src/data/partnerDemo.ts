@@ -44,7 +44,7 @@ function seed(now = Date.now()): DemoState {
     earnings: [], bonuses: [], payments: [],
     applications: [
       { id: "pa_1", name: "Daniel Tetteh", email: "daniel@example.com", phone: "0245550191", businessName: "Tetteh Hardware Enterprise", registrationNo: "C0045550191", city: "Tema", area: "Ashaiman", workersKnown: 30, note: "Plumbers and masons buy from my shop every week. I can help them sign up at the counter.", status: "new", createdAt: ago(0.2) },
-      { id: "pa_2", name: "Mavis Appiah", email: "mavis@example.com", phone: "0205550192", businessName: "Appiah Printing Press", registrationNo: "BN205550192", city: "Accra", area: "Dansoman", workersKnown: 12, status: "new", createdAt: ago(1.4) },
+      { id: "pa_2", name: "Mavis Appiah", email: "mavis@example.com", phone: "0205550192", businessName: "Appiah Printing Press", city: "Accra", area: "Dansoman", workersKnown: 12, status: "new", createdAt: ago(1.4) },
       { id: "pa_0", name: partner.name, email: partner.email, phone: partner.phone, businessName: partner.businessName, registrationNo: "C0024412345", city: partner.city, area: partner.area, status: "approved", createdAt: ago(204), decidedAt: ago(200) },
     ],
   };
@@ -136,7 +136,7 @@ export function demoApply(input: PartnerApplicationInput): { status: "received" 
   const phone = normalizePhone(input.phone);
   if (s.applications.some((a) => a.status !== "declined" && (a.email === email || a.phone === phone))) return { status: "already" };
   s.applications.unshift({
-    id: `pa_${Date.now()}`, name: input.name.trim(), email, phone, businessName: input.businessName.trim(), registrationNo: input.registrationNo.trim().toUpperCase(),
+    id: `pa_${Date.now()}`, name: input.name.trim(), email, phone, businessName: input.businessName.trim(), ...(input.registered ? { registrationNo: input.registrationNo.trim().toUpperCase() } : {}),
     city: input.city, area: input.area.trim(), ...(input.workersKnown ? { workersKnown: Number(input.workersKnown) } : {}), ...(input.note.trim() ? { note: input.note.trim() } : {}),
     status: "new", createdAt: new Date().toISOString(),
   });
@@ -232,9 +232,10 @@ export function demoAdmin(db: Db, action: "settings" | "approve" | "decline" | "
       if (reason.length < 10) fail("Give a short reason. It is sent to the applicant.");
       Object.assign(a, { status: "declined", decisionNote: reason, decidedAt: at });
     } else {
+      if (!a.registrationNo && input.verifiedOnWhatsApp !== true) fail("This applicant has no business certificate. Verify them on WhatsApp, then approve.");
       let code: string;
       do code = `PM-${crypto.randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase()}`; while (s.partners.some((p) => p.code === code));
-      Object.assign(a, { status: "approved", decidedAt: at });
+      Object.assign(a, { status: "approved", decidedAt: at, ...(a.registrationNo ? {} : { decisionNote: "No business certificate. Verified on WhatsApp." }) });
       s.partners.push({ id: `pm_${a.id}`, code, name: a.name, email: a.email, phone: a.phone, businessName: a.businessName, city: a.city, area: a.area, status: "active", sharePct: s.sharePct, bonusAmount: s.bonusAmount, bonusAfter: s.bonusAfter, joinedAt: at });
     }
   } else {

@@ -144,18 +144,18 @@ try {
   assert.equal((await chat('customer', `/conversations/${c.id}/messages`, { body: 'Hello from a customer', clientId: 'retry-1' })).message.id, message.id);
   await assert.rejects(chat('customer', `/conversations/${c.id}/messages`, { body: 'Different retry', clientId: 'retry-1' }), /already used/);
   await assert.rejects(chat('other', `/conversations/${c.id}/messages`), /unavailable/);
-  await assert.rejects(chat('admin', `/conversations/${c.id}/messages`), /customer or professional/);
+  await assert.rejects(chat('admin', `/conversations/${c.id}/messages`), /customer or worker/);
   assert.equal((await chat('worker', '/conversations')).conversations[0].unreadCount, 1);
   await chat('worker', `/conversations/${c.id}/read`, { messageId: message.id });
   assert.equal((await chat('worker', '/conversations')).conversations[0].unreadCount, 0);
   assert.equal((await chat('customer', '/conversations')).conversations[0].peerReadCursor, message.sequence);
-  await chat('worker', `/conversations/${c.id}/messages`, { body: 'Hello from a professional', clientId: 'reply' });
+  await chat('worker', `/conversations/${c.id}/messages`, { body: 'Hello from a worker', clientId: 'reply' });
   const page = await chat('customer', `/conversations/${c.id}/messages`, null, 0, 1);
   assert.equal(page.messages.length, 1); assert.equal(page.hasMore, true);
   pass('Shared messages enforce membership and sender identity, retries, unread counts, receipts and pagination');
   const callId = crypto.randomUUID();
   await assert.rejects(call('other', 'create', { callId, conversationId: c.id, mode: 'voice' }), /conversation/);
-  await assert.rejects(call('admin', 'sync'), /customer or pro/);
+  await assert.rejects(call('admin', 'sync'), /customer or worker/);
   const created = (await call('customer', 'create', { callId, conversationId: c.id, mode: 'video' })).call;
   assert.equal(created.callerId, ids.customer); assert.equal(created.calleeId, ids.worker);
   assert.equal(created.deliveredAt, null, 'Calling, not yet ringing on the other device');
@@ -214,7 +214,7 @@ try {
   assert.equal(byId[missedId].seconds, null); assert.equal(byId[reverseId].state, 'declined');
   assert.equal((await history('worker')).find(h => h.id === callId).outgoing, false, 'Direction is from the viewer');
   await assert.rejects(call('other', 'history', { conversationId: c.id }), /unavailable/);
-  await assert.rejects(call('admin', 'history', { conversationId: c.id }), /customer or pro/);
+  await assert.rejects(call('admin', 'history', { conversationId: c.id }), /customer or worker/);
   pass('Calls show Calling until the other device rings; history lists both sides\' calls with honest durations; missed calls link to the chat');
   await assert.rejects(action('customer', 'settings', { commissionPct: 0, confirmWindowHours: 24 }), /Admin/);
   assert.equal((await snapshot('customer')).settings.commissionPct, 5, 'A new database starts at 5%');
@@ -313,11 +313,11 @@ try {
   await profile('customer', { name: '  Ama   Owusu ', phone: '+233 24 412 3456', area: 'Osu', avatar });
   const saved = await self();
   assert.equal(saved.name, 'Ama Owusu'); assert.equal(saved.phone, '0244123456'); assert.equal(saved.area, 'Osu'); assert.equal(saved.avatar, avatar);
-  assert.equal((await self('worker')).avatar, avatar, 'A pro the customer has a booking with sees their photo');
+  assert.equal((await self('worker')).avatar, avatar, 'A worker the customer has a booking with sees their photo');
   assert.equal((await self('admin')).avatar, avatar);
   assert.equal((await snapshot('other')).customers.some((x) => x.id === ids.customer), false, 'Other customers never see them');
   const canLoad = async (who) => (await as(who, "select count(*)::int as n from storage.objects where bucket_id='siesie-private' and name=$1", [avatarPath]))[0].n;
-  assert.deepEqual([await canLoad('customer'), await canLoad('worker'), await canLoad('admin'), await canLoad('other')], [1, 1, 1, 0], 'Only the owner, their pro and admins can load the file');
+  assert.deepEqual([await canLoad('customer'), await canLoad('worker'), await canLoad('admin'), await canLoad('other')], [1, 1, 1, 0], 'Only the owner, their worker and admins can load the file');
   await profile('customer', { name: 'Ama Owusu', phone: '0244123456', area: 'Osu' });
   assert.equal((await self()).avatar, avatar, 'Leaving the photo out keeps it');
   await profile('customer', { area: 'Labone' });
@@ -329,8 +329,8 @@ try {
   await assert.rejects(profile('customer', { ...valid, name: 'A' }), /full name/);
   await assert.rejects(profile('customer', { ...valid, phone: '12345' }), /Ghana mobile/);
   await assert.rejects(profile('customer', { ...valid, role: 'admin' }), /Unexpected profile field/);
-  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241000003', area: 'East Legon' }), /Unexpected profile field/, 'Pros change only their photo here');
-  await assert.rejects(profile('admin', { avatar: null }), /Customer or professional access/);
+  await assert.rejects(profile('worker', { name: 'Real Worker', phone: '0241000003', area: 'East Legon' }), /Unexpected profile field/, 'Workers change only their photo here');
+  await assert.rejects(profile('admin', { avatar: null }), /Customer or worker access/);
   await assert.rejects(profile(null, valid), /permission denied/);
   await assert.rejects(profile('customer', { ...valid, name: '<>' }), /full name/, 'Markup characters are removed before the length check');
   await profile('customer', { ...valid, avatar: null });
@@ -344,7 +344,7 @@ try {
   await assert.rejects(as('worker', "insert into storage.objects(bucket_id,name) values('siesie-portfolio',$1)", [`${ids.customer}/avatar/forged.webp`]), /row-level security/);
   await assert.rejects(profile('worker', { avatar: proAvatar }), /Upload your photo/, 'Only a file they uploaded');
   await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-portfolio',$1)", [proPath]);
-  await assert.rejects(profile('worker', { avatar: `storage://siesie-private/${ids.worker}/avatar/${crypto.randomUUID()}.jpeg` }), /Upload your photo/, 'A pro photo lives in the public bucket');
+  await assert.rejects(profile('worker', { avatar: `storage://siesie-private/${ids.worker}/avatar/${crypto.randomUUID()}.jpeg` }), /Upload your photo/, 'A worker photo lives in the public bucket');
   await assert.rejects(profile('customer', { avatar: proAvatar }), /Upload your photo/, 'Nobody can use someone else\'s photo');
   assert.equal(await proPhoto('worker'), undefined);
   await profile('worker', { avatar: proAvatar });
@@ -352,8 +352,8 @@ try {
   await profile('worker', { avatar: null });
   assert.equal(await proPhoto('customer'), undefined, 'Removing it removes it for everyone');
   await as('worker', "delete from storage.objects where bucket_id='siesie-portfolio' and name=$1", [proPath]);
-  assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [proPath])).rows[0].n, 0, 'Pros can delete their old photo');
-  pass('Customers edit their own name, phone, area and photo, seen only by them, their pros and admins; pros set their own public photo; each photo must be the person\'s own upload');
+  assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [proPath])).rows[0].n, 0, 'Workers can delete their old photo');
+  pass('Customers edit their own name, phone, area and photo, seen only by them, their workers and admins; workers set their own public photo; each photo must be the person\'s own upload');
 
   // Siesie Assistant: a job marked done opens a check-in while the payment is held; answers arrive through the service role.
   const paidJob = (id, title) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'in_progress', JSON.stringify({
@@ -463,7 +463,7 @@ try {
   const caseRow = (await snapshot('admin')).supportCases.find((s) => s.feedbackId === queued.id);
   assert.equal(caseRow.status, 'open'); assert.equal(caseRow.category, 'unfinished'); assert.equal(caseRow.jobId, 'SS-FEEDBK02-0001');
   assert.ok((await snapshot('admin')).notices.some((n) => n.link === '/admin/insights#cases' && n.text.includes(caseRow.reference)));
-  assert.deepEqual((await snapshot('worker')).feedback, [], 'Pros never see what customers wrote'); assert.deepEqual((await snapshot('worker')).supportCases, []);
+  assert.deepEqual((await snapshot('worker')).feedback, [], 'Workers never see what customers wrote'); assert.deepEqual((await snapshot('worker')).supportCases, []);
   assert.deepEqual((await snapshot('customer')).supportCases, [], 'Nor do other customers');
   const own = await snapshot('other');
   assert.equal(own.feedback.length, 3); assert.equal(own.supportCases.length, 1);
@@ -490,8 +490,8 @@ try {
   await assert.rejects(home(null, 'save_pro', { workerId: ids.worker }), /permission denied/);
   await home('other', 'save_pro', { workerId: ids.worker, saved: true }); await home('other', 'save_pro', { workerId: ids.worker, saved: true });
   assert.deepEqual((await snapshot('other')).savedPros.map((s) => s.workerId), [ids.worker], 'Saving twice keeps one');
-  assert.deepEqual((await snapshot('customer')).savedPros, [], "Another customer's saved pros stay private");
-  await assert.rejects(home('other', 'save_pro', { workerId: '20000000-0000-4000-8000-000000000099', saved: true }), /verified pro/);
+  assert.deepEqual((await snapshot('customer')).savedPros, [], "Another customer's saved workers stay private");
+  await assert.rejects(home('other', 'save_pro', { workerId: '20000000-0000-4000-8000-000000000099', saved: true }), /verified worker/);
   await home('other', 'save_pro', { workerId: ids.worker, saved: false });
   assert.deepEqual((await snapshot('other')).savedPros, []);
   const todoId = await home('other', 'todo_add', { title: '  Fix the guest bathroom tap ', service: 'plumbing' });
@@ -513,7 +513,7 @@ try {
   await assert.rejects(home('other', 'reminder_set', { service: 'gardening', cadence: 'daily' }), /how often/);
   let reminders = (await snapshot('other')).reminders;
   assert.deepEqual(reminders.map((r) => [r.service, r.cadence]).sort(), [['cleaning', '1m'], ['gardening', '3m']], 'One reminder per service');
-  assert.equal(reminders.find((r) => r.service === 'cleaning').workerId, ids.worker, 'Changing how often keeps the pro');
+  assert.equal(reminders.find((r) => r.service === 'cleaning').workerId, ids.worker, 'Changing how often keeps the worker');
   // A due reminder arrives once, in the Siesie thread with a notice, then moves to its next date.
   await db.query("update public.siesie_care_reminders set next_due=current_date-40 where service='cleaning'");
   const beforeDue = (await thread()).messages.length;
@@ -526,10 +526,10 @@ try {
   assert.ok((await snapshot('other')).reminders.find((r) => r.service === 'cleaning').nextDue > new Date().toISOString().slice(0, 10), 'The next reminder is in the future');
   await home('other', 'reminder_set', { service: 'gardening', cadence: 'off' });
   assert.deepEqual((await snapshot('other')).reminders.map((r) => r.service), ['cleaning']);
-  assert.deepEqual((await snapshot('worker')).reminders, [], 'Pros never see reminders');
+  assert.deepEqual((await snapshot('worker')).reminders, [], 'Workers never see reminders');
   const known = (await snapshot('worker')).customers.find((c) => c.id === ids.other);
-  assert.ok(known.completedBookings >= 2, 'A pro sees how many bookings their customer has finished (their tier)');
-  pass('Customers keep their own trusted pros, to-do list and reminders; check-in answers become reminders; due reminders arrive once in the Siesie thread; pros see a customer\'s tier but none of the rest');
+  assert.ok(known.completedBookings >= 2, 'A worker sees how many bookings their customer has finished (their tier)');
+  pass('Customers keep their own trusted workers, to-do list and reminders; check-in answers become reminders; due reminders arrive once in the Siesie thread; workers see a customer\'s tier but none of the rest');
   // Waitlist mode: anyone can read the mode; only an admin switches it (audited); guests and
   // accounts without early access get no data and can't book; sign-ups need an invite; and
   // anyone can join the waitlist, which only admins can read.
@@ -608,7 +608,7 @@ try {
   await platform('admin', 'set_mode', { mode: 'live' });
   assert.equal(await mode(), 'live');
   assert.ok((await snapshot('customer')).jobs.length > 0);
-  assert.ok((await snapshot(null)).workers.length > 0, 'Guests see verified pros again');
+  assert.ok((await snapshot(null)).workers.length > 0, 'Guests see verified workers again');
   assert.deepEqual((await platform('admin', 'overview')).audit.filter((a) => a.action === 'application_mode').map((a) => a.details.to), ['live', 'waitlist']);
   pass('Waitlist mode: the mode is public and only admins switch it (audited); guests and accounts without early access get no data and cannot book; sign-ups need an invite; anyone can join the waitlist and only admins can read it');
   // Sign-up details from a script are cleaned; a phone number that isn't a Ghana mobile is refused; nobody signs up as an admin.
@@ -637,7 +637,7 @@ try {
   assert.deepEqual(demand.unmet[0], { query: 'overgrown edges', service: 'gardening', area: 'East Legon', count: 2 });
   assert.deepEqual(demand.areas, [{ area: 'East Legon', count: 2 }]);
   assert.deepEqual(demand.services, [{ service: 'gardening', count: 2, zero: 2 }, { service: 'plumbing', count: 1, zero: 0 }]);
-  pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where pros are missing');
+  pass('Search telemetry: anyone adds an anonymous search; phone numbers, emails and unknown values are never kept; only admins read the demand and where workers are missing');
 
   // Worker referral program: unique codes, private visibility, self-referral blocked, 3 referrals unlock Storefront QR.
   const workerSelfSnap = (await snapshot('worker')).workers.find((w) => w.id === ids.worker);
@@ -893,9 +893,9 @@ try {
   await action('r1', 'claim_worker_role', { referralCode: pmCode });
   const refsBefore = (await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount;
   await action('ekow', 'claim_worker_role', { referralCode: workerSelfSnap.referralCode });
-  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, refsBefore, "A partner's recruit can't be claimed by a pro as well");
+  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, refsBefore, "A partner's recruit can't be claimed by a worker as well");
   hub = (await partner('nana')).partner;
-  assert.deepEqual(hub.workers.map((w) => w.name).sort(), ['Ekow Addo', 'Yaw Darko'], 'Not the partner, not working pros, not another pro\'s recruit');
+  assert.deepEqual(hub.workers.map((w) => w.name).sort(), ['Ekow Addo', 'Yaw Darko'], 'Not the partner, not working workers, not another worker\'s recruit');
   assert.equal(hub.waitlisted, 0);
   assert.equal(JSON.stringify(hub).includes('0249200001'), false, 'Partners never receive a phone number');
   assert.ok((await snapshot('nana')).notices.some((n) => n.text === 'Ekow joined Siesie with your partner link.'));
@@ -1005,8 +1005,27 @@ try {
   await partnerAdmin('admin', 'update', { partnerId, sharePct: 20, bonusAmount: 20, bonusAfter: 600, status: 'paused' });
   await partnerAdmin('admin', 'update', { partnerId, status: 'active', bonusAmount: 0 });
   await db.query('update public.siesie_settings set commission_pct=5');
+  // No business certificate: the application is taken, and can't be approved until an admin has verified them on WhatsApp.
+  await partnerAdmin('admin', 'settings', { sharePct: 20, open: true });
+  const uncertified = { ...form, clientId: 'pm-6', name: 'Esi Mensima', email: 'esi.shop@example.com', phone: '0247770006', businessName: 'Esi Provisions' };
+  await assert.rejects(apply({ ...uncertified, registrationNo: '' }, '10.9.6.1'), /TIN/, 'A certificate number is only skipped by saying there is none');
+  assert.deepEqual(await apply({ ...uncertified, registered: false, registrationNo: 'C0099999999' }, '10.9.6.2'), { status: 'received' });
+  const esi = (await partnerAdmin('admin', 'overview')).applications.find((a) => a.name === 'Esi Mensima');
+  assert.equal(esi.registrationNo, undefined, 'A number typed before answering "No" is not kept');
+  assert.ok((await snapshot('admin')).notices.some((n) => /^Partner application from Esi Mensima .*verify them on WhatsApp\.$/.test(n.text)), 'Admins are told to verify them on WhatsApp');
+  for (const verifiedOnWhatsApp of [undefined, false, 'true']) await assert.rejects(partnerAdmin('admin', 'approve', { applicationId: esi.id, verifiedOnWhatsApp }), /Verify them on WhatsApp/);
+  assert.match((await partnerAdmin('admin', 'approve', { applicationId: esi.id, verifiedOnWhatsApp: true })).code, /^PM-/);
+  assert.equal((await partnerAdmin('admin', 'overview')).applications.find((a) => a.id === esi.id).decisionNote, 'No business certificate. Verified on WhatsApp.');
+  assert.deepEqual((await db.query("select details->>'verifiedOn' as how from public.siesie_admin_audit where action='partner_approve' order by created_at")).rows.map((r) => r.how), ['certificate', 'whatsapp'], 'How each partner was verified is in the admin log');
+  pass('A partner without a business certificate can apply, and is approved only after being verified on WhatsApp');
   pass("The partner bonus: earned once at the finished total, taken back if a payout fails, paid with the share, and always inside Siesie's commission while the worker's pay stays the same");
   }
+
+  // Comments and one phrase about a certificate aside, no message from the database says "pro" or "professional".
+  const said = (await db.query("select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','siesie_private')")).rows
+    .flatMap(({ proname, prosrc }) => prosrc.split('\n').filter((line) => !/^\s*--/.test(line) && /\b(pros?|professionals?)\b/i.test(line.replace('Your professional credential', '').replace(/PRO-|\^PRO/g, ''))).map((line) => `${proname}: ${line.trim()}`));
+  assert.deepEqual(said, [], 'People are called workers in every database message');
+  pass('Database messages and alerts say "worker"');
 
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }

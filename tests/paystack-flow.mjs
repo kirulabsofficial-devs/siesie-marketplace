@@ -475,7 +475,7 @@ try {
   assert.equal(missedRow.status, 'sent');
   assert.equal(missedRow.sms_status, 'sent');
   assert.equal(missedRow.sms_provider_id, 'ark_1');
-  pass('Customers and pros are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
+  pass('Customers and workers are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
 
   // ── Google OAuth worker role promotion & the Persona ID check ──
   const googleProId = '40000000-0000-4000-8000-000000000001';
@@ -557,7 +557,7 @@ try {
   const adminNoticesAfterPersona = await notices('admin');
   assert.ok(
     adminNoticesAfterPersona.some((t) => t.includes('Kofi Mensah passed the Persona ID check (National ID card) and is now live.')),
-    'Admins are notified on the dashboard when Persona approves a professional',
+    'Admins are notified on the dashboard when Persona approves a worker',
   );
   // Field names arrive as the template wrote them, in snake_case.
   assert.deepEqual(
@@ -569,7 +569,7 @@ try {
   for (const [n, id] of [[1, '40000000-0000-4000-8000-0000000000a1'], [2, '40000000-0000-4000-8000-0000000000a2']]) {
     await db.query(
       'insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',
-      [id, `sandbox${n}@test.com`, JSON.stringify({ full_name: `Sandbox Pro ${n}` })],
+      [id, `sandbox${n}@test.com`, JSON.stringify({ full_name: `Sandbox Worker ${n}` })],
     );
     const inquiryId = `inq_Sandbox000${n}`;
     const sandboxDeps = {
@@ -592,7 +592,7 @@ try {
     assert.equal(docs.number, 'Persona KYC');
     assert.equal(docs.verifiedName, undefined);
   }
-  pass('Persona sandbox checks work for several pros, are marked as simulated, and verify nobody until an admin approves');
+  pass('Persona sandbox checks work for several workers, are marked as simulated, and verify nobody until an admin approves');
   pass('Google OAuth worker promotion and the Persona ID check activate the worker only on approval and notify admins');
 
   console.log(`Completed ${checks} Paystack flow groups.`);

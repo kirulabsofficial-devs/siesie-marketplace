@@ -185,7 +185,7 @@ function buildPortraitSvg(spec: PortraitSpec, seedKey: string): string {
     ? `<circle cx="37" cy="58" r="2.4" fill="#fbbf24"/><circle cx="83" cy="58" r="2.4" fill="#fbbf24"/>`
     : "";
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Professional portrait">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Worker portrait">
     <defs>
       <linearGradient id="bg-${safeId}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="${spec.bgFrom}"/>
@@ -225,7 +225,7 @@ const AVATAR_CACHE = new Map<string, string>();
  */
 export function workerAvatarUrl(
   workerOrId?: Pick<Worker, "id" | "name" | "avatar" | "availability" | "ghanaCard"> | string | null,
-  fallbackName = "Siesie Pro",
+  fallbackName = "Siesie Worker",
 ): string {
   if (!workerOrId) {
     return getPortraitById("default", fallbackName);

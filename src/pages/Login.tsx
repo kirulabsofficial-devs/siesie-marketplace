@@ -169,7 +169,7 @@ function DemoLogin() {
               )}
             >
               <BriefcaseIcon className="size-3.5" aria-hidden />
-              Professional
+              Worker
             </button>
           </div>
 
@@ -216,11 +216,11 @@ function DemoLogin() {
             {step === "phone" && (
               <form onSubmit={sendCode} className="flex flex-col gap-5" noValidate>
                 <div>
-                  <p className="eyebrow text-brand">{selectedRole === "worker" ? "Professional portal" : "Customer account"}</p>
+                  <p className="eyebrow text-brand">{selectedRole === "worker" ? "Worker portal" : "Customer account"}</p>
                   <h1 className="display mt-1 text-[1.875rem]">Log in or sign up</h1>
                   <p className="mt-2 text-ink-soft">
                     {selectedRole === "worker"
-                      ? "Sign in to your professional workspace with a sample account and the demo code 123456."
+                      ? "Sign in to your workspace with a sample account and the demo code 123456."
                       : "Explore with a sample account and the demo code 123456. No SMS is sent."}
                   </p>
                 </div>
@@ -244,7 +244,7 @@ function DemoLogin() {
                 <p className="text-sm text-ink-soft">
                   {selectedRole === "worker" ? (
                     <>
-                      New professional on {BRAND.name}?{" "}
+                      New worker on {BRAND.name}?{" "}
                       <Link to="/join" className="font-bold text-brand underline underline-offset-4">
                         Complete your worker application
                       </Link>
@@ -304,14 +304,14 @@ function DemoLogin() {
             {step === "new" && selectedRole === "worker" && (
               <div className="flex flex-col gap-5">
                 <div>
-                  <p className="eyebrow text-brand">Professional portal</p>
-                  <h1 className="display mt-1 text-[1.875rem]">Register as a pro</h1>
+                  <p className="eyebrow text-brand">Worker portal</p>
+                  <h1 className="display mt-1 text-[1.875rem]">Register as a worker</h1>
                   <p className="mt-2 text-ink-soft">
-                    <span className="figure">{fmtPhone(number)}</span> isn't registered as a professional yet. Set up your services, areas and Ghana Card verification to start receiving requests.
+                    <span className="figure">{fmtPhone(number)}</span> isn't registered as a worker yet. Set up your services, areas and Ghana Card verification to start receiving requests.
                   </p>
                 </div>
                 <LinkButton to="/join" size="lg">
-                  Continue to professional registration
+                  Continue to worker registration
                 </LinkButton>
                 <button
                   type="button"

@@ -759,11 +759,11 @@ const validService = (service: string | undefined): service is ServiceId => !!se
 export function saveProLocally(workerId: string, saved: boolean) {
   commit((d) => {
     const me = signedInCustomer(d);
-    if (findWorker(d, workerId)?.verification !== "verified") throw new ActionError("Choose a verified pro.");
+    if (findWorker(d, workerId)?.verification !== "verified") throw new ActionError("Choose a verified worker.");
     d.savedPros ??= [];
     const has = d.savedPros.some((s) => s.customerId === me && s.workerId === workerId);
     if (saved && !has) {
-      if (d.savedPros.filter((s) => s.customerId === me).length >= 100) throw new ActionError("You can save up to 100 pros.");
+      if (d.savedPros.filter((s) => s.customerId === me).length >= 100) throw new ActionError("You can save up to 100 workers.");
       d.savedPros.unshift({ customerId: me, workerId, createdAt: now() });
     }
     if (!saved) d.savedPros = d.savedPros.filter((s) => !(s.customerId === me && s.workerId === workerId));
@@ -940,7 +940,7 @@ export async function updateWorkerPhoto(workerId: string, avatar: string | null)
   }
   commit((d) => {
     const w = findWorker(d, workerId);
-    if (!w) throw new ActionError("Professional not found.");
+    if (!w) throw new ActionError("Worker not found.");
     if (avatar === null) delete w.avatar; else w.avatar = avatar;
   });
 }
@@ -1131,17 +1131,17 @@ export function switchJobToBackupWorker(jobId: string, backupWorkerId: string) {
   commit((d) => {
     const job = mustJob(d, jobId);
     jobActor(d, job, "customer");
-    guard(job, ["requested"], "switch to a backup professional");
+    guard(job, ["requested"], "switch to a backup worker");
     const nextWorker = findWorker(d, backupWorkerId);
     if (!nextWorker || nextWorker.verification !== "verified" || !nextWorker.services.includes(job.service)) {
-      throw new ActionError("Choose a verified backup professional in this service.");
+      throw new ActionError("Choose a verified backup worker in this service.");
     }
     const oldWorker = findWorker(d, job.workerId);
     job.workerId = nextWorker.id;
     log(
       job,
       "customer",
-      `Switched request to verified backup pro ${nextWorker.name.split(" ")[0]}${oldWorker ? ` (was waiting on ${oldWorker.name.split(" ")[0]})` : ""}`,
+      `Switched request to verified backup worker ${nextWorker.name.split(" ")[0]}${oldWorker ? ` (was waiting on ${oldWorker.name.split(" ")[0]})` : ""}`,
     );
     notify(d, nextWorker.id, `Fast-quote backup request: “${job.title}” in ${job.area}. Reply quickly to win the booking!`, jobId);
   });
@@ -1199,7 +1199,7 @@ export function checkInJob(jobId: string, pin: string) {
     }
     job.checkedInAt = now();
     log(job, "worker", "Worker checked in on site with arrival PIN");
-    notify(d, job.customerId, `Your pro checked in on site for “${job.title}”.`, jobId);
+    notify(d, job.customerId, `Your worker checked in on site for “${job.title}”.`, jobId);
   });
 }
 
@@ -1469,7 +1469,7 @@ export async function registerWorker(input: WorkerProfileInput) {
   }
   const payoutKey = normalizePayoutKey(sanitized.payout);
   if (payoutKey && db.workers.some((w) => normalizePayoutKey(w.payout) === payoutKey)) {
-    throw new ActionError("This payout account is already linked to another professional.");
+    throw new ActionError("This payout account is already linked to another worker.");
   }
   const result = await sessionAction("/test/register", { role: "worker", name: sanitized.name, phone: sanitized.phone, area: sanitized.baseArea, services: sanitized.services, code: "123456" });
   const id = result.session!.userId;
@@ -1549,7 +1549,7 @@ export function updateWorker(
     if (sanitized.payout) {
       const payoutKey = normalizePayoutKey(sanitized.payout);
       if (payoutKey && d.workers.some((other) => other.id !== workerId && normalizePayoutKey(other.payout) === payoutKey)) {
-        throw new ActionError("This payout account is already linked to another professional.");
+        throw new ActionError("This payout account is already linked to another worker.");
       }
     }
     Object.assign(w, sanitized);

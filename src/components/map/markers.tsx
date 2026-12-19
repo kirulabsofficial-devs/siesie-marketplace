@@ -154,7 +154,7 @@ export function ClusterMarker({ members, onOpen }: { members: MapWorker[]; onOpe
       type="button"
       data-map-interactive="true"
       data-worker-cluster={members.length}
-      aria-label={`${members.length} professionals here. Zoom in to see them.`}
+      aria-label={`${members.length} workers here. Zoom in to see them.`}
       onClick={(e) => {
         e.stopPropagation();
         onOpen();

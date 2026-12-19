@@ -21,7 +21,7 @@ export function findDuplicateMatches(db: Db, accountId: string): string[] {
 
   const others = [
     ...db.customers.filter((c) => c.id !== accountId).map((c) => ({ kind: "customer", ...c, worker: undefined as typeof targetWorker })),
-    ...db.workers.filter((w) => w.id !== accountId).map((w) => ({ kind: "professional", ...w, worker: w })),
+    ...db.workers.filter((w) => w.id !== accountId).map((w) => ({ kind: "worker", ...w, worker: w })),
   ];
 
   for (const other of others) {

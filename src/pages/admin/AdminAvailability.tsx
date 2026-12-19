@@ -13,7 +13,7 @@ import { ago } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { cn } from "../../lib/cn";
 
-const ROLE: Record<string, string> = { admin: "Admin", customer: "Customer", worker: "Pro" };
+const ROLE: Record<string, string> = { admin: "Admin", customer: "Customer", worker: "Worker" };
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
 /**
@@ -61,7 +61,7 @@ export function AdminAvailability() {
           <p className="availability-label">siesie.app is in</p>
           <h2 id="availability-mode" className={cn("availability-mode", live ? "is-live" : "is-waitlist")}><span aria-hidden />{live ? "Live mode" : "Waitlist mode"}</h2>
           <p className="availability-explain">{live
-            ? "The marketplace is open to everyone: customers can sign up, browse and book, and pros can join."
+            ? "The marketplace is open to everyone: customers can sign up, browse and book, and workers can join."
             : "The public sees the waitlist and can join it. Only admins and the accounts below can sign in and use the app. New accounts need an invitation."}</p>
           <p className="availability-meta">Changed {ago(data.updatedAt)}{data.updatedBy ? ` by ${data.updatedBy}` : ""}. <Link to="/waitlist" className="font-bold text-brand hover:underline">Preview the waitlist page</Link></p>
         </div>
@@ -88,8 +88,8 @@ export function AdminAvailability() {
       <Dialog open={!!confirming} onClose={() => setConfirming(null)} title={confirming === "live" ? "Open Siesie to the public?" : "Switch to waitlist mode?"}>
         <div className="flex flex-col gap-4">
           <p className="text-[1.0625rem] leading-relaxed">{confirming === "live"
-            ? "Switching to live mode will open Siesie to the general public on siesie.app. Anyone can sign up, browse pros and book straight away."
-            : "Switching to waitlist mode will restrict public access to the waitlist page. Customers and pros without early access will be signed out and can't book, message or call until Siesie is live again."}</p>
+            ? "Switching to live mode will open Siesie to the general public on siesie.app. Anyone can sign up, browse workers and book straight away."
+            : "Switching to waitlist mode will restrict public access to the waitlist page. Customers and workers without early access will be signed out and can't book, message or call until Siesie is live again."}</p>
           <p className="rounded-[var(--radius-tile)] bg-grout p-3 text-sm text-ink-mid">It takes effect within a minute in every open browser, without a new release. You can switch back at any time.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant={confirming === "live" ? "primary" : "danger"} onClick={async () => {
@@ -209,7 +209,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
   const download = () => run(async () => {
     const all = await waitlistRows();
     const header = ["Joined", "Name", "Email", "Phone", "City", "Neighbourhood", "Joining as", "Services", "Years of experience", "Answer"];
-    const lines = all.map((r) => [r.createdAt, r.name, r.email, r.phone, r.city, r.area ?? "", r.role === "customer" ? "Customer" : "Service provider", r.services.map((s) => SERVICES[s]?.label ?? s).join("; "), r.experienceYears ?? "", r.answer ?? ""].map(csvCell).join(","));
+    const lines = all.map((r) => [r.createdAt, r.name, r.email, r.phone, r.city, r.area ?? "", r.role === "customer" ? "Customer" : "Workervider", r.services.map((s) => SERVICES[s]?.label ?? s).join("; "), r.experienceYears ?? "", r.answer ?? ""].map(csvCell).join(","));
     const url = URL.createObjectURL(new Blob([[header.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `siesie-waitlist-${new Date().toISOString().slice(0, 10)}.csv` });
     a.click();
@@ -228,7 +228,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <StatCard label="Joined" value={String(w.total)} tone="brand" />
         <StatCard label="Customers" value={String(w.customers)} tone="neutral" />
-        <StatCard label="Service providers" value={String(w.providers)} tone="neutral" />
+        <StatCard label="Workerviders" value={String(w.providers)} tone="neutral" />
         <StatCard label="In the last 7 days" value={String(w.lastWeek)} tone="released" />
       </div>
       {w.total > 0 && (
@@ -253,7 +253,7 @@ function WaitlistSummary({ data }: { data: PlatformOverview }) {
           {rows.map((r) => (
             <div key={r.id} role="row" className="admin-table-row admin-cols-waitlist">
               <span role="cell" className="font-bold text-ink">{r.name}<span className="block text-xs font-normal text-ink-faint">{r.email} · {r.phone}</span></span>
-              <span role="cell"><span className="admin-cell-label">Joining as </span>{r.role === "customer" ? "Customer" : `Service provider${r.experienceYears !== undefined ? ` · ${r.experienceYears} yrs` : ""}`}</span>
+              <span role="cell"><span className="admin-cell-label">Joining as </span>{r.role === "customer" ? "Customer" : `Workervider${r.experienceYears !== undefined ? ` · ${r.experienceYears} yrs` : ""}`}</span>
               <span role="cell"><span className="admin-cell-label">Where </span>{[r.area, r.city].filter(Boolean).join(", ")}</span>
               <span role="cell" className="text-sm text-ink-soft"><span className="admin-cell-label">Services </span>{r.services.map((s) => SERVICES[s]?.label ?? s).join(", ") || "—"}</span>
               <span role="cell"><span className="admin-cell-label">Joined </span>{ago(r.createdAt)}</span>

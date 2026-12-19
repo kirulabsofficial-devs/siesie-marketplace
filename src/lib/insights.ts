@@ -102,9 +102,9 @@ export function returnScore(input: { daysSinceLast: number | null; bookings: num
   else if (input.bookings === 2) parts.push([20, "Booked twice"]);
   else if (input.bookings === 1) parts.push([10, "One booking"]);
   if (input.lastRating !== null) parts.push(input.lastRating >= 5 ? [20, "Rated the last job 5 stars"] : input.lastRating === 4 ? [15, "Rated the last job 4 stars"] : input.lastRating === 3 ? [5, "Rated the last job 3 stars"] : [-10, `Rated the last job ${input.lastRating} star${input.lastRating === 1 ? "" : "s"}`]);
-  if (input.rebook === "yes") parts.push([15, "Said they'd book the pro again"]);
-  else if (input.rebook === "maybe") parts.push([5, "Might book the pro again"]);
-  else if (input.rebook === "no") parts.push([-15, "Wants a different pro next time"]);
+  if (input.rebook === "yes") parts.push([15, "Said they'd book the worker again"]);
+  else if (input.rebook === "maybe") parts.push([5, "Might book the worker again"]);
+  else if (input.rebook === "no") parts.push([-15, "Wants a different worker next time"]);
   if (input.openComplaint) parts.push([-20, "Has an open support case"]);
   const score = Math.max(0, Math.min(100, parts.reduce((s, [p]) => s + p, 0)));
   const likelihood: Likelihood = score >= 65 ? "high" : score >= 40 ? "medium" : "low";
@@ -149,7 +149,7 @@ export function computeInsights(db: Db, now = Date.now()): Insights {
       a.flagged ? "Says it still isn't right" : null,
       a.priceClarity === "issue" ? "Issue with price" : null,
       a.tidiness === "needs_improvement" ? "Tidiness needs improvement" : null,
-      a.rebook === "no" ? "Wants a different pro" : null,
+      a.rebook === "no" ? "Wants a different worker" : null,
     ].filter((r): r is string => !!r);
     const low = (f.rating !== undefined && f.rating <= 3) || a.reported || a.flagged;
     if (!low) return [];

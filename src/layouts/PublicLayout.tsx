@@ -64,7 +64,7 @@ export function PublicLayout() {
     { to: "/search", label: "Find a worker" },
     { to: "/map", label: "Map" },
     { to: "/#how-it-works", label: "How it works" },
-    { to: "/join", label: "For professionals" },
+    { to: "/join", label: "For workers" },
   ];
 
   const signedInCustomer = session?.role === "customer";
@@ -74,30 +74,30 @@ export function PublicLayout() {
 
   // Waitlist mode, someone without access (the team sign-in or a legal page): no app chrome to wander into.
   const preview = useAppMode().mode === "waitlist" && LIVE_BACKEND && !(session && session.access !== false);
-  if (preview) {
-    return (
-      <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
-        <WaitlistHeader links={[{ to: "/#join", label: "Join the waitlist" }, { to: "/partner", label: "Become a Partner Manager" }]} />
-        <main id="main" className="animate-page flex-1"><Outlet /></main>
-      </div>
-    );
-  }
-
-  // Worker sign-up: no menus, tabs or footer to wander into half-way. Answers so far are kept on the device.
-  if (pathname === "/join") {
+  // Worker sign-up and the partner application: no menus, tabs or footer to wander into half-way. Answers so far are kept on the device.
+  const joining = pathname === "/join";
+  if (joining || pathname === "/partner/apply") {
     return (
       <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
         <header className="public-header">
           <div className="public-header-inner">
             <Brand />
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              {!session && <Link to="/login?as=worker" className="inline-flex min-h-11 items-center px-2.5 text-[15px] font-bold text-brand hover:underline">Log in</Link>}
-              <Link to="/" className="header-ghost">Exit</Link>
+              {joining && !session && <Link to="/login?as=worker" className="inline-flex min-h-11 items-center px-2.5 text-[15px] font-bold text-brand hover:underline">Log in</Link>}
+              <Link to={joining ? "/" : "/partner"} className="header-ghost">Exit</Link>
             </div>
           </div>
         </header>
         <DemoBar />
         <main id="main" className="flex flex-1 flex-col"><Outlet /></main>
+      </div>
+    );
+  }
+  if (preview) {
+    return (
+      <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
+        <WaitlistHeader links={[{ to: "/#join", label: "Join the waitlist" }, { to: "/partner", label: "Become a Partner Manager" }]} />
+        <main id="main" className="animate-page flex-1"><Outlet /></main>
       </div>
     );
   }
@@ -153,7 +153,7 @@ export function PublicLayout() {
             ) : (
               <>
                 <Link to="/login" className="header-ghost">Log in</Link>
-                <Link to="/join" className="header-cta hidden sm:inline-flex">Become a pro</Link>
+                <Link to="/join" className="header-cta hidden sm:inline-flex">Join as a worker</Link>
               </>
             )}
 
@@ -190,7 +190,7 @@ export function PublicLayout() {
             ) : !home && (
               <div className="mobile-menu-actions">
                 <Link to="/login" onClick={() => setMenu(false)} className="header-ghost">Log in or sign up</Link>
-                <Link to="/join" onClick={() => setMenu(false)} className="header-cta">Become a pro</Link>
+                <Link to="/join" onClick={() => setMenu(false)} className="header-cta">Join as a worker</Link>
               </div>
             )}
           </nav>
@@ -206,7 +206,7 @@ export function PublicLayout() {
       <BottomNav />
 
       <Dialog open={areaModal} onClose={() => setAreaModal(false)} title="Where's home?">
-        <p className="mb-4 text-[0.9375rem] text-ink-soft">Choose your neighbourhood in Greater Accra, Tema or Kumasi and we'll show the verified pros closest to you.</p>
+        <p className="mb-4 text-[0.9375rem] text-ink-soft">Choose your neighbourhood in Greater Accra, Tema or Kumasi and we'll show the verified workers closest to you.</p>
         <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 min-[400px]:grid-cols-2">
           {AREAS.map((area) => (
             <button
@@ -232,7 +232,7 @@ export function PublicLayout() {
           tagline="Verified artisans, transparent prices, and your booking kept together from first message to finished job."
           columns={[
             { title: "Services", links: [...FOOTER_SERVICES.map((s) => ({ label: SERVICES[s].label, to: `/search?service=${s}` })), { label: "All services", to: "/search" }] },
-            { title: "For service pros", links: [{ label: "Join with Ghana Card", to: "/join" }, { label: "Pro sign in", to: "/login?as=worker" }, { label: "Become a Partner Manager", to: "/partner" }] },
+            { title: "For workers", links: [{ label: "Join with Ghana Card", to: "/join" }, { label: "Worker sign in", to: "/login?as=worker" }, { label: "Become a Partner Manager", to: "/partner" }] },
             {
               title: "Company",
               links: [

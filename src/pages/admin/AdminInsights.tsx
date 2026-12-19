@@ -62,7 +62,7 @@ export function AdminInsights() {
         <StatCard label="Check-in rating" value={s.averageRating === null ? "No data yet" : `${s.averageRating.toFixed(1)} ★`} note={`${s.ratings} check-in${s.ratings === 1 ? "" : "s"} · ${s.reviews} public review${s.reviews === 1 ? "" : "s"}`} tone="brand" icon={<StarIcon size={16} />} />
         <StatCard label="Happy (4–5 stars)" value={show(s.happyShare)} tone="released" icon={<ThumbsUpIcon size={16} />} />
         <StatCard label="Repeat booking rate" value={show(totals.repeatShare)} note={`${totals.repeat} of ${totals.booked} customers booked again`} tone="brand" icon={<UsersThreeIcon size={16} />} />
-        <StatCard label="Would rebook the pro" value={show(s.rebookYes)} note={s.rebookNo === null ? "No answers yet" : `“Definitely” · ${s.rebookNo}% said no`} tone="brand" icon={<ArrowsClockwiseIcon size={16} />} />
+        <StatCard label="Would rebook the worker" value={show(s.rebookYes)} note={s.rebookNo === null ? "No answers yet" : `“Definitely” · ${s.rebookNo}% said no`} tone="brand" icon={<ArrowsClockwiseIcon size={16} />} />
         <StatCard label="Low ratings to follow up" value={String(followUps.length)} note={held ? `${held} with payment still held` : "None with payment held"} tone={held ? "alert" : "neutral"} icon={<BellRingingIcon size={16} />} />
         <StatCard label="Open support cases" value={String(cases.open.length)} note={cases.urgentOpen ? `${cases.urgentOpen} urgent` : "None urgent"} tone={cases.urgentOpen ? "alert" : "neutral"} icon={<LifebuoyIcon size={16} />} />
       </div>
@@ -85,7 +85,7 @@ export function AdminInsights() {
           <p className="mt-3 text-xs text-ink-faint">Check-ins finished: {s.conversationsDone} of {s.conversationsStarted} started.</p>
         </section>
         <section className="surface-flat p-4 sm:p-5" aria-labelledby="rebook-h">
-          <h2 id="rebook-h" className="display-narrow text-lg">Would they book the pro again?</h2>
+          <h2 id="rebook-h" className="display-narrow text-lg">Would they book the worker again?</h2>
           <p className="mt-1 text-sm text-ink-soft">{answeredRebook ? `${answeredRebook} answer${answeredRebook === 1 ? "" : "s"}.` : "No answers yet."} “No” means the customer asked to be matched with someone else.</p>
           <BarList label="Rebook intent" rows={rowsOf(s.rebook, REBOOK_LABEL)} />
         </section>
@@ -128,7 +128,7 @@ export function AdminInsights() {
                   </div>
                   <p className="mt-2 text-[0.9375rem] text-ink">“{c.summary}”</p>
                   <p className="mt-2 text-sm text-ink-soft">
-                    {findCustomer(db, c.customerId)?.name ?? "Customer"}{c.workerId ? ` · pro ${findWorker(db, c.workerId)?.name ?? ""}` : ""}
+                    {findCustomer(db, c.customerId)?.name ?? "Customer"}{c.workerId ? ` · worker ${findWorker(db, c.workerId)?.name ?? ""}` : ""}
                     {job && <> · <Link className="font-bold text-brand hover:underline" to={`/admin/bookings?q=${encodeURIComponent(job.id)}`}>{job.title}</Link></>}
                   </p>
                   <Button size="sm" variant="secondary" className="mt-3" onClick={() => setResolving(c)}>Resolve</Button>
@@ -153,12 +153,12 @@ export function AdminInsights() {
       </section>
 
       <section className="mt-8" aria-labelledby="pros-h">
-        <h2 id="pros-h" className="display-narrow mb-1 text-xl">How pros are doing</h2>
-        <p className="mb-3 text-sm text-ink-soft">Pros with complaints (support cases and low check-ins) first, then the lowest rated.</p>
+        <h2 id="pros-h" className="display-narrow mb-1 text-xl">How workers are doing</h2>
+        <p className="mb-3 text-sm text-ink-soft">Workers with complaints (support cases and low check-ins) first, then the lowest rated.</p>
         {insights.providers.length === 0 ? <p className="text-sm text-ink-soft">No finished jobs yet.</p> : (
-          <div className="admin-table" role="table" aria-label="Pro performance">
+          <div className="admin-table" role="table" aria-label="Worker performance">
             <div role="row" className="admin-table-head admin-cols-insight-pros">
-              {["Pro", "Jobs done", "Rating", "Repeat customers", "Would rebook", "Complaints"].map((h) => <span key={h} role="columnheader">{h}</span>)}
+              {["Worker", "Jobs done", "Rating", "Repeat customers", "Would rebook", "Complaints"].map((h) => <span key={h} role="columnheader">{h}</span>)}
             </div>
             {insights.providers.map((p) => (
               <div key={p.worker.id} role="row" className="admin-table-row admin-cols-insight-pros">
@@ -241,7 +241,7 @@ function SearchDemand() {
         <div>
           <h2 id="searches-h" className="display-narrow mb-1 text-xl">What customers search for</h2>
           <p className="text-sm text-ink-soft">
-            {data ? `${data.total} search${data.total === 1 ? "" : "es"} in the last ${data.days} days${data.total ? ` · ${share}% found no verified pro` : ""}. ` : ""}
+            {data ? `${data.total} search${data.total === 1 ? "" : "es"} in the last ${data.days} days${data.total ? ` · ${share}% found no verified worker` : ""}. ` : ""}
             Kept without names, accounts or phone numbers.
           </p>
         </div>
@@ -253,7 +253,7 @@ function SearchDemand() {
       </div>
       {error ? <p role="alert" className="rounded-xl bg-kiln-wash px-4 py-3 text-sm font-semibold text-kiln-deep">{error}</p>
         : !data ? <p className="text-sm text-ink-soft" role="status">Loading searches…</p>
-        : data.total === 0 ? <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No searches yet." body="When customers search from the home page or Explore, the commonest searches and the ones no pro answered show here." />
+        : data.total === 0 ? <EmptyState icon={<MagnifyingGlassIcon size={32} weight="duotone" />} title="No searches yet." body="When customers search from the home page or Explore, the commonest searches and the ones no worker answered show here." />
         : (
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="surface-flat p-4 sm:p-5" aria-labelledby="top-searches-h">
@@ -262,19 +262,19 @@ function SearchDemand() {
               <BarList label="Top searches" rows={bars(data.queries, (q) => q.query, (q) => q.count, (q) => [q.service ? SERVICES[q.service].label : "", q.zero ? `${q.zero} found none` : ""].filter(Boolean).join(" · "))} />
             </section>
             <section className="surface-flat p-4 sm:p-5" aria-labelledby="unmet-h">
-              <h3 id="unmet-h" className="display-narrow text-lg">Where more pros are needed</h3>
-              <p className="mt-1 text-sm text-ink-soft">Searches that found no verified pro, with the trade and neighbourhood.</p>
-              {data.unmet.length === 0 ? <p className="mt-3 text-sm text-ink-soft">Every search found at least one pro.</p>
-                : <BarList label="Searches with no pros" rows={bars(data.unmet, (u) => u.query ?? (u.service ? SERVICES[u.service].label : "Browsing"), (u) => u.count, (u) => [u.service ? SERVICES[u.service].label : "", u.area ?? ""].filter(Boolean).join(" · "), (u) => JSON.stringify([u.query, u.service, u.area]))} />}
+              <h3 id="unmet-h" className="display-narrow text-lg">Where more workers are needed</h3>
+              <p className="mt-1 text-sm text-ink-soft">Searches that found no verified worker, with the trade and neighbourhood.</p>
+              {data.unmet.length === 0 ? <p className="mt-3 text-sm text-ink-soft">Every search found at least one worker.</p>
+                : <BarList label="Searches with no workers" rows={bars(data.unmet, (u) => u.query ?? (u.service ? SERVICES[u.service].label : "Browsing"), (u) => u.count, (u) => [u.service ? SERVICES[u.service].label : "", u.area ?? ""].filter(Boolean).join(" · "), (u) => JSON.stringify([u.query, u.service, u.area]))} />}
             </section>
             <section className="surface-flat p-4 sm:p-5" aria-labelledby="demand-h">
               <h3 id="demand-h" className="display-narrow text-lg">Demand by trade</h3>
               <BarList label="Searches by trade" rows={bars(data.services, (s) => SERVICES[s.service]?.label ?? s.service, (s) => s.count, (s) => (s.zero ? `${s.zero} found none` : ""))} />
             </section>
             <section className="surface-flat p-4 sm:p-5" aria-labelledby="empty-areas-h">
-              <h3 id="empty-areas-h" className="display-narrow text-lg">Neighbourhoods with no pros found</h3>
+              <h3 id="empty-areas-h" className="display-narrow text-lg">Neighbourhoods with no workers found</h3>
               {data.areas.length === 0 ? <p className="mt-3 text-sm text-ink-soft">No neighbourhood came up empty.</p>
-                : <BarList label="Neighbourhoods where searches found no pros" rows={bars(data.areas, (a) => a.area, (a) => a.count, () => "")} />}
+                : <BarList label="Neighbourhoods where searches found no workers" rows={bars(data.areas, (a) => a.area, (a) => a.count, () => "")} />}
             </section>
           </div>
         )}
@@ -301,7 +301,7 @@ function FollowUpCard({ item: u }: { item: FollowUp }) {
         <span className="ml-auto text-xs text-ink-faint">{ago(u.feedback.updatedAt)}</span>
       </div>
       <p className="mt-2 font-bold text-ink">{u.job.title}{amount ? <span className="figure font-normal text-ink-soft"> · {money(amount)}</span> : null}</p>
-      <p className="text-sm text-ink-soft">{customer?.name ?? "Customer"} · pro {worker?.name ?? ""} · {u.reasons.join(" · ")}</p>
+      <p className="text-sm text-ink-soft">{customer?.name ?? "Customer"} · worker {worker?.name ?? ""} · {u.reasons.join(" · ")}</p>
       {said && <p className="mt-2 text-[0.9375rem] text-ink">“{said}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {customer?.phone && <a className="assistant-link-button" href={`tel:${customer.phone.replace(/\s+/g, "")}`}><PhoneIcon size={16} weight="fill" aria-hidden />Call {customer.name.split(" ")[0]}</a>}
@@ -341,7 +341,7 @@ function ResolveDialog({ supportCase, onClose }: { supportCase: SupportCase | nu
         <form onSubmit={async (e) => { e.preventDefault(); if (valid && await run(() => resolveSupportCase(supportCase.id, note), "Case resolved. The customer has been told.")) onClose(); }} className="flex flex-col gap-4">
           <p className="text-sm text-ink-soft">“{supportCase.summary}”</p>
           <Field label="How was it resolved?" hint="The customer sees this in their notifications.">
-            {(p) => <textarea {...p} className="field min-h-28" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the pro returned on Tuesday and replaced the loose tiles." />}
+            {(p) => <textarea {...p} className="field min-h-28" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the worker returned on Tuesday and replaced the loose tiles." />}
           </Field>
           <Button type="submit" disabled={!valid}>Resolve and tell the customer</Button>
         </form>

@@ -25,7 +25,7 @@ def visit(page, path):
 def as_role(page, role):
     if page.get_by_role("button", name="Switch view").is_visible():
         page.get_by_role("button", name="Switch view").click()
-    label = "pro" if role == "Worker" else role.lower()
+    label = role.lower()
     page.get_by_role("button", name=f"View prototype as {label}", exact=True).click()
     page.wait_for_load_state("networkidle")
 

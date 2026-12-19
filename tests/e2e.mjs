@@ -27,7 +27,7 @@ async function choose(page, role) {
   const switcher = page.getByRole('button', { name: 'Switch view' });
   if (await switcher.isVisible()) await switcher.click();
   await page.getByRole('button', { name: `View prototype as ${role}`, exact: true }).click();
-  await page.waitForURL(base + (role === 'customer' ? '/jobs' : role === 'pro' ? '/work' : '/admin'));
+  await page.waitForURL(base + (role === 'customer' ? '/jobs' : role === 'worker' ? '/work' : '/admin'));
 }
 async function send(page, message) {
   await page.getByRole('textbox', { name: 'Write a message' }).fill(message);
@@ -53,7 +53,7 @@ try {
   await customer.screenshot({ path: join(output, 'landing-desktop.png'), fullPage: true });
   record('Fresh browsers and legacy localStorage identities stay logged out on the landing page');
   await choose(customer, 'customer');
-  await pro.goto(base); await choose(pro, 'pro');
+  await pro.goto(base); await choose(pro, 'worker');
   assert.equal((await json(customerContext, '/session')).session.userId, 'c_ama');
   assert.equal((await json(proContext, '/session')).session.userId, 'w_kwame');
   assert.equal(await customer.evaluate(() => document.cookie.includes('siesie_session')), false);
@@ -68,7 +68,7 @@ try {
   await visible(customer.getByRole('heading', { name: 'Kwame Asante', exact: true }));
   await customer.bringToFront(); await send(customer, 'Can you help with my kitchen tiles?');
   await pro.bringToFront();
-  await waitFor(async () => (await json(proContext, '/conversations')).conversations[0]?.unreadCount === 1, 'unread count for pro');
+  await waitFor(async () => (await json(proContext, '/conversations')).conversations[0]?.unreadCount === 1, 'unread count for worker');
   await visible(pro.getByRole('navigation', { name: 'Worker', exact: true }).getByRole('link', { name: /Messages.*1/ }));
   await pro.goto(base + '/work/messages');
   await pro.getByRole('link', { name: /Ama Owusu/ }).click();
@@ -79,7 +79,7 @@ try {
   await visible(customer.getByRole('log').getByText('Absolutely. I can visit on Thursday.', { exact: true }));
   await visible(customer.locator('.outgoing').filter({ hasText: 'Can you help' }).getByText('Read', { exact: true }));
   await customer.screenshot({ path: join(output, 'messages-desktop.png'), fullPage: true });
-  record('Customer and pro exchange messages, see unread badges and receive read receipts across browsers');
+  record('Customer and worker exchange messages, see unread badges and receive read receipts across browsers');
 
   let interrupted = false;
   await customer.route(`**/api/conversations/${conversationId}/messages`, async (route) => {
@@ -162,7 +162,7 @@ try {
   await customer.getByRole('button', { name: 'Send request to Kwame' }).click();
   await customer.waitForURL(/\/jobs\/SS-/);
   const jobId = customer.url().split('/').at(-1);
-  await choose(customer, 'pro'); await customer.goto(base + '/work/jobs/' + jobId);
+  await choose(customer, 'worker'); await customer.goto(base + '/work/jobs/' + jobId);
   await customer.getByRole('button', { name: 'Accept and set price' }).click();
   await customer.getByLabel('Your price for the whole job').fill('1000');
   await customer.getByRole('button', { name: 'Send price to Ama' }).click();
@@ -174,7 +174,7 @@ try {
   await dialog.getByRole('button', { name: 'Approve on phone' }).click();
   await visible(dialog.getByRole('heading', { name: 'Payment held', exact: true }));
   await dialog.getByRole('button', { name: 'Back to the job' }).click();
-  await choose(customer, 'pro'); await customer.goto(base + '/work/jobs/' + jobId);
+  await choose(customer, 'worker'); await customer.goto(base + '/work/jobs/' + jobId);
   await customer.getByRole('button', { name: 'Mark job complete' }).click();
   await customer.getByLabel('What did you do?').fill('All tiles laid and grouted. Site cleaned.');
   await customer.getByRole('button', { name: 'Mark complete', exact: true }).click();

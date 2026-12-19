@@ -51,7 +51,7 @@ export function WorkerLayout() {
 
       <header className={cn("app-header worker-header", scrolled && "is-scrolled")}>
         <div className="app-header-inner">
-          <Brand to="/work" suffix="Pro" />
+          <Brand to="/work" suffix="Worker" />
 
           {/* Desktop keeps a real nav bar; phones use the dock at the bottom. */}
           <nav className="hidden gap-1 lg:flex" aria-label="Worker">

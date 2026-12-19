@@ -59,7 +59,7 @@ function useSuggestions(text: string, area: string | null) {
     groups.push({ key: "services", label: services.length > 1 ? "Services that fit" : "Service", options: services.map((service) => ({ kind: "service", service, why })) });
   }
   const pros = ranked.slice(0, 3);
-  if (pros.length) groups.push({ key: "pros", label: "Verified pros", options: pros.map((r) => ({ kind: "pro", worker: r.worker as Worker, service: r.service ?? r.worker.services[0] })) });
+  if (pros.length) groups.push({ key: "pros", label: "Verified workers", options: pros.map((r) => ({ kind: "pro", worker: r.worker as Worker, service: r.service ?? r.worker.services[0] })) });
   groups.push({ key: "search", label: "Search", options: [{ kind: "search", text: typed }] });
   return { groups, reading, total: ranked.length };
 }
@@ -190,7 +190,7 @@ export function SearchCombobox({ id, value, onChange, onSearch, onService, area 
   const counts = { services: groups.find((g) => g.key === "services")?.options.length ?? 0, pros: groups.find((g) => g.key === "pros")?.options.length ?? 0 };
   const announcement = !shown ? "" : !value.trim()
     ? `${SUGGESTED_PROBLEMS.length} common problems to try.`
-    : `${counts.services ? `${counts.services === 1 && reading.service ? SERVICES[reading.service].label : `${counts.services} services`} suggested, ` : "No service matched, "}${counts.pros} verified ${counts.pros === 1 ? "pro" : "pros"}. Use the arrow keys to choose.`;
+    : `${counts.services ? `${counts.services === 1 && reading.service ? SERVICES[reading.service].label : `${counts.services} services`} suggested, ` : "No service matched, "}${counts.pros} verified ${counts.pros === 1 ? "worker" : "workers"}. Use the arrow keys to choose.`;
 
   let index = 0;
   const list = (

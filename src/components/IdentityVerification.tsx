@@ -268,7 +268,7 @@ function ManualSubmission({ worker, onDone }: { worker: Worker; onDone: () => vo
       {docKind === "nia_slip" && (
         <div className="grid gap-3 rounded-[var(--radius-tile)] border border-line bg-tile-dim p-3.5 sm:grid-cols-2">
           <p className="text-xs font-semibold text-ink-soft sm:col-span-2">
-            Optional voucher or guarantor (a verified Siesie pro or relative with a Ghana Card speeds up approval):
+            Optional voucher or guarantor (a verified Siesie worker or relative with a Ghana Card speeds up approval):
           </p>
           <Field label="Guarantor name" optional>
             {(p) => <input {...p} className="field" maxLength={100} placeholder="e.g. Kwame Boateng" value={guarantorName} onChange={(e) => setGuarantorName(e.target.value)} />}

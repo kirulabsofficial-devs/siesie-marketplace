@@ -87,7 +87,7 @@ function usePeer(call: Call | null) {
     return {
       id: peerId,
       avatar: worker?.avatar ?? customer?.avatar,
-      role: worker ? `${SERVICES[worker.services[0]]?.worker ?? "Service pro"} · Siesie Pro` : "Customer",
+      role: worker ? `${SERVICES[worker.services[0]]?.worker ?? "Skilled worker"} · Siesie worker` : "Customer",
       verified: worker?.verification === "verified",
       job: job ? { id: job.id, title: job.title } : null,
     };

@@ -24,7 +24,7 @@ export function AdminOverview() {
     });
 
   const tasks = [
-    { title: "ID verifications", body: "Persona ID checks and verified pros.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "ID verifications", body: "Persona ID checks and verified workers.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
     { title: "Release payouts", body: "Confirmed jobs ready for payout.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
     { title: "Resolve disputes", body: "Active disputes with held funds.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];
@@ -115,8 +115,8 @@ export function AdminOverview() {
       <Tile data-reveal className="mt-8 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="display-narrow text-xl">Verified professionals</h2>
-            <p className="mt-0.5 text-xs text-ink-soft">Professionals whose ID and selfie have been checked.</p>
+            <h2 className="display-narrow text-xl">Verified workers</h2>
+            <p className="mt-0.5 text-xs text-ink-soft">Workers whose ID and selfie have been checked.</p>
           </div>
           <Link to="/admin/verifications" className="press -mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand hover:bg-brand-wash">
             All verifications
@@ -161,7 +161,7 @@ export function AdminOverview() {
           </Link>
         </div>
         {!recentSignups.length ? (
-          <EmptyState title="No sign-ups yet." body="New customer and professional sign-ups appear here right away." />
+          <EmptyState title="No sign-ups yet." body="New customer and worker sign-ups appear here right away." />
         ) : (
           <div className="mt-2 divide-y divide-grout">
             {recentSignups.map((item) => (
@@ -186,7 +186,7 @@ export function AdminOverview() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-brand-wash px-2.5 py-0.5 text-xs font-bold text-brand">
-                    {item.role === "worker" ? "Professional" : "Customer"}
+                    {item.role === "worker" ? "Worker" : "Customer"}
                   </span>
                   {item.verification && <VerificationPill status={item.verification} />}
                   <span className="text-xs text-ink-faint">{item.joinedAt ? ago(item.joinedAt) : "—"}</span>

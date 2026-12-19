@@ -146,9 +146,9 @@ function concerned(rating: number | null, a: Answers) {
 /** The last message of a check-in: what to do next, given the answers and where the money is. */
 function closing(ctx: FeedbackContext, state: { jobId: string; rating: number | null }, answers: Answers, escalated: boolean): AssistantLine[] {
   const w = ctx.workerFirst;
-  const another: Action[] = answers.rebook === "no" ? [{ kind: "link", label: "Match me with another pro", href: ctx.service ? `/search?service=${ctx.service}` : "/search" }] : [];
+  const another: Action[] = answers.rebook === "no" ? [{ kind: "link", label: "Match me with another worker", href: ctx.service ? `/search?service=${ctx.service}` : "/search" }] : [];
   const rebook: Action[] = answers.rebook === "no" ? another : [{ kind: "link", label: `Book ${w} again`, href: `/workers/${ctx.workerId}` }];
-  const save: Action[] = answers.rebook === "yes" || answers.rebook === "maybe" ? [{ kind: "save", label: `Save ${w} to My Trusted Pros` }] : [];
+  const save: Action[] = answers.rebook === "yes" || answers.rebook === "maybe" ? [{ kind: "save", label: `Save ${w} to My Trusted Workers` }] : [];
   const actions = (list: Action[]): Prompt => ({ step: "done", kind: "actions", actions: list });
   const worried = concerned(state.rating, answers);
   // The support case message that follows carries the link to the booking.
@@ -367,10 +367,10 @@ export function replyTo(intent: Intent, inbox: Inbox, now = Date.now()): Assista
     case "report_problem": return [{ body: "Sorry to hear something's wrong. Choose the booking and I'll take it from there.", prompt: actions([{ kind: "report", label: "Report an issue" }]) }];
     case "book_again": return last
       ? [{ body: `You can book ${last.workerFirst} again in a couple of taps.`, prompt: actions([{ kind: "link", label: `Book ${last.workerFirst} again`, href: `/workers/${last.workerId}` }]) }]
-      : [{ body: "Here are verified pros you can book.", prompt: actions([{ kind: "link", label: "Find a worker", href: "/search" }]) }];
-    case "find_pro": return [{ body: "Here are verified pros you can book. Every one has had their Ghana Card checked.", prompt: actions([{ kind: "link", label: last?.service ? "Find another pro" : "Find a worker", href: last?.service ? `/search?service=${last.service}` : "/search" }]) }];
+      : [{ body: "Here are verified workers you can book.", prompt: actions([{ kind: "link", label: "Find a worker", href: "/search" }]) }];
+    case "find_pro": return [{ body: "Here are verified workers you can book. Every one has had their Ghana Card checked.", prompt: actions([{ kind: "link", label: last?.service ? "Find another worker" : "Find a worker", href: last?.service ? `/search?service=${last.service}` : "/search" }]) }];
     case "thanks": return [{ body: `You're welcome, ${inbox.customerFirst}! I'm here whenever something at home needs doing.` }];
-    default: return [{ body: "I can help with payments, booking a pro again, and problems with a job. For anything else, our support team is on WhatsApp.", prompt: actions([{ kind: "support", label: "Message Siesie support" }]) }];
+    default: return [{ body: "I can help with payments, booking a worker again, and problems with a job. For anything else, our support team is on WhatsApp.", prompt: actions([{ kind: "support", label: "Message Siesie support" }]) }];
   }
 }
 
@@ -401,8 +401,8 @@ export function analyzeWithRules(text: string): Analysis {
 const INTENTS: [RegExp, Intent][] = [
   [/\b(problem|issue|wrong|complain\w*|broke\w*|leak\w*|damag\w*|not (working|fixed|finished|done)|unfinished|refund|dispute|report)\b/i, "report_problem"],
   [/\b(pay(ment|ments|ed)?|money|escrow|release[ds]?|held|hold|momo|mobile money|cedis?|gh₵|payout|charged)\b/i, "payments"],
-  [/\b((book|hire|call|get) (him|her|them|\w+) again|rebook|same (pro|person|guy|lady)|book again)\b/i, "book_again"],
-  [/\b(find|need|looking for|want|another|different|new|recommend) (a |an )?(\w+ )?(pro|plumber|electrician|cleaner|tiler|painter|carpenter|mason|mechanic|technician|someone|person|handyman)\b/i, "find_pro"],
+  [/\b((book|hire|call|get) (him|her|them|\w+) again|rebook|same (worker|pro|person|guy|lady)|book again)\b/i, "book_again"],
+  [/\b(find|need|looking for|want|another|different|new|recommend) (a |an )?(\w+ )?(worker|pro|plumber|electrician|cleaner|tiler|painter|carpenter|mason|mechanic|technician|someone|person|handyman)\b/i, "find_pro"],
   [/^\W*(thanks?|thank you|thx|medaase|cheers|ok(ay)?|great|nice|cool)\b/i, "thanks"],
 ];
 /** The fallback for free text: the first matching intent, or "other". */
@@ -413,10 +413,10 @@ export const intentWithRules = (text: string): Intent => INTENTS.find(([re]) => 
 /** Fast and inexpensive for short texts. */
 export const ANALYSIS_MODEL = "claude-haiku-5-5";
 
-const SYSTEM = `You read written feedback that customers send to Siesie, a home-services marketplace in Ghana, after a pro has done a job for them. For each piece of feedback decide:
+const SYSTEM = `You read written feedback that customers send to Siesie, a home-services marketplace in Ghana, after a worker has done a job for them. For each piece of feedback decide:
 
 - sentiment: positive, neutral or negative.
-- unresolved_problem: true when the customer describes a problem that still needs putting right, for example work left unfinished, damage, a safety risk, the pro needing to come back, or money they want back. General criticism of a job that is now fine is not unresolved.
+- unresolved_problem: true when the customer describes a problem that still needs putting right, for example work left unfinished, damage, a safety risk, the worker needing to come back, or money they want back. General criticism of a job that is now fine is not unresolved.
 - category: the main problem (unfinished, quality, punctuality, damage, price, conduct, other), or none when there is no problem.
 - urgency: high only for damage, safety risks or theft; otherwise normal.
 - reply: a short reply from Siesie to the customer, one or two plain sentences in British English, under 240 characters, warm and specific to what they wrote. Only acknowledge what they said. Never promise refunds, compensation, discounts, outcomes or next steps, and never mention payments: Siesie adds what happens next itself.
@@ -442,7 +442,7 @@ export function analysisRequest(text: string, ctx: FeedbackContext, state: Feedb
   const facts = [
     `Service: ${ctx.service ?? "home service"}`,
     `Booking: ${ctx.jobTitle}`,
-    `Pro's first name: ${ctx.workerFirst}`,
+    `Worker's first name: ${ctx.workerFirst}`,
     state.rating ? `Star rating given: ${state.rating} out of 5` : null,
     a.issue ? `What went wrong (chosen from a list): ${labelFor("issue", a.issue)}` : null,
     a.tidiness ? `On time and tidy: ${labelFor("tidiness", a.tidiness)}` : null,
@@ -504,12 +504,12 @@ export async function analyze(text: string, ctx: FeedbackContext, state: Feedbac
   }
 }
 
-const INTENT_SYSTEM = `You sort messages that customers type to Siesie Assistant, the automated helper in Siesie, a home-services marketplace in Ghana where customers book verified pros and Siesie holds the payment until the customer is happy with the work. Choose the one intent that fits best:
+const INTENT_SYSTEM = `You sort messages that customers type to Siesie Assistant, the automated helper in Siesie, a home-services marketplace in Ghana where customers book verified workers and Siesie holds the payment until the customer is happy with the work. Choose the one intent that fits best:
 
 - payments: where their money is, whether a payment was held, released or refunded.
-- report_problem: something is wrong with a job, a pro or a booking.
-- book_again: they want to book a pro they have used before.
-- find_pro: they want a new or different pro for a job.
+- report_problem: something is wrong with a job, a worker or a booking.
+- book_again: they want to book a worker they have used before.
+- find_pro: they want a new or different worker for a job.
 - thanks: thanks, greetings or acknowledgements with no request.
 - other: anything else.
 

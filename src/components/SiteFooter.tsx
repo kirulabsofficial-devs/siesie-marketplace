@@ -154,10 +154,10 @@ function JournalSignup() {
         e.preventDefault();
         if (!email.trim()) return;
         setEmail("");
-        toast("Thanks. We'll let you know when new pros join your area.");
+        toast("Thanks. We'll let you know when new workers join your area.");
       }}
     >
-      <label htmlFor="footer-email">New pros in your area</label>
+      <label htmlFor="footer-email">New workers in your area</label>
       <div>
         <input id="footer-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" autoComplete="email" />
         <button type="submit" aria-label="Subscribe"><ArrowRightIcon className="size-4" aria-hidden /></button>

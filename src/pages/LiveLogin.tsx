@@ -94,7 +94,7 @@ export function RoleSelectionScreen({ onSelect }: { onSelect: (role: "customer" 
               Verified workers &amp; protected bookings.
             </span>
             <Link to="/login?as=worker&mode=signup&next=/join" className="font-bold text-brand underline underline-offset-4">
-              New worker? Create a pro account
+              New worker? Create an account
             </Link>
           </div>
         </div>
@@ -369,19 +369,19 @@ export function LiveLogin() {
             )}
           >
             <BriefcaseIcon className="size-3.5" aria-hidden />
-            Professional
+            Worker
           </button>
         </div>}
 
-        <p className="eyebrow text-brand">{partner ? "Partner Managers" : team ? "Siesie team" : role === "worker" ? "Professional portal" : "Customer account"}</p>
+        <p className="eyebrow text-brand">{partner ? "Partner Managers" : team ? "Siesie team" : role === "worker" ? "Worker portal" : "Customer account"}</p>
         <h1 className="display mt-1 text-3xl">
           {partner && mode === "login" ? "Open your partner page" : partner && mode === "signup" ? "Create your partner account" : team && mode === "login" ? "Team sign-in" : team && mode === "signup" ? "Create your team account" : mode === "signup"
-            ? role === "worker" ? "Create pro account" : "Create your account"
+            ? role === "worker" ? "Create worker account" : "Create your account"
             : mode === "forgot"
               ? "Reset your password"
               : mode === "reset"
                 ? "Choose a new password"
-                : role === "worker" ? "Professional login" : "Customer login"}
+                : role === "worker" ? "Worker login" : "Customer login"}
         </h1>
         <p className="mt-1.5 text-sm text-ink-soft">{partner && (mode === "login" || mode === "signup")
           ? "Use the email address you applied with."
@@ -389,7 +389,7 @@ export function LiveLogin() {
           ? mode === "signup" ? "Use your invited team email." : "Sign in with your Siesie team account."
           : workerSignup
             ? "Create your account with Google or email, then verify your ID."
-            : role === "worker" ? "Manage your requests, quotes and payouts." : "Book verified pros and track your jobs."}</p>
+            : role === "worker" ? "Manage your requests, quotes and payouts." : "Book verified workers and track your jobs."}</p>
 
         {(mode === "login" || mode === "signup") && (
           <div className="mt-6">
@@ -466,7 +466,7 @@ export function LiveLogin() {
           <button onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>{mode === "signup" ? "Already have an account? Log in" : team ? "Invited to the team? Create your account" : "New to Siesie? Create an account"}</button>
           {mode === "login" && <button onClick={() => { setMode("forgot"); setError(""); setNotice(""); }}>Forgot your password?</button>}
           {team ? <Link to="/#join">Not on the team? Join the waitlist</Link>
-            : <Link to={role === "worker" ? "/login?as=customer" : "/login?as=worker&next=/join"}>{role === "worker" ? "Looking to hire? Customer accounts" : "Offering a service? Professional accounts"}</Link>}
+            : <Link to={role === "worker" ? "/login?as=customer" : "/login?as=worker&next=/join"}>{role === "worker" ? "Looking to hire? Customer accounts" : "Offering a service? Worker accounts"}</Link>}
         </div>
         <p className="mt-6 border-t border-grout pt-4 text-center text-xs text-ink-faint">
           By continuing, you agree to our{" "}

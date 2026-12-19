@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import ts from 'typescript';
 import { explainDbError } from '../supabase/functions/_shared/errors.ts';
 import { listedOrigins, originAllowed } from '../supabase/functions/_shared/origin.ts';
 import { findMapsKey } from '../supabase/functions/_shared/maps.ts';
@@ -116,6 +117,26 @@ test('browser origins: exact matches and the www form of a listed site only', ()
     assert.equal(originAllowed(origin, listed), false, `${origin} must be refused`);
   }
   assert.equal(originAllowed('https://siesie.app', []), false, 'an empty list allows nothing');
+});
+
+test('people who do the work are called workers, never pros or professionals', async () => {
+  // Read from the syntax tree, so this looks at words on screen and in emails, not at code names or comments.
+  const codeOnly = new Set(['className', 'id', 'aria-labelledby', 'key']);
+  const allowed = /^pros?$|^professionals$|Professional photography|professional tools|\/admin\/professionals/;
+  const found = [];
+  for (const path of [...await files('src', /\.tsx?$/), ...await files('supabase/functions', /\.ts$/), 'server/api.mjs']) {
+    if (path === 'src/lib/serviceSearch.ts') continue; // words customers may type
+    const file = ts.createSourceFile(path, await read(path), ts.ScriptTarget.Latest, true, path.endsWith('x') ? ts.ScriptKind.TSX : undefined);
+    (function visit(node) {
+      const words = ts.isStringLiteralLike(node) || ts.isJsxText(node) || [ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail].includes(node.kind);
+      const attribute = ts.isJsxAttribute(node.parent ?? node) ? node.parent.name.getText() : '';
+      if (words && !codeOnly.has(attribute) && /(?<![\w\-#])(Pros?|pros?|[Pp]rofessionals?)(?![\w-])/.test(node.text) && !(allowed.test(node.text) && !ts.isJsxText(node))) {
+        found.push(`${path}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${node.text.trim().slice(0, 80)}`);
+      }
+      ts.forEachChild(node, visit);
+    })(file);
+  }
+  assert.deepEqual(found, []);
 });
 
 test('only messages written for people reach the screen', () => {

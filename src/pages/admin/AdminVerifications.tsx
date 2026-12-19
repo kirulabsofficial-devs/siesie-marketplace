@@ -68,13 +68,13 @@ export function AdminVerifications() {
           <div>
             <p className="text-sm font-extrabold text-ink">{PERSONA_SIMULATED ? "Persona ID checks are simulated" : "Persona ID checks + admin override"}</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              {PERSONA_SIMULATED ? "After the test check, pros wait here until an admin approves them." : "Pros go live automatically when Persona approves, or you can manually verify any pro if Persona fails or times out."}
+              {PERSONA_SIMULATED ? "After the test check, workers wait here until an admin approves them." : "Workers go live automatically when Persona approves, or you can manually verify any worker if Persona fails or times out."}
             </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-celadon/40 bg-tile px-3 py-1 text-xs font-extrabold text-celadon-deep">
           <SealCheckIcon className="size-3.5" aria-hidden />
-          {workers.filter((w) => w.verification === "verified").length} verified pros live
+          {workers.filter((w) => w.verification === "verified").length} verified workers live
         </span>
       </Tile>
 
@@ -105,8 +105,8 @@ export function AdminVerifications() {
 
       {!list.length ? (
         <EmptyState
-          title={`No ${filter === "verified" ? "verified professionals" : filter === "pending" ? "ID checks in progress" : filter === "not_submitted" ? "incomplete professional sign-ups" : "declined verifications"}.`}
-          body={filter === "not_submitted" ? "Professionals who signed up without finishing their profile or ID check appear here." : "Professionals appear here as they go through their ID check."}
+          title={`No ${filter === "verified" ? "verified workers" : filter === "pending" ? "ID checks in progress" : filter === "not_submitted" ? "incomplete worker sign-ups" : "declined verifications"}.`}
+          body={filter === "not_submitted" ? "Workers who signed up without finishing their profile or ID check appear here." : "Workers appear here as they go through their ID check."}
         />
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -146,7 +146,7 @@ export function AdminVerifications() {
                   )}
                 </div>
 
-                <p className="mt-4 line-clamp-2 text-ink-mid">{w.bio || "Signed up as a professional · waiting for profile and ID check."}</p>
+                <p className="mt-4 line-clamp-2 text-ink-mid">{w.bio || "Signed up as a worker · waiting for profile and ID check."}</p>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-grout px-3.5 py-2.5 text-xs text-ink-mid">
                   <span className="inline-flex items-center gap-1.5 font-bold text-ink">
@@ -253,7 +253,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each pro here." : "Admins can manually verify a pro here whenever Persona fails, expires, or cannot run."}
+                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each worker here." : "Admins can manually verify a worker here whenever Persona fails, expires, or cannot run."}
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -334,7 +334,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
         </p>
       ) : simulated ? (
         <p className="mt-1 text-sm text-ink-soft">
-          This pro finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and confirm their ID yourself.
+          This worker finished Persona's test check, which passes for anyone and reads no ID. Before you approve, call them{worker.phone ? ` on ${phone(worker.phone)}` : ""} and confirm their ID yourself.
         </p>
       ) : (
         <p className="mt-1 text-sm text-ink-soft">
@@ -391,7 +391,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
         </div>
       )}
       <Field
-        label={requiresOverrideNote ? "Verification note" : "Note to the pro"}
+        label={requiresOverrideNote ? "Verification note" : "Note to the worker"}
         optional={!requiresOverrideNote}
         hint={
           requiresOverrideNote

@@ -171,7 +171,7 @@ async function context() {
         return respond(await handleRequest(assistantDeps, id, body));
       }
       if (url.pathname === '/functions/v1/persona-verification') {
-        if (!users.has(id)) return respond({ error: 'Log in to your professional account to verify your identity.' }, 401);
+        if (!users.has(id)) return respond({ error: 'Log in to your worker account to verify your identity.' }, 401);
         return respond(body.action === 'create_session'
           ? await createPersonaInquiry(personaDeps, personaConfig, { workerId: id, redirectUrl: body.callbackUrl })
           : await verifyPersonaInquiry(personaDeps, personaConfig, { inquiryId: body.inquiryId, expectedWorkerId: id }));
@@ -214,10 +214,10 @@ try {
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
   // A fresh database starts in waitlist mode; the marketplace flows run live, and the waitlist scenario switches back.
   await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
-  for (const user of [account(customer, 'customer@example.test', 'Test Customer', 'customer', '0241234561'), account(worker, 'pro@example.test', 'Test Pro', 'worker', '0241234563')]) {
+  for (const user of [account(customer, 'customer@example.test', 'Test Customer', 'customer', '0241234561'), account(worker, 'worker@example.test', 'Test Worker', 'worker', '0241234563')]) {
     await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [user.id, user.email, JSON.stringify(user.user_metadata)]);
   }
-  await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2", [JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Experienced professional for bathroom tiling projects.', yearsExperience: 4, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' }, portfolio: [] }), worker]);
+  await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2", [JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Experienced worker for bathroom tiling projects.', yearsExperience: 4, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' }, portfolio: [] }), worker]);
   const conversation = (await rpc(customer, 'siesie_chat', { route: '/conversations', input: { peerId: worker } })).conversation.id;
   await mkdir('test-results', { recursive: true });
   await build({ mode: 'live', logLevel: 'error', build: { outDir: 'test-results/live-build', emptyOutDir: true } });
@@ -232,9 +232,9 @@ try {
   await customerPage.waitForURL('**/login?**');
   await customerPage.getByRole('button', { name: 'New to Siesie? Create an account', exact: true }).waitFor();
   console.log('PASS Guest booking navigation leads to real account login/signup');
-  for (const [page, email, path] of [[customerPage, 'customer@example.test', `/messages/${conversation}`], [proPage, 'pro@example.test', `/work/messages/${conversation}`]]) {
+  for (const [page, email, path] of [[customerPage, 'customer@example.test', `/messages/${conversation}`], [proPage, 'worker@example.test', `/work/messages/${conversation}`]]) {
     lastPage = page;
-    await page.goto(base + `/login?as=${email.startsWith('pro') ? 'worker' : 'customer'}&next=${encodeURIComponent(path)}`);
+    await page.goto(base + `/login?as=${email.startsWith('worker') ? 'worker' : 'customer'}&next=${encodeURIComponent(path)}`);
     await page.getByLabel('Email address', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('TestPassword123!');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
@@ -281,7 +281,7 @@ try {
   await proPage.goto(base + '/work/jobs');
   // Browsers only play sound once the page has been touched, as a pro's open page would have been.
   await proPage.getByRole('heading', { level: 1 }).first().click();
-  await customerPage.getByRole('button', { name: 'Voice call Test Pro', exact: true }).click();
+  await customerPage.getByRole('button', { name: 'Voice call Test Worker', exact: true }).click();
   await customerPage.getByRole('status').filter({ hasText: /^Ringing…$/ }).waitFor();
   await proPage.getByRole('status').filter({ hasText: /^Incoming voice call$/ }).waitFor();
   const notes = p => p.evaluate(() => window.__notes);
@@ -337,7 +337,7 @@ try {
   await customerPage.getByText('Call ended', { exact: true }).waitFor();
   await stopped(customerPage); await stopped(proPage);
   console.log('PASS Pro-to-customer video connects, renders remote frames and supports camera off and hang-up');
-  await customerPage.getByRole('button', { name: 'Voice call Test Pro', exact: true }).click();
+  await customerPage.getByRole('button', { name: 'Voice call Test Worker', exact: true }).click();
   await proPage.getByRole('button', { name: 'Decline', exact: true }).click();
   lastPage = customerPage;
   await customerPage.getByText('Call declined', { exact: true }).waitFor();
@@ -345,7 +345,7 @@ try {
   await customerPage.locator('.chat-call-row').filter({ hasText: 'Outgoing voice call · Declined' }).getByRole('button', { name: 'Call back' }).waitFor();
   // Missed: nobody answers within the ringing window. The pro is told who called and can call back or open the chat.
   await proPage.goto(base + '/work/jobs');
-  await customerPage.getByRole('button', { name: 'Voice call Test Pro', exact: true }).click();
+  await customerPage.getByRole('button', { name: 'Voice call Test Worker', exact: true }).click();
   await proPage.getByRole('status').filter({ hasText: /^Incoming voice call$/ }).waitFor();
   lastPage = proPage;
   await db.query("update public.siesie_calls set created_at=now()-interval '46 seconds' where state='ringing'");
@@ -360,7 +360,7 @@ try {
   await proPage.locator('.chat-call-row.is-missed').filter({ hasText: 'Missed voice call' }).waitFor();
   await proPage.screenshot({ path: 'test-results/live-call-history.png' });
   await stopped(customerPage); await stopped(proPage);
-  console.log('PASS Declined and missed calls: the caller sees the outcome, the pro gets a missed-call notice with Call back that opens the chat, and both threads keep the history');
+  console.log('PASS Declined and missed calls: the caller sees the outcome, the worker gets a missed-call notice with Call back that opens the chat, and both threads keep the history');
   // Calling from a booking: the call screen names the booking, and the pro sees who is calling about what.
   await customerPage.goto(base + '/jobs/' + jobId);
   await customerPage.getByRole('button', { name: 'Call Test in the app', exact: true }).click();
@@ -375,10 +375,10 @@ try {
   await stopped(customerPage); await stopped(proPage);
   await customerPage.locator('.call-notice').getByRole('button', { name: 'Dismiss', exact: true }).click();
   await customerPage.goto(base + `/messages/${conversation}`);
-  console.log('PASS Calling from a booking: the call screen shows the pro is Ghana Card verified and links the booking; the outcome offers Call again and Message');
+  console.log('PASS Calling from a booking: the call screen shows the worker is Ghana Card verified and links the booking; the outcome offers Call again and Message');
   lastPage = customerPage;
   await customerPage.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied by test', 'NotAllowedError'); }; });
-  await customerPage.getByRole('button', { name: 'Video call Test Pro', exact: true }).click();
+  await customerPage.getByRole('button', { name: 'Video call Test Worker', exact: true }).click();
   await customerPage.getByRole('alert').filter({ hasText: 'Microphone access is needed to place a call' }).waitFor();
   await customerPage.locator('.call-notice').getByRole('link', { name: 'Message instead', exact: true }).waitFor();
   await stopped(customerPage);
@@ -414,9 +414,9 @@ try {
   await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [admin, adminUser.email, JSON.stringify(adminUser.user_metadata)]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [admin]);
   const incompletePro = '20000000-0000-4000-8000-000000000009';
-  const incompleteUser = account(incompletePro, 'incomplete.pro@example.test', 'Incomplete Pro', 'worker', '0241234569');
+  const incompleteUser = account(incompletePro, 'incomplete.pro@example.test', 'Incomplete Worker', 'worker', '0241234569');
   await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [incompletePro, incompleteUser.email, JSON.stringify(incompleteUser.user_metadata)]);
-  await db.query(`update public.siesie_worker_private set payout='{"type":"momo","network":"mtn","number":"0241234563","name":"Test Pro"}' where id=$1`, [worker]);
+  await db.query(`update public.siesie_worker_private set payout='{"type":"momo","network":"mtn","number":"0241234563","name":"Test Worker"}' where id=$1`, [worker]);
   await rpc(worker, 'siesie_action', { action: 'complete', input: { jobId, note: 'Bathroom floor finished', photos: [] } });
   // Siesie Assistant checks in while the payment is held; the customer rates the job and releases the payment from the thread.
   const helpPage = await (await context()).newPage();
@@ -450,7 +450,7 @@ try {
   adminPage.on('pageerror', error => errors.push(error.message));
   lastPage = adminPage;
   await adminPage.goto(base + '/login');
-  await adminPage.getByRole('button', { name: /Continue as (?:worker|professional)/i }).waitFor();
+  await adminPage.getByRole('button', { name: /Continue as worker/i }).waitFor();
   await adminPage.getByRole('button', { name: /Continue as customer/i }).click();
   await adminPage.getByLabel('Email address', { exact: true }).fill('admin@example.test');
   await adminPage.getByLabel('Password', { exact: true }).fill('TestPassword123!');
@@ -458,21 +458,21 @@ try {
   await adminPage.waitForURL(base + '/admin');
   await adminPage.getByRole('heading', { name: 'Recent sign-ups', exact: true }).waitFor();
   await adminPage.getByText('New Customer', { exact: true }).first().waitFor();
-  await adminPage.getByText('Incomplete Pro', { exact: true }).first().waitFor();
+  await adminPage.getByText('Incomplete Worker', { exact: true }).first().waitFor();
   await adminPage.goto(base + '/admin/signups');
   await adminPage.getByRole('heading', { name: 'Sign-ups & accounts', exact: true }).waitFor();
   await adminPage.getByText('New Customer', { exact: true }).first().waitFor();
-  await adminPage.getByText('Incomplete Pro', { exact: true }).first().waitFor();
+  await adminPage.getByText('Incomplete Worker', { exact: true }).first().waitFor();
   await adminPage.goto(base + '/admin/verifications');
   await adminPage.locator('label').filter({ hasText: /Not submitted/ }).click();
-  await adminPage.getByText('Incomplete Pro', { exact: true }).first().waitFor();
+  await adminPage.getByText('Incomplete Worker', { exact: true }).first().waitFor();
   await adminPage.goto(base + '/admin');
   await adminPage.getByRole('button', { name: 'Notifications, 1 unread', exact: true }).click();
   await adminPage.getByRole('link', { name: /^Send GH₵ 332\.50 to the worker for “Retile our bathroom”, then record the transaction in Payouts\./ }).click();
   await adminPage.waitForURL(base + '/admin/payouts');
   await adminPage.getByRole('button', { name: 'Notifications', exact: true }).waitFor();
   await adminPage.getByRole('heading', { name: 'Payouts to send', exact: true }).waitFor();
-  await adminPage.getByText('MTN Mobile Money · 0241234563 · Test Pro').first().waitFor();
+  await adminPage.getByText('MTN Mobile Money · 0241234563 · Test Worker').first().waitFor();
   await adminPage.getByRole('button', { name: 'Record payout', exact: true }).click();
   const recordDialog = adminPage.getByRole('dialog');
   assert.equal(await recordDialog.getByRole('button', { name: 'Record payout', exact: true }).isDisabled(), true);
@@ -502,12 +502,12 @@ try {
     await guestPage.goto(base + path);
     await guestPage.waitForURL(base + '/');
     await guestPage.getByRole('heading', { level: 1, name: 'Your home, sorted.', exact: true }).waitFor();
-    assert.equal(await guestPage.locator('.pro-card, .public-header').count(), 0, `No app chrome or pros at ${path}`);
+    assert.equal(await guestPage.locator('.pro-card, .public-header').count(), 0, `No app chrome or workers at ${path}`);
   }
   const waitlistForm = guestPage.locator('form.waitlist-form');
   // The pros band's action takes you to the form with the role already chosen.
-  await guestPage.getByRole('button', { name: 'Join as a service pro' }).click();
-  assert.ok(await waitlistForm.getByRole('radio', { name: 'A worker' }).isChecked(), 'Joining from the pros band pre-selects the role');
+  await guestPage.getByRole('button', { name: 'Join as a worker' }).click();
+  assert.ok(await waitlistForm.getByRole('radio', { name: 'A worker' }).isChecked(), 'Joining from the workers band pre-selects the role');
   await waitlistForm.getByText('A customer', { exact: true }).click();
   assert.ok(await waitlistForm.getByRole('radio', { name: 'A customer' }).isChecked());
   await guestPage.getByRole('button', { name: 'Join the waitlist' }).first().click();
@@ -583,22 +583,77 @@ try {
   await bossPage.route(programmeUrl, route => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' }, body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }) }));
   await bossPage.goto(base + '/partner');
   await bossPage.getByRole('heading', { name: "We can't take applications right now" }).waitFor();
-  assert.equal(await bossPage.getByLabel('Business name').count(), 0);
+  assert.equal(await bossPage.getByRole('link', { name: 'Start your application' }).count(), 0);
+  await bossPage.goto(base + '/partner/apply');
+  await bossPage.getByRole('heading', { name: "We can't take applications right now" }).waitFor();
   await bossPage.unroute(programmeUrl);
   await bossPage.goto(base + '/partner');
   await bossPage.getByRole('heading', { level: 1, name: 'Become a Siesie Partner Manager' }).waitFor();
   await bossPage.getByText('You earn', { exact: true }).waitFor();
   await bossPage.getByText('You also get a GH₵ 20 bonus for each worker you bring, once, when they have finished GH₵ 1,000 of jobs.').waitFor();
-  await bossPage.screenshot({ path: 'test-results/live-partner-apply.png', fullPage: true });
+  await bossPage.screenshot({ path: 'test-results/live-partner-page.png', fullPage: true });
+  // The application: one question per screen, checked as it goes, kept through a reload and sent once.
+  await bossPage.getByRole('link', { name: 'Start your application' }).click();
+  const applyAsks = title => bossPage.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+  const applyNext = (name = 'Next') => bossPage.getByRole('button', { name, exact: true }).click();
+  await applyAsks('How do we reach you?');
+  assert.equal(await bossPage.getByLabel('Business or shop name').count(), 0, 'One question at a time');
+  await applyNext();
+  await bossPage.getByText('Add your full name.').waitFor();
+  assert.ok(await bossPage.getByLabel('Your full name').evaluate(el => el === document.activeElement), 'The first field with a problem is focused');
   await bossPage.getByLabel('Your full name').fill('Kofi Antwi');
   await bossPage.getByLabel('Phone number').fill('+233 24 555 0101');
   await bossPage.getByLabel('Email address').fill('Kofi@example.test');
-  await bossPage.getByLabel('Business name').fill('Antwi Paints');
+  await applyNext(); await applyAsks("What's your business?");
+  await bossPage.goBack(); await applyAsks('How do we reach you?');
+  assert.equal(await bossPage.getByLabel('Your full name').inputValue(), 'Kofi Antwi', "Back from the second question reaches the first, though its address had no step");
+  await applyNext(); await applyAsks("What's your business?");
+  await bossPage.getByLabel('Business or shop name').fill('Antwi Paint');
+  await applyNext(); await bossPage.getByText('Enter your business TIN or registration number.').waitFor();
   await bossPage.getByLabel('TIN or registration number').fill('C0012345678');
+  await applyNext(); await applyAsks('Where would you help workers?');
+  // A later step can't be opened from the address before the earlier questions are answered.
+  await bossPage.goto(base + '/partner/apply?step=send');
+  await applyAsks('Where would you help workers?');
   await bossPage.getByLabel('Area or district').fill('Madina');
-  for (const promise of ['I have an office or shop in this area.', 'I have a smartphone with internet.', 'I will never charge a worker to join Siesie.']) await bossPage.getByLabel(promise).check();
-  await bossPage.getByRole('button', { name: 'Send application', exact: true }).click();
+  await applyNext();
+  await bossPage.getByText('Partner Managers need an office or shop in their area.').waitFor();
+  await bossPage.getByLabel('I have an office or shop in this area.').check();
+  await applyNext(); await applyAsks('Do you know skilled workers?');
+  await bossPage.goBack(); await applyAsks('Where would you help workers?');
+  assert.equal(await bossPage.getByLabel('Area or district').inputValue(), 'Madina', "The phone's Back button goes back one question and keeps the answer");
+  await applyNext(); await applyAsks('Do you know skilled workers?');
+  await applyNext('Skip for now'); await applyAsks('Is everything right?');
+  await bossPage.reload(); await applyAsks('Is everything right?');
+  await bossPage.getByRole('button', { name: 'Edit business', exact: true }).click(); await applyAsks("What's your business?");
+  await bossPage.getByLabel('Business or shop name').fill('Antwi Paints');
+  // No certificate after all: the number is no longer asked for, and WhatsApp takes its place.
+  await bossPage.getByText('No', { exact: true }).click();
+  await bossPage.getByText("That's fine. We'll verify you on WhatsApp after you apply.").waitFor();
+  assert.equal(await bossPage.getByLabel('TIN or registration number').count(), 0);
+  await applyNext('Save'); await applyAsks('Is everything right?');
+  await bossPage.getByText('No certificate: verify on WhatsApp').waitFor();
+  await applyNext('Send application');
+  await bossPage.getByText('Please agree to this before you send.').waitFor();
+  assert.equal((await db.query('select count(*)::int as n from public.siesie_partner_applications')).rows[0].n, 0, 'Nothing is sent before the two promises');
+  for (const promise of ['I will never charge a worker to join Siesie.', 'I have a smartphone with internet.']) await bossPage.getByLabel(promise).check();
+  await bossPage.screenshot({ path: 'test-results/live-partner-apply.png', fullPage: true });
+  assert.equal(await bossPage.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'No sideways scroll on a phone');
+  // A dropped connection keeps everything, and sending again is the same application.
+  const applyUrl = '**/rest/v1/rpc/siesie_apply_partner';
+  await bossPage.route(applyUrl, route => route.abort());
+  await applyNext('Send application');
+  await bossPage.locator('.ob-problem').waitFor();
+  await bossPage.unroute(applyUrl);
+  await applyNext('Send application');
   await bossPage.getByText('Thank you, Kofi. We have your application.').waitFor();
+  const verifyLink = new URL(await bossPage.getByRole('link', { name: 'Verify on WhatsApp' }).getAttribute('href'));
+  assert.equal(verifyLink.host + verifyLink.pathname, 'wa.me/233592636296');
+  assert.equal(verifyLink.searchParams.get('text'), "Hello Siesie, I have applied to be a Partner Manager. My name is Kofi Antwi and my phone number is 024 555 0101. I don't have a business certificate. Please verify me here.");
+  await bossPage.screenshot({ path: 'test-results/live-partner-sent.png', fullPage: true });
+  const application = (await db.query('select email,phone,business_name,registration_no,area,workers_known,note from public.siesie_partner_applications')).rows;
+  assert.deepEqual(application, [{ email: 'kofi@example.test', phone: '0245550101', business_name: 'Antwi Paints', registration_no: null, area: 'Madina', workers_known: null, note: null }]);
+  assert.equal(await bossPage.evaluate(() => sessionStorage.getItem('siesie.partner-apply.v1')), null, 'Nothing stays on the phone once it is sent');
   lastPage = adminPage;
   await adminPage.goto(base + '/admin/partners');
   await adminPage.getByRole('heading', { name: 'Antwi Paints' }).waitFor();
@@ -612,8 +667,12 @@ try {
   await saveTerms.click();
   await adminPage.getByText('Programme settings saved.').waitFor();
   assert.equal((await db.query('select bonus_amount::float8 as n from public.siesie_partner_settings')).rows[0].n, 18);
+  assert.ok((await adminPage.getByRole('link', { name: 'WhatsApp', exact: true }).getAttribute('href')).startsWith('https://wa.me/233245550101?text=Hello%20Kofi'), 'An admin can message the applicant');
   await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
-  await adminPage.getByRole('dialog').getByRole('button', { name: 'Approve partner', exact: true }).click();
+  const approveNow = adminPage.getByRole('dialog').getByRole('button', { name: 'Approve partner', exact: true });
+  assert.ok(await approveNow.isDisabled(), 'Not before they are verified');
+  await adminPage.getByLabel('I have verified Kofi Antwi on WhatsApp.').check();
+  await approveNow.click();
   await adminPage.getByText('No applications waiting.').waitFor();
   const partnerRow = async () => (await db.query("select id,code,user_id from public.siesie_partners where email='kofi@example.test'")).rows[0];
   const { id: partnerId, code: partnerCode } = await partnerRow();
@@ -624,7 +683,7 @@ try {
   await bossPage.goto(compose(approval.kind, approval.data, { name: 'Kofi Antwi' }, base).action.href);
   await bossPage.getByRole('heading', { name: 'Create your partner account' }).waitFor();
   assert.equal(await bossPage.getByLabel('Email address', { exact: true }).inputValue(), 'kofi@example.test', 'The emailed link fills in the address they applied with');
-  assert.equal(await bossPage.getByRole('group', { name: 'Account type' }).count(), 0, 'A partner is never asked to choose between customer and professional');
+  assert.equal(await bossPage.getByRole('group', { name: 'Account type' }).count(), 0, 'A partner is never asked to choose between customer and worker');
   await bossPage.getByLabel('Password', { exact: true }).fill('Kente-Sunrise-2026');
   await bossPage.getByLabel('Your name', { exact: true }).fill('Kofi Antwi');
   await bossPage.getByLabel('Phone number', { exact: true }).fill('0245550101');
@@ -684,7 +743,7 @@ try {
   await openPage.getByLabel('Phone number', { exact: true }).fill('0245550103');
   await openPage.getByLabel('Your area', { exact: true }).selectOption('Osu');
   await openPage.getByRole('button', { name: 'Create account', exact: true }).click();
-  await openPage.waitForURL(base + '/join');
+  await openPage.waitForURL(url => url.pathname === '/join');
   assert.equal((await db.query("select w.partner_id from public.siesie_workers w join auth.users u on u.id=w.id where u.email='ekow@example.test'")).rows[0].partner_id, partnerId);
   lastPage = bossPage;
   await bossPage.goto(base + '/partner/hub');
@@ -704,7 +763,7 @@ try {
   await newProPage.getByLabel('Email address', { exact: true }).fill(newProUser.email);
   await newProPage.getByLabel('Password', { exact: true }).fill('TestPassword123!');
   await newProPage.getByRole('button', { name: 'Log in', exact: true }).click();
-  await newProPage.waitForURL(base + '/join');
+  await newProPage.waitForURL(url => url.pathname === '/join');
   // One question per screen. The account already has a name and phone number, so neither is asked again.
   const next = () => newProPage.getByRole('button', { name: 'Next', exact: true }).click();
   const asks = title => newProPage.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
@@ -750,7 +809,7 @@ try {
   console.log('PASS Worker sign-up, one question at a time: errors in place, no number or photo kept on the device, and a certificate that fails to upload can be sent again without losing the profile');
   const verification = async () => (await db.query('select verification from public.siesie_workers where id=$1', [pro])).rows[0].verification;
   assert.equal(await verification(), 'pending', 'A simulated pass verifies nobody');
-  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a pro who only passed the simulated check');
+  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a worker who only passed the simulated check');
   lastPage = adminPage;
   await adminPage.goto(base + '/admin/verifications?worker=' + pro);
   await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor();
@@ -760,8 +819,8 @@ try {
   await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
   await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor({ state: 'detached' });
   assert.equal(await verification(), 'verified');
-  assert.ok((await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Once approved, customers can find the pro');
-  console.log("PASS Persona's simulated check: a new pro signs up, waits for review on return, and goes live only when an admin approves");
+  assert.ok((await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Once approved, customers can find the worker');
+  console.log("PASS Persona's simulated check: a new worker signs up, waits for review on return, and goes live only when an admin approves");
   assert.deepEqual(errors, []);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch (error) { console.error(error); if (lastPage) { await lastPage.screenshot({ path: 'test-results/live-failure.png' }).catch(() => { }); console.error('Page at failure: ' + lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e => '(could not read the page: ' + e.message + ')')); } process.exitCode = 1; }

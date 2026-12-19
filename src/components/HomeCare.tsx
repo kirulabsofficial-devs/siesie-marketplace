@@ -44,7 +44,7 @@ export function FavoriteButton({ id, name, className, size = "md" }: { id: strin
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   if (role && role !== "customer") return null;
-  const label = saved ? `Remove ${first(name)} from My Trusted Pros` : `Save ${first(name)} to My Trusted Pros`;
+  const label = saved ? `Remove ${first(name)} from My Trusted Workers` : `Save ${first(name)} to My Trusted Workers`;
   const dims = { sm: "size-9", md: "size-10", lg: "size-11" }[size];
   const iconDims = { sm: "size-4", md: "size-4.5", lg: "size-5" }[size];
   return (
@@ -52,7 +52,7 @@ export function FavoriteButton({ id, name, className, size = "md" }: { id: strin
       onClick={(e) => {
         e.preventDefault(); e.stopPropagation();
         if (!role) { navigate(`/login?as=customer&next=${encodeURIComponent(pathname + search)}`); return; }
-        void run(() => savePro(id, !saved), saved ? `${first(name)} removed from My Trusted Pros.` : `${first(name)} saved to My Trusted Pros.`);
+        void run(() => savePro(id, !saved), saved ? `${first(name)} removed from My Trusted Workers.` : `${first(name)} saved to My Trusted Workers.`);
       }}
       className={cn("press tap-target grid place-items-center rounded-full backdrop-blur-md active:scale-90",
         saved ? "bg-tile text-kiln shadow-[var(--shadow-card)]" : "bg-tile/85 text-ink-faint hover:bg-tile hover:text-kiln shadow-[var(--shadow-flush)]", dims, className)}>
@@ -88,7 +88,7 @@ export function TrustedProsStrip({ service }: { service?: ServiceId | null }) {
     <section className="trusted-strip" aria-labelledby="trusted-strip-title">
       <div className="trusted-strip-head">
         <h2 id="trusted-strip-title">Book again</h2>
-        <Link to="/account#trusted-pros" className="trusted-strip-all">My Trusted Pros<ArrowRightIcon size={14} aria-hidden /></Link>
+        <Link to="/account#trusted-pros" className="trusted-strip-all">My Trusted Workers<ArrowRightIcon size={14} aria-hidden /></Link>
       </div>
       <ul className="trusted-strip-list">{shown.map((p) => <TrustedProCard key={p.worker.id} p={p} />)}</ul>
     </section>
@@ -143,13 +143,13 @@ export function TrustedProsSection() {
       id="trusted-pros"
       titleId="trusted-title"
       icon={<HeartIcon size={22} className="text-icon" aria-hidden />}
-      title="My Trusted Pros"
+      title="My Trusted Workers"
       summary={pros.length ? `${pros.length} saved` : "None"}
     >
       {pros.length ? (
         <ul className="trusted-strip-list is-wrapped">{pros.map((p) => <TrustedProCard key={p.worker.id} p={p} />)}</ul>
       ) : (
-        <p className="home-empty">Save a pro with the heart on their profile.</p>
+        <p className="home-empty">Save a worker with the heart on their profile.</p>
       )}
     </FoldingSection>
   );
@@ -324,7 +324,7 @@ export function RecurringScheduleCard({
   const meta = FREQUENCY_META[schedule.frequency];
   const visitsDone = schedule.completedVisits.length;
   const totalVisits = schedule.visitsPerCycle;
-  const wFirst = worker ? firstName(worker.name) : "your pro";
+  const wFirst = worker ? firstName(worker.name) : "your worker";
   const tomorrowIso = new Date(Date.now() + 86400_000).toISOString().slice(0, 10);
   const tomorrowSkipped = schedule.skippedDates.includes(tomorrowIso);
 
@@ -470,7 +470,7 @@ export function FastQuoteBackupPanel({ job }: { job: Job }) {
         <LightningIcon size={18} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 id="fast-quote-title" className="text-sm font-bold text-ink">
-            Need a faster reply? Switch to an available pro nearby
+            Need a faster reply? Switch to an available worker nearby
           </h3>
           <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
             {backups.map((b) => (
@@ -527,7 +527,7 @@ export function ShareProAndReferralCard({
   const shareUrl = `${typeof window !== "undefined" ? window.location.origin : "https://siesie.app"}${sharePath}`;
   const wFirst = workerName ? firstName(workerName) : null;
   const message = wFirst
-    ? `I booked ${workerName} (${serviceLabel ?? "verified pro"}) on Siesie! Use my link for GH₵ 25 off your first booking: ${shareUrl}`
+    ? `I booked ${workerName} (${serviceLabel ?? "verified worker"}) on Siesie! Use my link for GH₵ 25 off your first booking: ${shareUrl}`
     : `Use my Siesie link for GH₵ 25 off your first home service booking: ${shareUrl}`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(message)}`;
 

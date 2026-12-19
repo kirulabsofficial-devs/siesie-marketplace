@@ -90,7 +90,7 @@ export function NearbyMap() {
 
   const activeQuery = searchInput.trim();
   const reading = useMemo(() => readQuery(activeQuery), [activeQuery]);
-  useTitle(`Nearby professionals map · ${BRAND.name}`);
+  useTitle(`Nearby workers map · ${BRAND.name}`);
 
   // Customer geographical coordinates (live GPS when in same area, or selected neighbourhood coordinates)
   const customerCoords: GeoPoint = useMemo(() => {
@@ -203,9 +203,9 @@ export function NearbyMap() {
             <BroadcastIcon className="size-3.5 text-celadon-deep" aria-hidden />
             LIVE GEOLOCATION DISCOVERY · {radiusKm} KM RADIUS
           </p>
-          <h1 className="display mt-1 text-2xl text-ink sm:text-4xl">Nearby professionals map</h1>
+          <h1 className="display mt-1 text-2xl text-ink sm:text-4xl">Nearby workers map</h1>
           <p className="mt-1.5 max-w-2xl text-xs text-ink-soft sm:text-sm">
-            Discover verified, available professionals sharing their live location within {radiusKm} km of{" "}
+            Discover verified, available workers sharing their live location within {radiusKm} km of{" "}
             <strong className="font-bold text-ink">{selectedArea}</strong>. Tap any profile marker to view details and request service.
           </p>
         </div>
@@ -232,7 +232,7 @@ export function NearbyMap() {
         <div className="flex flex-wrap items-center gap-2.5">
           <form
             role="search"
-            aria-label="Search nearby professionals on map"
+            aria-label="Search nearby workers on map"
             onSubmit={(e) => {
               e.preventDefault();
               syncUrlParams({ q: searchInput.trim() || null });
@@ -335,12 +335,12 @@ export function NearbyMap() {
       </div>
 
       {/* Nearby Available Professionals Summary Cards Below Map */}
-      <section aria-label="Professionals within discovery radius" className="mt-6">
+      <section aria-label="Workers within discovery radius" className="mt-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="display-narrow text-base text-ink sm:text-lg">
             {nearbyWorkers.length > 0
               ? `Available within ${radiusKm} km of ${selectedArea} (${nearbyWorkers.length})`
-              : `No professionals within ${radiusKm} km of ${selectedArea}`}
+              : `No workers within ${radiusKm} km of ${selectedArea}`}
           </h2>
           {radiusKm !== DEFAULT_MAP_RADIUS_KM && (
             <button
@@ -430,10 +430,10 @@ export function NearbyMap() {
         ) : (
           <div className="rounded-[18px] border border-dashed border-grout-deep bg-tile-dim p-6 text-center">
             <p className="text-sm font-bold text-ink">
-              No matching professionals available within {radiusKm} km of {selectedArea}.
+              No matching workers available within {radiusKm} km of {selectedArea}.
             </p>
             <p className="mx-auto mt-1 max-w-md text-xs text-ink-soft">
-              Only available professionals sharing their live coordinates within {radiusKm} km are displayed. You can expand the search radius or switch neighbourhoods above.
+              Only available workers sharing their live coordinates within {radiusKm} km are displayed. You can expand the search radius or switch neighbourhoods above.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {radiusKm < 15 && (

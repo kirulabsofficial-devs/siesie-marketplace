@@ -101,7 +101,7 @@ export function WorkerProfile() {
 
   useTitle(worker ? `${worker.name} · ${SERVICES[primary].label} · ${BRAND.name}` : BRAND.name);
 
-  if (!ready) return <div className="session-loading" role="status">Loading this professional…</div>;
+  if (!ready) return <div className="session-loading" role="status">Loading this worker…</div>;
   if (error && !worker) return <div className="session-loading" role="alert">{error}</div>;
   if (!worker || worker.verification !== "verified") return <NotFound />;
 
@@ -309,7 +309,7 @@ export function WorkerProfile() {
             <ul className="profile-quote-notes">
               <li><SealCheckIcon size={16} aria-hidden />{verificationBadgeLabel(worker)} by Siesie</li>
               <li><ShieldCheckIcon size={16} aria-hidden />MoMo &amp; card held in escrow until you approve</li>
-              <li><ReceiptIcon size={16} aria-hidden />100% refund if your pro doesn't show</li>
+              <li><ReceiptIcon size={16} aria-hidden />100% refund if your worker doesn't show</li>
               <li><ChatCircleIcon size={16} aria-hidden />Scope, date and quote kept together</li>
             </ul>
           </div>

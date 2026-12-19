@@ -33,8 +33,8 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto(base + '/map');
-  await page.getByRole('heading', { name: 'Nearby professionals map', exact: true }).waitFor();
-  const map = page.getByRole('region', { name: 'Interactive nearby professionals map' });
+  await page.getByRole('heading', { name: 'Nearby workers map', exact: true }).waitFor();
+  const map = page.getByRole('region', { name: 'Interactive nearby workers map' });
   await map.locator('[data-map-surface="google"]').waitFor({ state: 'attached', timeout: WAIT });
   assert.equal(await map.locator('[data-map-surface="vector"]').count(), 0, 'Google Maps replaces the built-in map');
   // The keyless preview announces itself with a dialog; a real key shows none.
@@ -50,7 +50,7 @@ try {
   const groups = map.locator('button[data-worker-cluster]');
   await page.waitForFunction(() => document.querySelectorAll('button[data-worker-marker], button[data-worker-cluster]').length > 0, null, { timeout: WAIT });
   const shown = async () => (await markers.count()) + (await groups.evaluateAll((nodes) => nodes.reduce((sum, node) => sum + Number(node.dataset.workerCluster), 0)));
-  assert.equal(await shown(), 3, 'The three seeded professionals near East Legon are all represented');
+  assert.equal(await shown(), 3, 'The three seeded workers near East Legon are all represented');
   assert.equal(await map.locator('[data-customer-pin]').count(), 1, 'The search point is marked');
   assert.match(await map.getByText(/km radius$/).first().innerText(), /^2 km radius$/);
   for (let i = 0; i < await markers.count(); i++) assert.ok(Number(await markers.nth(i).getAttribute('data-worker-distance-km')) <= 2);
@@ -61,14 +61,14 @@ try {
   assert.ok(new Set(spots.map((spot) => `${Math.round(spot.x)},${Math.round(spot.y)}`)).size > 1, 'Markers are spread out, not stacked on one point');
   await drawn();
   await page.screenshot({ path: 'test-results/google-map-desktop.png' });
-  console.log('PASS Professionals, the search point and the radius are drawn in the right places on Google Maps');
+  console.log('PASS Workers, the search point and the radius are drawn in the right places on Google Maps');
 
   // Zooming in separates any group into individual faces.
   const zoomIn = map.getByRole('button', { name: 'Zoom in', exact: true });
   for (let i = 0; i < 3 && (await groups.count()) > 0; i++) { await zoomIn.click(); await page.waitForTimeout(700); }
   await page.waitForFunction(() => document.querySelectorAll('button[data-worker-marker]').length === 3, null, { timeout: WAIT });
   await map.getByRole('button', { name: 'Zoom out', exact: true }).click();
-  console.log('PASS Zoom controls drive Google Maps and groups open into individual professionals');
+  console.log('PASS Zoom controls drive Google Maps and groups open into individual workers');
 
   // Selecting a professional opens their card; the map keeps them in view.
   await map.getByRole('button', { name: 'Center map on my location', exact: true }).click();
@@ -77,7 +77,7 @@ try {
   const kwame = map.locator('button[data-worker-marker="w_kwame"]');
   await kwame.waitFor({ state: 'visible', timeout: WAIT });
   await kwame.click();
-  const card = map.getByRole('dialog', { name: /Selected professional: Kwame Asante/ });
+  const card = map.getByRole('dialog', { name: /Selected worker: Kwame Asante/ });
   await card.waitFor({ state: 'visible' });
   assert.equal(await kwame.getAttribute('aria-pressed'), 'true');
   await drawn();
@@ -85,13 +85,13 @@ try {
   // A tap on empty map closes the card.
   await page.mouse.click(frame.x + 60, frame.y + 60);
   await card.waitFor({ state: 'hidden' });
-  console.log('PASS A marker opens the professional\'s card and a tap on the map closes it');
+  console.log('PASS A marker opens the worker\'s card and a tap on the map closes it');
 
   // Picking someone in the list below selects them on the map too.
   await page.getByRole('heading', { name: 'Abena Mensah', exact: true }).first().click();
-  await map.getByRole('dialog', { name: /Selected professional: Abena Mensah/ }).waitFor({ state: 'visible' });
+  await map.getByRole('dialog', { name: /Selected worker: Abena Mensah/ }).waitFor({ state: 'visible' });
   await map.getByRole('button', { name: 'Close worker card', exact: true }).click();
-  console.log('PASS Choosing a professional in the list selects them on the map');
+  console.log('PASS Choosing a worker in the list selects them on the map');
 
   // Satellite view and back.
   await map.getByRole('button', { name: 'Show satellite view', exact: true }).click();
@@ -104,7 +104,7 @@ try {
 
   // Full screen: the map fills the window, Escape leaves it.
   await map.getByRole('button', { name: 'Open full screen map', exact: true }).click();
-  await page.waitForFunction(() => { const r = document.querySelector('section[aria-label="Interactive nearby professionals map"]').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1; }, null, { timeout: WAIT });
+  await page.waitForFunction(() => { const r = document.querySelector('section[aria-label="Interactive nearby workers map"]').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1; }, null, { timeout: WAIT });
   assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden', 'The page behind a full-screen map does not scroll');
   await page.waitForTimeout(800);
   await drawn();
@@ -158,7 +158,7 @@ try {
   visitor.on('console', (message) => { if (message.type() === 'warning' && message.text().startsWith('Siesie map:')) warnings.push(message.text()); });
   visitor.on('pageerror', (error) => errors.push(error.message));
   await visitor.goto(refusingBase + '/map');
-  const refusedMap = visitor.getByRole('region', { name: 'Interactive nearby professionals map' });
+  const refusedMap = visitor.getByRole('region', { name: 'Interactive nearby workers map' });
   await refusedMap.locator('[data-map-surface="google"]').waitFor({ state: 'attached', timeout: WAIT });
   await refusedMap.locator('[data-map-surface="vector"]').waitFor({ state: 'attached', timeout: WAIT });
   assert.equal(await visitor.getByText(/load Google Maps correctly/).count(), 0, "Google's error box goes with the Google map");

@@ -42,11 +42,11 @@ const DISPUTE_REASONS: Record<string, string> = {
   unfinished: "the job isn't finished",
   poor_quality: "the work is poor quality",
   damage: "something was damaged",
-  no_show: "the pro didn't show up",
+  no_show: "the worker didn't show up",
   other: "something else went wrong",
 };
-const CUSTOMER_REASON = "You're getting this because you booked a pro on Siesie.";
-const PRO_REASON = "You're getting this because you're a pro on Siesie.";
+const CUSTOMER_REASON = "You're getting this because you booked a worker on Siesie.";
+const PRO_REASON = "You're getting this because you're a worker on Siesie.";
 
 const num = (v: unknown) => {
   const n = Number(v);
@@ -97,8 +97,8 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
   const service = SERVICES[String(d.service ?? "")] ?? "Home service";
   const customer = String(d.customerName ?? "The customer");
   const cFirst = firstName(customer) || "The customer";
-  const worker = String(d.workerName ?? "Your pro");
-  const wFirst = firstName(worker) || "your pro";
+  const worker = String(d.workerName ?? "Your worker");
+  const wFirst = firstName(worker) || "your worker";
   const customerJob = `${site}/jobs/${encodeURIComponent(jobId)}`;
   const proJob = `${site}/work/jobs/${encodeURIComponent(jobId)}`;
   const ref = jobId ? `${jobId} · ${service}` : undefined;
@@ -140,7 +140,7 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
           `Pay through Siesie to confirm the booking. We hold your money and only release it to ${wFirst} after you've checked the work and confirmed it's done.`,
         ],
         note: d.quote?.note ? { by: `${wFirst}'s note`, text: String(d.quote.note) } : undefined,
-        slip: { heading: "Quote", number: jobId, rows: [{ label: "Pro", value: worker }, { label: "Job", value: title }, ...(date ? [{ label: "Start date", value: date }] : [])], total: { label: "Price", value: amount } },
+        slip: { heading: "Quote", number: jobId, rows: [{ label: "Worker", value: worker }, { label: "Job", value: title }, ...(date ? [{ label: "Start date", value: date }] : [])], total: { label: "Price", value: amount } },
         action: { label: "Review and pay", href: customerJob },
         after: ["Not right for you? You can withdraw the request from the booking page. You haven't paid anything yet."],
         reason: CUSTOMER_REASON,
@@ -150,17 +150,17 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
       const params = new URLSearchParams({ ...(d.service ? { service: String(d.service) } : {}), ...(d.area ? { area: String(d.area) } : {}) });
       return {
         subject: `${wFirst} can't take ${title}`,
-        preheader: "You haven't been charged. You can send the job to another verified pro.",
+        preheader: "You haven't been charged. You can send the job to another verified worker.",
         category: "booking",
         ref,
-        title: "This pro can't take it",
+        title: "This worker can't take it",
         greeting: hi(r),
         body: [
           [`${worker} declined your request for `, { b: title }, "."],
-          `You haven't been charged. Other verified pros${d.area ? ` in ${d.area}` : ""} can take it, and sending the same request to one of them takes a minute.`,
+          `You haven't been charged. Other verified workers${d.area ? ` in ${d.area}` : ""} can take it, and sending the same request to one of them takes a minute.`,
         ],
         note: d.reason ? { by: `${wFirst}'s reason`, text: String(d.reason) } : undefined,
-        action: { label: "Find another pro", href: `${site}/search${params.toString() ? `?${params}` : ""}` },
+        action: { label: "Find another worker", href: `${site}/search${params.toString() ? `?${params}` : ""}` },
         reason: CUSTOMER_REASON,
       };
     }
@@ -195,7 +195,7 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
           stamp: { text: "Paid", ink: "green" },
           rows: [
             { label: "Job", value: title },
-            { label: "Pro", value: worker },
+            { label: "Worker", value: worker },
             { label: "Paid with", value: paidWith(d.payment) },
             { label: "Date", value: when(d.payment?.paidAt) },
             { label: "Paystack reference", value: String(d.payment?.reference ?? ""), code: true },
@@ -469,7 +469,7 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
           `Thank you for joining the Siesie waitlist${place ? ` in ${place}` : ""}.`,
           isPro
             ? "Workers on the waitlist are invited to verify their Ghana Card first, so your profile is ready for the first customer bookings when we open in your area."
-            : "We'll message you as soon as verified professionals are ready for bookings in your area, and not before.",
+            : "We'll message you as soon as verified workers are ready for bookings in your area, and not before.",
         ],
         action: { label: "Visit Siesie", href: site },
         reason: "You're getting this because you joined the waitlist on siesie.app.",
@@ -568,7 +568,7 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
         category: "booking",
         title: "Home care reminder",
         greeting: hi(r),
-        body: [text, "Open Siesie to rebook your trusted pro in a tap."],
+        body: [text, "Open Siesie to rebook your trusted worker in a tap."],
         action: { label: "Open Siesie", href: `${site}/messages/siesie` },
         reason: "You're getting this because you asked for a home care reminder on Siesie.",
       };
@@ -598,7 +598,7 @@ export function composeSms(kind: string, d: Record<string, any>, r: Recipient, s
   const title = gsmClean(String(d.title ?? "your booking")).slice(0, 42);
   const jobId = String(d.jobId ?? "").trim();
   const cFirst = gsmClean(firstName(d.customerName) || "A customer");
-  const wFirst = gsmClean(firstName(d.workerName) || "Your pro");
+  const wFirst = gsmClean(firstName(d.workerName) || "Your worker");
   const rFirst = gsmClean(firstName(r.name));
   const hiSms = rFirst ? `Hi ${rFirst}, ` : "";
   const customerUrl = jobId ? `${host}/jobs/${jobId}` : `${host}/jobs`;
@@ -617,7 +617,7 @@ export function composeSms(kind: string, d: Record<string, any>, r: Recipient, s
       break;
     }
     case "booking_declined":
-      raw = `Siesie: ${hiSms}${wFirst} can't take "${title}". You haven't been charged. Find another pro: ${host}/search`;
+      raw = `Siesie: ${hiSms}${wFirst} can't take "${title}". You haven't been charged. Find another worker: ${host}/search`;
       break;
     case "booking_cancelled":
       raw = `Siesie: ${hiSms}${cFirst} withdrew "${title}". No payment was made. See your jobs: ${host}/work/jobs`;

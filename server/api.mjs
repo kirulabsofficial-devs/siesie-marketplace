@@ -138,7 +138,7 @@ export function createApi(db, { testMode = false, sessionTtl = TTL } = {}) {
           if (!u) return send(200, { needsRegistration: true });
         } else {
           fields(input, ['role', 'name', 'phone', 'area', 'services', 'code']);
-          if (!['customer', 'worker'].includes(input.role) || input.code !== '123456') fail(400, 'Choose a customer or pro demo account.');
+          if (!['customer', 'worker'].includes(input.role) || input.code !== '123456') fail(400, 'Choose a customer or worker demo account.');
           const name = text(input.name, 'name');
           const phone = text(input.phone, 'phone').replace(/\D/g, '').replace(/^00233/, '0').replace(/^233/, '0');
           if (!/^0\d{9}$/.test(phone)) fail(400, 'Enter a 10-digit phone number.');
@@ -156,7 +156,7 @@ export function createApi(db, { testMode = false, sessionTtl = TTL } = {}) {
       }
       const u = actor(req);
       if (!u) fail(401, 'Your session has ended. Choose a prototype account to continue.');
-      if (u.role === 'admin') fail(403, 'Private messaging is available to customers and pros.');
+      if (u.role === 'admin') fail(403, 'Private messaging is available to customers and workers.');
       if (path === '/api/contacts' && method === 'GET') {
         const contacts = u.role === 'customer'
           ? db.prepare(`SELECT * FROM users WHERE role='worker' AND (verified=1 OR id IN (SELECT worker_id FROM job_memberships WHERE customer_id=?) OR id IN (SELECT worker_id FROM conversations WHERE customer_id=?)) ORDER BY name`).all(u.id, u.id)

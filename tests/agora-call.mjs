@@ -131,10 +131,10 @@ try {
   for (const file of (await readdir('supabase/migrations')).sort()) await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
   // A fresh database starts in waitlist mode; this test exercises the open marketplace.
   await db.query("update public.siesie_platform_config set value='live' where key='application_mode'");
-  for (const user of [account(customer, 'customer@example.test', 'Test Customer', 'customer'), account(worker, 'pro@example.test', 'Test Pro', 'worker')]) {
+  for (const user of [account(customer, 'customer@example.test', 'Test Customer', 'customer'), account(worker, 'worker@example.test', 'Test Worker', 'worker')]) {
     await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [user.id, JSON.stringify(user.user_metadata)]);
   }
-  await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2", [JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Experienced professional for bathroom tiling projects.', yearsExperience: 4, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' }, portfolio: [] }), worker]);
+  await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2", [JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Experienced worker for bathroom tiling projects.', yearsExperience: 4, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' }, portfolio: [] }), worker]);
   const conversation = (await rpc(customer, 'siesie_chat', { route: '/conversations', input: { peerId: worker } })).conversation.id;
   await mkdir('test-results', { recursive: true });
   await build({ mode: 'live', logLevel: 'error', build: { outDir: 'test-results/agora-build', emptyOutDir: true } });
@@ -143,9 +143,9 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const customerPage = await (await context()).newPage(), proPage = await (await context()).newPage();
   for (const page of [customerPage, proPage]) page.on('pageerror', (error) => errors.push(error.message));
-  for (const [page, email, path] of [[customerPage, 'customer@example.test', `/messages/${conversation}`], [proPage, 'pro@example.test', `/work/messages/${conversation}`]]) {
+  for (const [page, email, path] of [[customerPage, 'customer@example.test', `/messages/${conversation}`], [proPage, 'worker@example.test', `/work/messages/${conversation}`]]) {
     lastPage = page;
-    await page.goto(base + `/login?as=${email.startsWith('pro') ? 'worker' : 'customer'}&next=${encodeURIComponent(path)}`);
+    await page.goto(base + `/login?as=${email.startsWith('worker') ? 'worker' : 'customer'}&next=${encodeURIComponent(path)}`);
     await page.getByLabel('Email address', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('TestPassword123!');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
@@ -189,7 +189,7 @@ try {
 
   // Voice, customer to professional.
   lastPage = customerPage;
-  await customerPage.getByRole('button', { name: 'Voice call Test Pro', exact: true }).click();
+  await customerPage.getByRole('button', { name: 'Voice call Test Worker', exact: true }).click();
   await proPage.getByRole('button', { name: 'Accept', exact: true }).click({ timeout: WAIT });
   await Promise.all([connected(customerPage), connected(proPage)]);
   await Promise.all([receiving(customerPage, 'audio'), receiving(proPage, 'audio')]);

@@ -149,7 +149,7 @@ test('durable sessions and scoped messaging contract', async (t) => {
       assert.equal((await customer.request('/session/profile', { name: 'A', phone: '0244123456', area: 'Osu' })).status, 400);
       assert.equal((await customer.request('/session/profile', { name: 'Ama', phone: '0244123456', area: 'Osu', role: 'admin' })).status, 400);
       assert.equal((await pro.request('/session/profile', { name: 'Kwame', phone: '0241112222', area: 'Osu' })).status, 403);
-      assert.equal((await pro.request('/contacts')).data.contacts.find((c) => c.id === 'c_ama').name, 'Ama Owusu-Mensah', 'Pros see the new name');
+      assert.equal((await pro.request('/contacts')).data.contacts.find((c) => c.id === 'c_ama').name, 'Ama Owusu-Mensah', 'Workers see the new name');
       await customer.request('/session/profile', { name: 'Ama Owusu', phone: '0244123456', area: 'East Legon' });
     });
     await t.test('session rotation and logout revoke the previous token without affecting other sessions', async () => {

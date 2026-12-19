@@ -113,7 +113,7 @@ export async function downloadStorefrontQrCard(options: {
   ctx.textAlign = "center";
   ctx.fillStyle = "#17201C";
   ctx.font = "800 44px system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
-  const displayName = options.workerName.trim().slice(0, 32) || "Siesie Professional";
+  const displayName = options.workerName.trim().slice(0, 32) || "Siesie Worker";
   ctx.fillText(displayName, width / 2, 886);
 
   const subtitle = [options.serviceLabel, options.baseArea].filter(Boolean).join(" · ");

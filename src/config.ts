@@ -123,7 +123,7 @@ export const SERVICES: Record<ServiceId, { label: string; worker: string; blurb:
   },
   beauty: {
     label: "Beauty and grooming",
-    worker: "Beauty professional",
+    worker: "Beauty worker",
     blurb: "At-home beauty, grooming, and personal care services.",
     examples: ["Home haircut", "Makeup application", "Manicure and pedicure", "Hair styling", "Facial treatments", "Massage therapy", "Waxing and threading", "Tattoo art and removal"],
   },

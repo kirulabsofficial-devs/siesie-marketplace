@@ -40,7 +40,7 @@ function SignedOut() {
         action={<LinkButton to={`/login?as=customer&next=${encodeURIComponent("/account")}`}>Log in or sign up</LinkButton>}
       />
       <p className="mt-4 text-center text-sm text-ink-soft">
-        A service pro? <Link to="/login?as=worker" className="font-bold text-brand underline-offset-4 hover:underline">Sign in to your workspace</Link>
+        Are you a worker? <Link to="/login?as=worker" className="font-bold text-brand underline-offset-4 hover:underline">Sign in to your workspace</Link>
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
 # Siesie service marketplace
 
-A React prototype for home services in Ghana, with server-backed test sessions and private customer–pro messaging. The app starts on the public **Your home. Sorted.** landing page. Choose **View prototype as customer**, **pro** or **admin** to enter a sample account. Nothing signs in automatically from the old browser-local demo.
+A React prototype for home services in Ghana, with server-backed test sessions and private customer–worker messaging. The app starts on the public **Your home. Sorted.** landing page. Choose **View prototype as customer**, **worker** or **admin** to enter a sample account. Nothing signs in automatically from the old browser-local demo.
 
 **Live Supabase integration:** [setup and deployment guide](docs/SUPABASE-LIVE.md). The live build adds real authentication, shared data, private storage and two-way voice/video calling. It requires your Supabase project and a call relay before it can be used. Root Vercel deployments now select this live build; the prototype commands below remain available separately. Payments go through Paystack once its keys, functions and webhook are set up (guide section 4).
 
@@ -40,7 +40,7 @@ npm run build:vercel
 
 Drag the **`vercel-dist` folder** into [Vercel Drop](https://vercel.com/drop). This folder already contains the built site and its routing configuration. Upload this folder instead of `dist/` or the local SQLite database. For a prototype CLI deployment use `vercel --local-config vercel.prototype.json`; the root configuration selects the Supabase live build.
 
-This explicit prototype build simulates sessions and messaging in the visitor's browser. It needs no backend, database credentials or running laptop. First visits are logged out. Visitors can try account creation, bookings, customer/pro/admin views and messaging; reloads keep that browser's demo state. Switch customer/pro roles in the **same browser** to try both sides of a conversation. Other browsers and devices have their own independent data. Use sample details only: this is not production authentication or a shared live marketplace.
+This explicit prototype build simulates sessions and messaging in the visitor's browser. It needs no backend, database credentials or running laptop. First visits are logged out. Visitors can try account creation, bookings, customer/worker/admin views and messaging; reloads keep that browser's demo state. Switch customer/worker roles in the **same browser** to try both sides of a conversation. Other browsers and devices have their own independent data. Use sample details only: this is not production authentication or a shared live marketplace.
 
 The SPA rewrite supports direct links and refreshes on routes such as `/search`, `/jobs` and `/messages`. Vercel's [Vite guide](https://vercel.com/docs/frameworks/frontend/vite) documents this rewrite. Its [SQLite guidance](https://vercel.com/kb/guide/is-sqlite-supported-in-vercel) explains why the local database cannot provide durable shared storage in Vercel Functions.
 
@@ -51,9 +51,9 @@ Run `npm run test:vercel` to build and verify the prototype with a static-only w
 ## Try two people locally
 
 1. Open a normal browser window and choose **Customer** (Ama).
-2. Open an incognito window or another browser profile at the same URL and choose **Pro** (Kwame).
-3. As Ama, open a pro profile and select **Message**, or go to `/messages` → **New conversation** → **Kwame Asante**.
-4. Send a message. As Kwame, open **Messages** in the pro workspace. Reply and switch back to Ama to see the response/read receipt.
+2. Open an incognito window or another browser profile at the same URL and choose **Worker** (Kwame).
+3. As Ama, open a worker profile and select **Message**, or go to `/messages` → **New conversation** → **Kwame Asante**.
+4. Send a message. As Kwame, open **Messages** in the worker workspace. Reply and switch back to Ama to see the response/read receipt.
 5. Reload either window, or restart the server: the chosen accounts and messages remain. **Log out** returns that browser to the public landing page. The other browser stays signed in.
 
 Two ordinary tabs in one browser profile share one cookie/account. Use separate browser contexts to represent two people.
@@ -61,10 +61,10 @@ Two ordinary tabs in one browser profile share one cookie/account. Use separate 
 | Role | Account | Demo phone | Workspace |
 | --- | --- | --- | --- |
 | Customer | Ama Owusu | `0244123456` | `/jobs`, `/messages` |
-| Pro | Kwame Asante | `0245550101` | `/work`, `/work/messages` |
+| Worker | Kwame Asante | `0245550101` | `/work`, `/work/messages` |
 | Admin | Adjoa Sarpong | `0302000000` | `/admin` |
 
-The phone login also accepts the demo code `123456`; no SMS is sent. Mock sessions last seven days unless logged out. Switching view explicitly selects another account. Admins cannot read customer–pro conversations.
+The phone login also accepts the demo code `123456`; no SMS is sent. Mock sessions last seven days unless logged out. Switching view explicitly selects another account. Admins cannot read customer–worker conversations.
 
 ## What is server-backed
 
@@ -74,13 +74,13 @@ The phone login also accepts the demo code `123456`; no SMS is sent. Mock sessio
 - Independent per-participant read cursors, unread badges and read receipts.
 - Two-second polling with reconnect catch-up, visible errors and retained failed-send drafts.
 
-The existing React inbox, profile/job message links, search and customer/pro/admin journeys remain. The visual refresh preserves the navy branding and collage hero, adds a quieter prototype selector and refines desktop/mobile spacing. Existing service photos and fonts are served locally.
+The existing React inbox, profile/job message links, search and customer/worker/admin journeys remain. The visual refresh preserves the navy branding and collage hero, adds a quieter prototype selector and refines desktop/mobile spacing. Existing service photos and fonts are served locally.
 
 ## What remains a local demo
 
 Bookings, detailed profiles, identity-photo samples, verification decisions, reviews, disputes and payments still use `siesie.db` in this browser. They move no real money and do not synchronize between people. Use **Switch view** within the same browser for the original booking → quote → payment → completion → admin payout demonstration.
 
-Server messaging eligibility uses the server's seeded verification/booking relationships, not browser state. New customers can message verified sample pros. A browser-only approval of a newly registered pro does not grant messaging eligibility. See the [scope and API guide](docs/SERVER-TEST-MODE.md) for this boundary.
+Server messaging eligibility uses the server's seeded verification/booking relationships, not browser state. New customers can message verified sample workers. A browser-only approval of a newly registered worker does not grant messaging eligibility. See the [scope and API guide](docs/SERVER-TEST-MODE.md) for this boundary.
 
 Old `siesie.chat.v1` messages are not imported. **Reset local demo journeys** keeps shared messages and the active account. To start an empty shared messaging demo, stop the app and set `SIESIE_DB_PATH` to a new filename. Database files and test outputs are ignored by version control.
 
