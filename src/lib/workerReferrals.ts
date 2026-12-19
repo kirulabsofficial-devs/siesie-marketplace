@@ -4,7 +4,7 @@ export const WORKER_REFERRAL_TARGET = 3;
 
 const PENDING_WORKER_REF_KEY = "siesie.worker.ref.v1";
 
-/** Normalizes a worker referral code to PRO-XXXXXX or returns empty string if invalid. */
+/** Tidies an invite code: a pro's (PRO-XXXXXX) or a Partner Manager's (PM-XXXXXX). Empty if it's neither. */
 export function normalizeWorkerReferralCode(raw: string | null | undefined): string {
   const cleaned = String(raw ?? "")
     .trim()
@@ -13,7 +13,20 @@ export function normalizeWorkerReferralCode(raw: string | null | undefined): str
   if (/^PRO-[A-Z0-9]{4,12}$/.test(cleaned)) return cleaned;
   const compact = cleaned.match(/^PRO([A-Z0-9]{4,12})$/);
   if (compact) return `PRO-${compact[1]}`;
+  const partner = cleaned.replaceAll("-", "").match(/^PM([A-Z0-9]{6})$/);
+  if (partner) return `PM-${partner[1]}`;
   return "";
+}
+
+/** Whether an invite code belongs to a Partner Manager rather than another pro. */
+export const isPartnerCode = (code: string) => code.startsWith("PM-");
+
+/** A Partner Manager's invite link: the same sign-up page, with their code. */
+export const partnerInviteUrl = (code: string) => appUrl(`/join?ref=${encodeURIComponent(code)}`);
+
+export function partnerInviteWhatsAppUrl(code: string, businessName: string): string {
+  const message = `Find more work on Siesie, the app for home services in Ghana. Customers book you, and your pay goes straight to your MoMo or bank. It is free to join. Sign up with this link: ${partnerInviteUrl(code)} (${businessName}, Siesie Partner Manager, code ${code})`;
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
 /** Deterministic worker referral code fallback for prototype accounts without a server-assigned code. */

@@ -186,21 +186,21 @@ try {
   // ── Payouts ───────────────────────────────────────────────────────────────
   await action('worker', 'complete', { jobId: j1, note: 'Floor finished', photos: [] });
   await action('customer', 'confirm', { jobId: j1 });
-  assert.deepEqual([(await job(j1)).data.payout.gross, (await job(j1)).data.payout.commission, (await job(j1)).data.payout.net], [200, 20, 180]);
+  assert.deepEqual([(await job(j1)).data.payout.gross, (await job(j1)).data.payout.commission, (await job(j1)).data.payout.net], [200, 10, 190]);
   paystack.transferPlan.push('pending');
   let summary = await processPayouts(deps);
   assert.equal(summary.processing, 1);
   const recipient = paystack.calls.find((c) => c.path === '/transferrecipient').body;
   assert.deepEqual(recipient, { type: 'mobile_money', name: 'Kwame Mensah', account_number: '0241234563', bank_code: 'MTN', currency: 'GHS' });
   const transfer = paystack.calls.find((c) => c.path === '/transfer').body;
-  assert.deepEqual(transfer, { source: 'balance', amount: 18000, recipient: 'RCP_1', reference: `${j1.toLowerCase()}-p1`, currency: 'GHS', reason: `Siesie payout for ${j1}` });
+  assert.deepEqual(transfer, { source: 'balance', amount: 19000, recipient: 'RCP_1', reference: `${j1.toLowerCase()}-p1`, currency: 'GHS', reason: `Siesie payout for ${j1}` });
   row = await job(j1);
   assert.equal(row.status, 'confirmed'); assert.equal(row.data.payout.status, 'sending'); assert.equal(row.data.payout.destination, 'MoMo 024 ••• 563');
   assert.equal((await processPayouts(deps)).claimed, 0, 'A transfer in flight is not sent twice');
   assert.equal(await webhook('transfer.success', { reference: `${j1.toLowerCase()}-p1`, transfer_code: 'TRF_1' }), 200);
   row = await job(j1);
   assert.equal(row.status, 'closed'); assert.equal(row.data.payout.status, 'sent');
-  assert.ok((await notices('worker')).some((t) => t.startsWith('GH₵ 180.00 sent to MoMo 024 ••• 563')));
+  assert.ok((await notices('worker')).some((t) => t.startsWith('GH₵ 190.00 sent to MoMo 024 ••• 563')));
   assert.equal(await webhook('transfer.success', { reference: `${j1.toLowerCase()}-p1` }), 200);
   assert.equal((await job(j1)).data.events.filter((e) => e.text.startsWith('Payout of')).length, 1);
   pass('Confirming queues 90% for the worker; Siesie keeps 10% and the transfer closes the job once, on Paystack\'s word');
@@ -246,7 +246,7 @@ try {
   summary = await processPayouts(deps);
   assert.equal(summary.confirmed, 1); assert.equal(summary.sent, 1);
   row = await job(j8);
-  assert.equal(row.status, 'closed'); assert.equal(row.data.autoConfirmed, true); assert.equal(row.data.payout.net, 225);
+  assert.equal(row.status, 'closed'); assert.equal(row.data.autoConfirmed, true); assert.equal(row.data.payout.net, 237.5);
   pass('An inspection window that runs out confirms the job and pays the worker automatically');
 
   const j9 = await paidJob(200);
@@ -259,7 +259,7 @@ try {
   assert.deepEqual(paystack.refunds.at(-1), { transaction: paid.data.payment.reference, amount: 8000 });
   assert.equal(paid.status, 'closed'); assert.equal(paid.data.dispute.resolution.outcome, 'split');
   assert.equal(paid.data.refund.amount, 80); assert.equal(paid.data.refund.status, 'pending');
-  assert.equal(paid.data.payout.net, 108); assert.equal(paid.data.payout.status, 'sent');
+  assert.equal(paid.data.payout.net, 114); assert.equal(paid.data.payout.status, 'sent');
   assert.equal(await webhook('refund.processed', { transaction_reference: paid.data.payment.reference, id: 3 }), 200);
   assert.equal((await job(j9)).data.refund.status, 'processed');
   await assert.rejects(resolveDispute(deps, { jobId: j9, adminId: ids.admin, toWorker: 0, note: 'A second decision on the same case.' }), /already been resolved/);
@@ -283,7 +283,7 @@ try {
   const m1Title = (await job(m1)).data.title;
   assert.equal((await processPayouts(deps)).claimed, 0);
   await processPayouts(deps);
-  assert.equal((await notices('admin')).filter((t) => t === `Send GH₵ 180.00 to the worker for “${m1Title}”, then record the transaction in Payouts.`).length, 1, 'Admins are told once per payout');
+  assert.equal((await notices('admin')).filter((t) => t === `Send GH₵ 190.00 to the worker for “${m1Title}”, then record the transaction in Payouts.`).length, 1, 'Admins are told once per payout');
   row = await job(m1);
   assert.equal(row.status, 'confirmed'); assert.equal(row.data.payout.status, 'queued');
   await assert.rejects(recordPayout(deps, { jobId: m1, adminId: ids.customer, reference: 'MP261106.1200.A00001' }), /Admin access required/);
@@ -292,7 +292,7 @@ try {
   row = await job(m1);
   assert.equal(row.status, 'closed'); assert.equal(row.data.payout.status, 'sent'); assert.equal(row.data.payout.manual, true);
   assert.equal(row.data.payout.reference, 'MP261106.1200.A00001'); assert.equal(row.data.payout.destination, 'GCB Bank ••0123');
-  assert.ok((await notices('worker')).includes(`GH₵ 180.00 sent to GCB Bank ••0123 for “${m1Title}”. Transaction ID MP261106.1200.A00001.`));
+  assert.ok((await notices('worker')).includes(`GH₵ 190.00 sent to GCB Bank ••0123 for “${m1Title}”. Transaction ID MP261106.1200.A00001.`));
   await assert.rejects(recordPayout(deps, { jobId: m1, adminId: ids.admin, reference: 'MP261106.1200.A00002' }), /No payout is waiting/);
 
   const m2 = await completedJob(100);
@@ -431,12 +431,27 @@ try {
   assert.match(sentReceipt.body.subject, /^Receipt: GH₵ \d/);
   assert.ok(sentReceipt.body.html.includes('https://siesie.app/email/kente-strip.png') && sentReceipt.body.html.includes('https://siesie.app/jobs/'));
   assert.ok(sentReceipt.body.text.includes('Total paid: GH₵'));
-  const payoutMail = resend.sent.find((s) => s.body.tags[0].value === 'payout_receipt' && s.body.subject.includes('GH₵ 180.00'));
+  const payoutMail = resend.sent.find((s) => s.body.tags[0].value === 'payout_receipt' && s.body.subject.includes('GH₵ 190.00'));
   assert.deepEqual(payoutMail.body.to, ['worker@example.com']); assert.ok(payoutMail.body.html.includes('/work/earnings'));
   for (const s of resend.sent) {
     assert.ok(!/undefined|NaN|\[object Object\]/.test(s.body.html + s.body.text + s.body.subject), `No placeholder leaks in ${s.body.tags[0].value}`);
     assert.ok(Buffer.byteLength(s.body.html) < 60_000, 'Under Gmail\'s clipping size');
   }
+  // An SMS that fails is tried again on its own: the person never gets the same email twice.
+  const texted = []; let smsDown = true;
+  const bothFetch = async (url, init) => {
+    const channel = url.includes('resend') ? 'email' : 'sms'; texted.push(channel);
+    if (channel === 'email') return Response.json({ id: 'em_once' });
+    return smsDown ? new Response(JSON.stringify({ message: 'Provider down' }), { status: 503 }) : Response.json({ status: 'success', data: [{ id: 'sms_later' }] });
+  };
+  const bothConfig = { ...mailConfig, arkeselKey: 'ark_test', smsSender: 'Siesie' };
+  await db.query("select siesie_private.queue_email($1,'verification_approved',null,'{\"smsTest\":true}'::jsonb)", [ids.worker]);
+  await flushEmails({ ...mailDeps, fetch: bothFetch }, bothConfig);
+  smsDown = false;
+  await flushEmails({ ...mailDeps, fetch: bothFetch }, bothConfig);
+  assert.deepEqual(texted, ['email', 'sms', 'sms'], 'Only the SMS is sent again');
+  const both = (await db.query("select status,sms_status from public.siesie_emails where data->>'smsTest'='true'")).rows;
+  assert.deepEqual(both, [{ status: 'sent', sms_status: 'sent' }]);
   await db.query("update public.siesie_emails set status='sending', claimed_at=now()-interval '11 minutes' where kind='booking_declined'");
   assert.equal((await flushEmails(mailDeps, mailConfig)).claimed, 1, 'A send that never reported back is picked up again');
   const arkesel = { sent: [] };

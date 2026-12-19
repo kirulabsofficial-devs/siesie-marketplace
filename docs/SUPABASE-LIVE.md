@@ -96,14 +96,14 @@ Customers open **Messages**, choose a professional, then tap the phone or camera
 
 ## 4. Payments with Paystack
 
-Customers pay the agreed quote on Paystack's own checkout page, by mobile money or card. The booking shows as paid only after the server checks the charge with Paystack. When the customer confirms the work, or the inspection window closes with no dispute, the worker is owed the quote less the commission. The commission is set in Admin → Settings (10% by default) and fixed on each quote when the worker sends it.
+Customers pay the agreed quote on Paystack's own checkout page, by mobile money or card. The booking shows as paid only after the server checks the charge with Paystack. When the customer confirms the work, or the inspection window closes with no dispute, the worker is owed the quote less the commission. The commission is set in Admin → Commission and rules (5% by default) and fixed on each quote when the worker sends it. Databases set up before 19 December 2026 started at 10%: run `supabase/migrations/202612190002_commission_five_percent.sql`, or enter 5 on that page.
 
 How the worker gets paid depends on the payout mode:
 
 - **Manual (the default).** For a Paystack **Starter** account, which is what an unregistered business gets. Paystack can't send transfers from a Starter account. It settles every payment to Siesie's own bank or MoMo account the next day. Admins get a notification for each payout due. In **Admin → Payouts**, each one shows the worker's full MoMo or bank details. Send the money yourself, then record the transaction ID from the confirmation message. The worker is notified and sees that ID in their earnings. Each transaction ID can be recorded only once.
 - **Paystack.** For a **Registered** business. The money is held in Siesie's Paystack balance, and the worker is sent their share automatically by Paystack Transfer. The commission stays in the balance.
 
-Siesie pays Paystack's fees out of its commission: customers pay exactly the quote and workers get exactly the quote less commission. At the time of writing Paystack charges 1.95% per local payment, GHS 1 per mobile money transfer and GHS 8 per bank transfer, so a 10% commission leaves Siesie about 8%. Check Paystack's current Ghana pricing.
+Siesie pays Paystack's fees out of its commission: customers pay exactly the quote and workers get exactly the quote less commission. At the time of writing Paystack charges 1.95% per local payment, GHS 1 per mobile money transfer and GHS 8 per bank transfer, so a 5% commission leaves Siesie about 3% before any Partner Manager share. A bank transfer costs more than that on small jobs: below about GH₵ 260, Siesie pays more in fees than it earns. Check Paystack's current Ghana pricing.
 
 - A payment that arrives for a booking that can no longer take it (withdrawn, already paid, wrong amount) is refunded in full automatically.
 - An admin's dispute decision refunds the customer's share through Paystack. The worker's share, less commission, is sent automatically (Paystack mode) or added to Admin → Payouts (manual mode).
@@ -352,6 +352,26 @@ In the app (`src/lib/authSecurity.ts`, `src/pages/LiveLogin.tsx`): the same pass
 The database checks every new account whatever sent it (`siesie_private.new_account`): the name and area are cleaned, a phone number must be a Ghana mobile number, and nobody can sign up as an admin.
 
 **Sessions.** Supabase keeps the session in the browser and sends the access token in an `Authorization` header, never in a cookie, so cross-site request forgery doesn't apply. Access tokens last an hour and refresh tokens rotate. Keeping tokens in HttpOnly cookies would need a server of our own in front of Supabase; the site is static. The response headers (`vercel.json`) forbid framing the site, MIME sniffing and cross-site referrers, and limit camera, microphone and location to Siesie itself; Vercel adds HSTS.
+
+## 14. Partner Managers
+
+Added on 19 December 2026. Local businesses apply at `/partner`. An admin answers under **Admin → Partner Managers**. Each partner gets a link and a code (`PM-` and six characters) and earns a share of Siesie's commission on jobs done by the workers they bring.
+
+To switch it on, in this order:
+
+1. In the SQL editor run `supabase/migrations/202612190001_partner_managers.sql` once, after every earlier migration.
+2. `supabase functions deploy siesie-mail --no-verify-jwt`, so the approval, decline and payment emails can be sent.
+3. Redeploy the site. The pages need the new database functions, so do this last.
+
+How it works:
+
+- **The share.** 20% of Siesie's commission to start with. At a 5% commission that is GH₵ 10 on a GH₵ 1,000 job. Change it under Admin → Partner Managers → Programme settings. The public page shows the new figure at once. Partners who are already approved keep the share they were approved with, unless you edit that partner.
+- **Which workers count.** A worker who signs up with the link, or joins the waitlist with it and later creates an account with the same email address. They count for one partner only. The partner's own account, workers who have already had a job, and workers another pro referred do not count.
+- **When a share is earned.** When the worker's payout is marked as sent. If that transfer later fails, the unpaid share is removed again.
+- **Paying partners.** Siesie does not send this money automatically. Once a month, send each partner what is due by mobile money, then choose **Record payment** and enter the transaction ID. A payment can't be recorded twice or for a different amount.
+- **Pausing.** New sign-ups and new jobs stop counting. What is already due stays due.
+- **Waitlist mode.** The `/partner` page, applications and partner accounts all work. A partner's link leads to the waitlist form and the code is kept with that worker's place.
+- **Privacy.** Partners see their workers' names, services, ID-check status and job totals. They never see phone numbers, ID documents, customers or addresses. Applications hold a name, phone number, email address and business registration number, and only admins can read them. The privacy policy should say so.
 
 ## Security and data behavior
 

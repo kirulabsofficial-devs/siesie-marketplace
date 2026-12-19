@@ -83,7 +83,7 @@ const VOCABULARY: Record<ServiceId, Record<string, number>> = {
     "poly tank": 9, "overhead tank": 8, "water pump": 8, "pumping machine": 9, pump: 5, "water closet": 8, "kitchen sink": 8, "low pressure": 6,
   },
   electrical: {
-    electrician: 10, electrical: 10, electric: 7, electricity: 8, socket: 8, outlet: 7, plug: 6, switch: 7, wire: 7, wiring: 8, rewire: 9, spark: 7,
+    electrician: 10, wireman: 10, electrical: 10, electric: 7, electricity: 8, socket: 8, outlet: 7, plug: 6, switch: 7, wire: 7, wiring: 8, rewire: 9, spark: 7,
     fuse: 8, breaker: 8, trip: 6, "power cut": 6, "no power": 8, light: 5, bulb: 7, "light bulb": 8, lamp: 4, chandelier: 6, "ceiling fan": 7,
     meter: 6, "prepaid meter": 9, ecg: 8, voltage: 7, inverter: 7, "solar panel": 8, solar: 6, shock: 6, "electric shock": 9, earth: 3, cable: 5, power: 4,
     "short circuit": 10, circuit: 8, flicker: 7, changeover: 9, "changeover switch": 10, dumsor: 7, generator: 6, burn: 2, "burning smell": 6,
@@ -93,7 +93,7 @@ const VOCABULARY: Record<ServiceId, Record<string, number>> = {
     paver: 7, paving: 6, "loose tile": 10, crack: 3, chip: 3, bathroom: 2, kitchen: 1, veranda: 3, porch: 3, "bathroom floor": 6, "kitchen floor": 6,
   },
   cleaning: {
-    cleaner: 10, cleaning: 10, clean: 9, "deep clean": 10, housekeeping: 9, maid: 8, dust: 6, dirt: 5, mop: 7, sweep: 6, vacuum: 7, scrub: 6, stain: 5,
+    cleaner: 10, cleaning: 10, "house help": 9, househelp: 9, clean: 9, "deep clean": 10, housekeeping: 9, maid: 8, dust: 6, dirt: 5, mop: 7, sweep: 6, vacuum: 7, scrub: 6, stain: 5,
     sofa: 5, carpet: 5, rug: 5, upholstery: 7, "post construction": 8, "move out": 6, "end of tenancy": 8, window: 3, mould: 3, "office clean": 9, tidy: 4, mess: 4,
     grease: 7, "kitchen grease": 9, "move in clean": 12, "move out clean": 12, "after party": 7, "sofa clean": 10,
   },

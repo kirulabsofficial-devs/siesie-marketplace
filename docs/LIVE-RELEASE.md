@@ -1,5 +1,13 @@
 # Live release status
 
+## Step-by-step worker sign-up, 5% commission, Partner Managers: 19 December 2026
+
+- **Frontend:** goes live with the push to `main`. Workers sign up at `/join` one question at a time, with an optional certificate photo that an admin checks in Admin → Verifications. The sign-up needs no database change.
+- **Commission:** 5%. The live setting already said 5 when it was read on 19 December, so `202612190002_commission_five_percent` only changes the starting value for a new database.
+- **Database:** `202612190001_partner_managers` and `202612190002_commission_five_percent` applied in one transaction, after a read-only check (none of the new objects existed, and all 77 existing functions matched the repository) and a rolled-back run on production.
+- **Verified afterwards:** the programme answers visitors with a 20% share of a 5% commission; the five partner tables have RLS on and no direct access; the partner and admin functions refuse signed-out callers; the visitor snapshot still loads; accounts, jobs, waitlist and the live mode are unchanged.
+- **Email function:** `siesie-mail` redeployed with the three partner messages. The version it replaced, from 20 November, had SMS retry fixes that were never committed. They are now in `supabase/functions/_shared/mail/outbox.ts`, with a test. Compare a function with `supabase functions download` before replacing it.
+
 ## Security hardening and duplicate sign-up rules: deployed on 13 December 2026
 
 - **Database:** `202611220001_bughunter_hardening`, `202612060001_signup_dedupe_and_admin_visibility` and `202612130001_keep_public_reviews` applied in one transaction, after a rehearsal on a local copy and a rolled-back run on production. The third puts back the public `reviews` list that `202612060001` would have removed (production has had it since `202611210001_public_reviews`, PR #1).

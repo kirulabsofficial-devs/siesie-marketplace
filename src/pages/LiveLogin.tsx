@@ -15,7 +15,7 @@ import { cn } from "../lib/cn";
 import {
   authMessage, cleanName, clearLoginFailures, isEmail, loginWait, MIN_FILL_MS, normalizeEmail, passwordProblem, PASSWORD_RULES, pause, recordLoginFailure, waitText,
 } from "../lib/authSecurity";
-import { getPendingWorkerReferral, normalizeWorkerReferralCode, savePendingWorkerReferral } from "../lib/workerReferrals";
+import { getPendingWorkerReferral, isPartnerCode, normalizeWorkerReferralCode, savePendingWorkerReferral } from "../lib/workerReferrals";
 
 const FORGOT_NOTICE = "If an account exists for this email, a password reset link is on its way.";
 /** A message to show exactly as written, not replaced by a generic one. */
@@ -117,6 +117,9 @@ export function LiveLogin() {
   // Waitlist mode: this is the team's way in. No account-type picker, no open sign-up.
   const team = useAppMode().mode === "waitlist";
 
+  // A Partner Manager's way in. Their page is open to any kind of account, so they always land on it.
+  const partner = nextParam === "/partner/hub";
+
   const hasExplicitRole = asParam === "worker" || asParam === "customer" || Boolean(nextParam) || isReset || isInvite || isOauthReturn;
   const role: "customer" | "worker" =
     asParam === "worker" || nextParam?.startsWith("/work") || nextParam === "/join" ? "worker" : "customer";
@@ -171,7 +174,9 @@ export function LiveLogin() {
         const worker = getDb().workers.find((item) => item.id === account.userId);
         const needsOnboarding = account.role === "worker" && (!worker || worker.verification === "not_submitted" || worker.services.length === 0);
         navigate(
-          needsOnboarding
+          partner
+            ? "/partner/hub"
+            : needsOnboarding
             ? "/join"
             : safeNext && account.role === role
               ? safeNext
@@ -290,7 +295,7 @@ export function LiveLogin() {
         if (workerRef) savePendingWorkerReferral(workerRef);
         const result = await client.auth.signUp({
           email: address, password, options: {
-            emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? `&next=/join${workerRef ? `&ref=${encodeURIComponent(workerRef)}` : ""}` : ""}`,
+            emailRedirectTo: `${window.location.origin}/login?as=${role}${role === "worker" ? `&next=/join${workerRef ? `&ref=${encodeURIComponent(workerRef)}` : ""}` : partner ? "&next=/partner/hub" : ""}`,
             data: { name: fullName, phone: mobile, area, role, ...(workerRef ? { referralCode: workerRef } : {}) },
           }
         });
@@ -322,7 +327,7 @@ export function LiveLogin() {
       const requested = params.get("next");
       const safeNext = requested?.startsWith("/") && !requested.startsWith("//") && !requested.includes("\\") && !requested.startsWith("/login") ? requested : null;
       const worker = getDb().workers.find((item) => item.id === account.userId);
-      navigate(account.role === "worker" && worker?.verification === "not_submitted" ? "/join" :
+      navigate(partner ? "/partner/hub" : account.role === "worker" && worker?.verification === "not_submitted" ? "/join" :
         safeNext && account.role === role ? safeNext : account.role === "worker" ? "/work" : account.role === "admin" ? "/admin" : "/jobs", { replace: true });
     } catch (reason) { setError(reason instanceof Shown ? reason.message : authMessage(reason, mode)); }
     finally { setBusy(false); }
@@ -341,7 +346,7 @@ export function LiveLogin() {
     <Tile className="overflow-hidden p-0">
       <KenteBand className="h-5 w-full" />
       <div className="p-6 sm:p-8">
-        {(!team || mode === "signup") && <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-grout p-1" role="group" aria-label="Account type">
+        {!partner && (!team || mode === "signup") && <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-grout p-1" role="group" aria-label="Account type">
           <button
             type="button"
             onClick={() => selectRole("customer")}
@@ -368,9 +373,9 @@ export function LiveLogin() {
           </button>
         </div>}
 
-        <p className="eyebrow text-brand">{team ? "Siesie team" : role === "worker" ? "Professional portal" : "Customer account"}</p>
+        <p className="eyebrow text-brand">{partner ? "Partner Managers" : team ? "Siesie team" : role === "worker" ? "Professional portal" : "Customer account"}</p>
         <h1 className="display mt-1 text-3xl">
-          {team && mode === "login" ? "Team sign-in" : team && mode === "signup" ? "Create your team account" : mode === "signup"
+          {partner && mode === "login" ? "Open your partner page" : partner && mode === "signup" ? "Create your partner account" : team && mode === "login" ? "Team sign-in" : team && mode === "signup" ? "Create your team account" : mode === "signup"
             ? role === "worker" ? "Create pro account" : "Create your account"
             : mode === "forgot"
               ? "Reset your password"
@@ -378,7 +383,9 @@ export function LiveLogin() {
                 ? "Choose a new password"
                 : role === "worker" ? "Professional login" : "Customer login"}
         </h1>
-        <p className="mt-1.5 text-sm text-ink-soft">{team
+        <p className="mt-1.5 text-sm text-ink-soft">{partner && (mode === "login" || mode === "signup")
+          ? "Use the email address you applied with."
+          : team
           ? mode === "signup" ? "Use your invited team email." : "Sign in with your Siesie team account."
           : workerSignup
             ? "Create your account with Google or email, then verify your ID."
@@ -433,7 +440,7 @@ export function LiveLogin() {
                   }
                 >{(p) => <select {...p} className="field" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">Choose an area</option>{AREAS.map((item) => <option key={item}>{item}</option>)}</select>}</Field>
                 {role === "worker" && (
-                  <Field label="Worker referral code" optional hint="If another Siesie worker invited you.">
+                  <Field label="Invite code" optional hint={isPartnerCode(normalizeWorkerReferralCode(referralCode)) ? "From a Siesie Partner Manager. Joining is free: nobody should ask you for money." : "From another Siesie worker or a Partner Manager."}>
                     {(p) => (
                       <input
                         {...p}

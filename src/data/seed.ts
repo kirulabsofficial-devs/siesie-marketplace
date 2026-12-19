@@ -295,7 +295,7 @@ export function createSeed(now = Date.now()): Db {
     })),
   ];
 
-  const commissionPct = 12;
+  const commissionPct = 5;
   const confirmWindowHours = 48;
   const workerById = Object.fromEntries(workers.map((w) => [w.id, w]));
   const customerById = Object.fromEntries(customers.map((c) => [c.id, c]));

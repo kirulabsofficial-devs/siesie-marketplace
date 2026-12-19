@@ -27,7 +27,7 @@ import type {
 } from "./types";
 import { api } from "./api";
 import { createSeed, DB_VERSION } from "./seed";
-import { commissionOn, money, reference, round2, uid } from "../lib/format";
+import { commissionOn, firstName, money, reference, round2, uid } from "../lib/format";
 import { AREAS, DISPUTE_REASONS, SERVICES } from "../config";
 import {
   clearPendingWorkerReferral,
@@ -50,6 +50,7 @@ import { normalizeAltDocumentNumber, normalizeDocNumber, normalizeGhanaCard, nor
 import { identityDocLabel, verificationTierOf } from "../lib/verification";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
+import { creditDemoPartner, resetPartnerDemo } from "./partnerDemo";
 import { checkLiveSignup, emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
 import { recordLivePayout, resolveLiveDispute, retryLivePayout, triggerLivePayouts } from "../payments/paystack";
@@ -79,6 +80,8 @@ db.session = null;
 db.jobs.forEach((job) => {
   if (job.quote && job.quote.commissionPct === undefined) job.quote.commissionPct = db.settings.commissionPct;
 });
+// Demo data saved before December 2026 started at 12%. New quotes get Siesie's 5%; the ones above keep theirs.
+if (!LIVE_BACKEND && db.settings.commissionPct === 12) db.settings.commissionPct = 5;
 // Ensure cached workers have neighbourhood coordinates and availability flags for map discovery.
 const seedById = Object.fromEntries(createSeed().workers.map((sw) => [sw.id, sw]));
 // Demo pros added to the seed after a browser saved its demo data join it (prototype only).
@@ -136,6 +139,7 @@ export function resetDemo() {
   if (LIVE_BACKEND) throw new Error("Demo resets are unavailable for live accounts.");
   try { localStorage.removeItem("siesie.chat.v1"); } catch { /* storage may be disabled */ }
   window.dispatchEvent(new Event("siesie:reset-chat"));
+  resetPartnerDemo();
   const session = db.session;
   const currentCustomer = db.customers.find((c) => c.id === session?.userId);
   const currentWorker = db.workers.find((w) => w.id === session?.userId);
@@ -1511,6 +1515,8 @@ export async function registerWorker(input: WorkerProfileInput) {
             : `${workerFirst} signed up with your referral link (${refCount} workers referred).`,
       );
     }
+    const partnerUser = creditDemoPartner(normalizedReferral, id, normalizedPhone);
+    if (partnerUser) notify(d, partnerUser, `${firstName(rest.name)} joined Siesie with your partner link.`);
     for (const a of d.admins) notify(d, a.id, `${rest.name} passed the Persona ID check (Government ID) and is now live.`);
     d.session = { role: "worker", userId: id };
   });

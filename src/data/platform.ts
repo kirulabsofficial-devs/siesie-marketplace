@@ -59,6 +59,8 @@ export const setPlatformNotice = (notice: string) => set({ notice });
 export interface WaitlistEntry {
   name: string; email: string; phone: string; city: "Accra" | "Tema" | "Kumasi" | "Elsewhere"; area: string;
   role: "customer" | "provider"; services: ServiceId[]; otherService?: string; answer: string; experienceYears: string;
+  /** The Partner Manager whose link a worker came through (PM-XXXXXX). */
+  partnerCode?: string;
 }
 export interface WaitlistResult { status: "joined" | "already"; saved: boolean; emailed: boolean }
 
@@ -91,6 +93,7 @@ async function emailSupport(entry: WaitlistEntry) {
       ...(entry.role === "customer"
         ? { "Home job they need most": entry.answer.trim() || "Not given" }
         : { "Years of experience": entry.experienceYears || "Not given", "About their work": entry.answer.trim() || "Not given" }),
+      ...(entry.partnerCode ? { "Partner Manager": entry.partnerCode } : {}),
       Source: "siesie.app waitlist",
     }),
   });

@@ -16,6 +16,7 @@ import { startHomeCare } from "./data/home";
 import { PRIVATE_PREVIEW_MESSAGE, setPlatformNotice, startModeSync, useAppMode } from "./data/platform";
 import { Waitlist } from "./pages/Waitlist";
 import { isStaleCode, reloadForUpdate } from "./lib/updates";
+import { getPendingWorkerReferral } from "./lib/workerReferrals";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { Landing } from "./pages/Landing";
 import { Search } from "./pages/Search";
@@ -41,11 +42,14 @@ function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Open to anyone in waitlist mode: the team sign-in, the legal pages and the Partner Manager pages. */
+const OPEN_PAGES = new Set(["/login", "/terms", "/privacy", "/waitlist", "/partner", "/partners", "/partner/hub"]);
+
 /**
  * Waitlist mode: the gate in front of every page. Until the server has said which mode
  * Siesie is in (and who is signed in), nothing but a neutral splash is drawn, so no one
- * glimpses the app. In waitlist mode the public gets the waitlist page, the team sign-in
- * and the legal pages; everything else goes to the waitlist. Admins and accounts with early
+ * glimpses the app. In waitlist mode the public gets the waitlist page, the team sign-in,
+ * the legal pages and the Partner Manager page; everything else goes to the waitlist. Admins and accounts with early
  * access use the app as normal. An account without access is signed out with a note.
  * The server enforces the same rules (siesie_snapshot, sign-up and write triggers).
  */
@@ -53,7 +57,7 @@ function ModeGate({ children }: { children: ReactNode }) {
   const { mode } = useAppMode();
   const session = useDb((d) => d.session);
   const { ready } = useSessionState();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const turnedAway = LIVE_BACKEND && mode === "waitlist" && session?.access === false;
   useEffect(() => {
     if (!turnedAway) return;
@@ -64,7 +68,9 @@ function ModeGate({ children }: { children: ReactNode }) {
   if (mode === null || !ready) return <h1 className="session-loading" role="status">Opening Siesie…</h1>;
   if (session && session.access !== false) return <>{children}</>;
   if (pathname === "/") return <Waitlist />;
-  if (pathname === "/login" || pathname === "/terms" || pathname === "/privacy" || pathname === "/waitlist") return <>{children}</>;
+  if (OPEN_PAGES.has(pathname)) return <>{children}</>;
+  // A Partner Manager's invite link: accounts can't be created yet, so it leads to the waitlist, which keeps the code.
+  if (pathname === "/join" && getPendingWorkerReferral(search)) return <Navigate to="/#join" replace />;
   return <Navigate to="/" replace />;
 }
 
@@ -89,6 +95,7 @@ if (typeof window !== "undefined") {
 const adminArea = () => import("./routes/admin");
 const workerArea = () => import("./routes/worker");
 const legalPages = () => import("./routes/legal");
+const partnerPages = () => import("./routes/partner");
 
 /**
  * Shown while a page's file arrives on first load, styled like the existing "Opening your
@@ -124,6 +131,10 @@ const router = createRouter([{
         { path: "/workers/:id", element: <WorkerProfile /> },
         { path: "/login", element: <Login /> },
         { path: "/join", ...page(workerArea, "WorkerJoin") },
+        { path: "/partner", ...page(partnerPages, "BecomePartner") },
+        { path: "/partners", element: <Navigate to="/partner" replace /> },
+        // Not behind RequireRole: a partner may hold a customer or a professional account. The server decides whose page it is.
+        { path: "/partner/hub", ...page(partnerPages, "PartnerHub") },
         { path: "/terms", ...page(legalPages, "TermsOfService") },
         { path: "/terms-of-service", element: <Navigate to="/terms" replace /> },
         { path: "/privacy", ...page(legalPages, "PrivacyPolicy") },
@@ -190,6 +201,7 @@ const router = createRouter([{
         { path: "professionals", ...page(adminArea, "AdminProfessionals") },
         { path: "customers", ...page(adminArea, "AdminCustomers") },
         { path: "verifications", ...page(adminArea, "AdminVerifications") },
+        { path: "partners", ...page(adminArea, "AdminPartners") },
         { path: "payouts", ...page(adminArea, "AdminPayouts") },
         { path: "disputes", ...page(adminArea, "AdminDisputes") },
         { path: "disputes/:id", ...page(adminArea, "AdminDispute") },

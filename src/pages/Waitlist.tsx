@@ -9,6 +9,7 @@ import { Brand } from "../components/Brand";
 import { ServiceIcon } from "../components/ServiceRail";
 import { ThemeToggle } from "../components/ThemeSwitcher";
 import { useTitle } from "../lib/hooks";
+import { getPendingWorkerReferral, isPartnerCode } from "../lib/workerReferrals";
 import { cn } from "../lib/cn";
 import "../styles/waitlist.css";
 
@@ -25,6 +26,7 @@ const WAITLIST_NAV_LINKS: { to: string; label: string }[] = [
   { to: "#for-customers", label: "For customers" },
   { to: "#for-pros", label: "For workers" },
   { to: "#join", label: "Join waitlist" },
+  { to: "/partner", label: "Become a Partner Manager" },
   { to: "/login", label: "Team sign-in" },
 ];
 
@@ -139,7 +141,9 @@ export function WaitlistHeader({ links = WAITLIST_NAV_LINKS }: { links?: { to: s
 export function Waitlist() {
   useTitle(`${BRAND.name} · Your home, sorted.`);
   const { notice } = useAppMode();
-  const [role, setRole] = useState<Role>("customer");
+  // Someone who opened a Partner Manager's link is a worker, and their partner's code goes with them.
+  const partnerCode = usePartnerCode();
+  const [role, setRole] = useState<Role>(partnerCode ? "provider" : "customer");
   useEffect(() => { if (window.location.hash === "#join") window.setTimeout(() => goToForm(), 100); }, []);
   return (
     <div className="waitlist-page">
@@ -217,7 +221,7 @@ export function Waitlist() {
             <p>Join for early access in your area. Verified pros get invited first.</p>
             <p className="wl-quiet">Launching area by area across Ghana.</p>
           </div>
-          <WaitlistForm role={role} setRole={setRole} />
+          <WaitlistForm role={role} setRole={setRole} partnerCode={partnerCode} />
         </section>
       </main>
 
@@ -248,6 +252,7 @@ export function Waitlist() {
           >
             <InstagramSvg className="size-5" />
           </a>
+          <Link to="/partner">Partner Managers</Link>
           <Link to="/terms">Terms</Link>
           <Link to="/privacy">Privacy</Link>
         </div>
@@ -289,7 +294,13 @@ function check(entry: WaitlistEntry, otherSelected: boolean): Errors {
   return errors;
 }
 
-function WaitlistForm({ role, setRole }: { role: Role; setRole: (role: Role) => void }) {
+/** The pending Partner Manager code on this device, if they came through a partner's link. */
+function usePartnerCode() {
+  const [code] = useState(() => { const ref = getPendingWorkerReferral(); return isPartnerCode(ref) ? ref : ""; });
+  return code;
+}
+
+function WaitlistForm({ role, setRole, partnerCode }: { role: Role; setRole: (role: Role) => void; partnerCode: string }) {
   const [fields, setFields] = useState(EMPTY);
   const [otherSelected, setOtherSelected] = useState(false);
   const entry: WaitlistEntry = { ...fields, otherService: otherSelected ? fields.otherService : "", role };
@@ -334,6 +345,7 @@ function WaitlistForm({ role, setRole }: { role: Role; setRole: (role: Role) => 
           area: entry.area.trim(),
           otherService: otherSelected ? (entry.otherService ?? "").trim() : "",
           answer: entry.answer.trim(),
+          ...(role === "provider" && partnerCode ? { partnerCode } : {}),
         },
         clientId.current,
       );
@@ -456,6 +468,7 @@ function WaitlistForm({ role, setRole }: { role: Role; setRole: (role: Role) => 
         </label>
       )}
 
+      {provider && partnerCode && <p className="wl-quiet">You're joining with a Siesie Partner Manager ({partnerCode}). Joining is free: nobody should ask you for money.</p>}
       {errors.form && <p className="wl-form-error" role="alert">{errors.form}</p>}
       <button type="submit" className="wl-button wl-submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Adding you…" : "Join the waitlist"}</button>
       <p className="wl-consent">We'll only use these details to tell you about Siesie's launch and early access. See our <Link to="/privacy">privacy policy</Link>.</p>

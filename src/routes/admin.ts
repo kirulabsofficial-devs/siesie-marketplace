@@ -12,3 +12,4 @@ export { AdminInsights } from "../pages/admin/AdminInsights";
 export { AdminAvailability } from "../pages/admin/AdminAvailability";
 export { AdminBookings, AdminProfessionals, AdminCustomers } from "../pages/admin/AdminRecords";
 export { AdminUsers } from "../pages/admin/AdminUsers";
+export { AdminPartners } from "../pages/admin/AdminPartners";

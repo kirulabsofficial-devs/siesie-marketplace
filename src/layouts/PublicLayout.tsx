@@ -77,8 +77,27 @@ export function PublicLayout() {
   if (preview) {
     return (
       <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
-        <WaitlistHeader links={[{ to: "/#join", label: "Join the waitlist" }]} />
+        <WaitlistHeader links={[{ to: "/#join", label: "Join the waitlist" }, { to: "/partner", label: "Become a Partner Manager" }]} />
         <main id="main" className="animate-page flex-1"><Outlet /></main>
+      </div>
+    );
+  }
+
+  // Worker sign-up: no menus, tabs or footer to wander into half-way. Answers so far are kept on the device.
+  if (pathname === "/join") {
+    return (
+      <div className="public-shell flex min-h-dvh flex-col bg-canvas text-ink">
+        <header className="public-header">
+          <div className="public-header-inner">
+            <Brand />
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              {!session && <Link to="/login?as=worker" className="inline-flex min-h-11 items-center px-2.5 text-[15px] font-bold text-brand hover:underline">Log in</Link>}
+              <Link to="/" className="header-ghost">Exit</Link>
+            </div>
+          </div>
+        </header>
+        <DemoBar />
+        <main id="main" className="flex flex-1 flex-col"><Outlet /></main>
       </div>
     );
   }
@@ -213,7 +232,7 @@ export function PublicLayout() {
           tagline="Verified artisans, transparent prices, and your booking kept together from first message to finished job."
           columns={[
             { title: "Services", links: [...FOOTER_SERVICES.map((s) => ({ label: SERVICES[s].label, to: `/search?service=${s}` })), { label: "All services", to: "/search" }] },
-            { title: "For service pros", links: [{ label: "Join with Ghana Card", to: "/join" }, { label: "Pro sign in", to: "/login?as=worker" }] },
+            { title: "For service pros", links: [{ label: "Join with Ghana Card", to: "/join" }, { label: "Pro sign in", to: "/login?as=worker" }, { label: "Become a Partner Manager", to: "/partner" }] },
             {
               title: "Company",
               links: [

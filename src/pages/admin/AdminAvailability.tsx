@@ -110,6 +110,11 @@ function describe(a: PlatformOverview["audit"][number]) {
   if (a.action === "early_access") return `${d.access ? "Gave" : "Removed"} early access ${d.access ? "to" : "from"} ${d.name}`;
   if (a.action === "team_invite") return `Invited ${d.email} to the team`;
   if (a.action === "team_uninvite") return `Withdrew the invitation to ${d.email}`;
+  if (a.action === "partner_approve") return `Approved ${d.business} as a Partner Manager`;
+  if (a.action === "partner_decline") return `Declined the Partner Manager application from ${d.business}`;
+  if (a.action === "partner_update") return `Changed partner ${d.business}: ${d.sharePct}% share, ${d.status}`;
+  if (a.action === "partner_pay") return `Recorded a payment of GH₵ ${d.amount} to partner ${d.business}`;
+  if (a.action === "partner_settings") return `Set the Partner Manager share to ${d.sharePct}%, applications ${d.open ? "open" : "closed"}`;
   return a.action;
 }
 

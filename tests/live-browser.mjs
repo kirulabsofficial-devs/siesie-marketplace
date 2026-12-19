@@ -6,6 +6,7 @@ import { build, preview } from 'vite';
 import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
 import { handleRequest } from '../supabase/functions/_shared/assistant.ts';
 import { createPersonaInquiry, verifyPersonaInquiry } from '../supabase/functions/_shared/persona.ts';
+import { compose } from '../supabase/functions/_shared/mail/templates.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
 // WebRTC; mocked Supabase HTTP auth/storage and local ICE instead of paid TURN.
@@ -64,7 +65,11 @@ const personaDeps = {
   },
 };
 const errors = [];
+const samplePhoto = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3foAAAAASUVORK5CYII=', 'base64');
 const formSubmissions = [];
+// Uploaded files by storage path. failUploads makes the next ones fail, as a dropped connection would.
+const files = new Map();
+let failUploads = 0;
 async function as(id, sql, params = []) {
   return db.transaction(async tx => {
     await tx.exec(`set local role ${id ? 'authenticated' : 'anon'}`);
@@ -88,6 +93,10 @@ const rpc = async (id, name, body) => {
     siesie_mode: ['select public.siesie_mode() as result', []],
     siesie_join_waitlist: ['select public.siesie_join_waitlist($1::jsonb) as result', [JSON.stringify(body.input)]],
     siesie_platform: ['select public.siesie_platform($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
+    siesie_partner_programme: ['select public.siesie_partner_programme() as result', []],
+    siesie_apply_partner: ['select public.siesie_apply_partner($1::jsonb) as result', [JSON.stringify(body.input)]],
+    siesie_partner: ['select public.siesie_partner($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
+    siesie_partner_admin: ['select public.siesie_partner_admin($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
     siesie_check_signup: ['select public.siesie_check_signup($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name], `Unexpected RPC: ${name}`);
@@ -133,6 +142,20 @@ async function context() {
       }
       if (url.pathname === '/auth/v1/user') return users.has(id) ? respond(users.get(id)) : respond({ msg: 'Invalid token' }, 401);
       if (url.pathname === '/auth/v1/logout') return respond({});
+      if (req.method() === 'POST' && url.pathname.startsWith('/storage/v1/object/siesie-')) {
+        if (failUploads > 0) { failUploads--; return respond({ statusCode: '500', error: 'Internal', message: 'The connection dropped.' }, 500); }
+        const [, bucket, name] = decodeURIComponent(url.pathname).match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
+        // As that person, so the real storage rules decide whether the upload is allowed.
+        await as(id, 'insert into storage.objects(bucket_id,name) values($1,$2)', [bucket, name]);
+        files.set(bucket + '/' + name, true);
+        return respond({ Id: name, Key: bucket + '/' + name });
+      }
+      if (req.method() === 'POST' && url.pathname.startsWith('/storage/v1/object/sign/')) {
+        const [, bucket, name] = decodeURIComponent(url.pathname).match(/^\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/);
+        const seen = await as(id, 'select 1 from storage.objects where bucket_id=$1 and name=$2', [bucket, name]);
+        return seen.length ? respond({ signedURL: '/object/sign/' + bucket + '/' + name + '?token=test' }) : respond({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400);
+      }
+      if (req.method() === 'GET' && url.pathname.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: samplePhoto });
       if (url.pathname.startsWith('/rest/v1/rpc/')) return respond(await rpc(id, url.pathname.split('/').at(-1), body));
       if (url.pathname === '/functions/v1/paystack-checkout') {
         if (!users.has(id)) return respond({ error: 'Log in to pay.' }, 401);
@@ -445,7 +468,7 @@ try {
   await adminPage.getByText('Incomplete Pro', { exact: true }).first().waitFor();
   await adminPage.goto(base + '/admin');
   await adminPage.getByRole('button', { name: 'Notifications, 1 unread', exact: true }).click();
-  await adminPage.getByRole('link', { name: /^Send GH₵ 315\.00 to the worker for “Retile our bathroom”, then record the transaction in Payouts\./ }).click();
+  await adminPage.getByRole('link', { name: /^Send GH₵ 332\.50 to the worker for “Retile our bathroom”, then record the transaction in Payouts\./ }).click();
   await adminPage.waitForURL(base + '/admin/payouts');
   await adminPage.getByRole('button', { name: 'Notifications', exact: true }).waitFor();
   await adminPage.getByRole('heading', { name: 'Payouts to send', exact: true }).waitFor();
@@ -459,7 +482,7 @@ try {
   await adminPage.getByText('Every payout has been sent.', { exact: true }).waitFor();
   const settled = (await db.query('select status,data from public.siesie_jobs where id=$1', [jobId])).rows[0];
   assert.equal(settled.status, 'closed'); assert.equal(settled.data.payout.manual, true);
-  assert.equal(settled.data.payout.reference, 'MP261106.1200.B00001'); assert.equal(settled.data.payout.net, 315);
+  assert.equal(settled.data.payout.reference, 'MP261106.1200.B00001'); assert.equal(settled.data.payout.net, 332.5);
   console.log('PASS Manual payouts show admins the full payout details and record the transaction ID, closing the job');
   // Waitlist mode, end to end on the real migrations and the live build.
   lastPage = adminPage;
@@ -552,6 +575,80 @@ try {
   await guestPage.waitForURL(base + '/jobs');
   await guestPage.getByRole('heading', { name: 'My bookings' }).waitFor();
   console.log('PASS Team sign-in: an account without early access is signed out with the private-preview message, an uninvited sign-up is refused, and early access opens the real app');
+  // Partner Managers, still in waitlist mode: apply on the public page, get approved, open the emailed link, bring a worker.
+  const bossPage = await (await context()).newPage(); lastPage = bossPage;
+  bossPage.on('pageerror', error => errors.push(error.message));
+  // Without an answer about the programme, the page says so instead of offering a form that can't be sent.
+  const programmeUrl = '**/rest/v1/rpc/siesie_partner_programme';
+  await bossPage.route(programmeUrl, route => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' }, body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }) }));
+  await bossPage.goto(base + '/partner');
+  await bossPage.getByRole('heading', { name: "We can't take applications right now" }).waitFor();
+  assert.equal(await bossPage.getByLabel('Business name').count(), 0);
+  await bossPage.unroute(programmeUrl);
+  await bossPage.goto(base + '/partner');
+  await bossPage.getByRole('heading', { level: 1, name: 'Become a Siesie Partner Manager' }).waitFor();
+  await bossPage.getByText('You earn', { exact: true }).waitFor();
+  await bossPage.screenshot({ path: 'test-results/live-partner-apply.png', fullPage: true });
+  await bossPage.getByLabel('Your full name').fill('Kofi Antwi');
+  await bossPage.getByLabel('Phone number').fill('+233 24 555 0101');
+  await bossPage.getByLabel('Email address').fill('Kofi@example.test');
+  await bossPage.getByLabel('Business name').fill('Antwi Paints');
+  await bossPage.getByLabel('TIN or registration number').fill('C0012345678');
+  await bossPage.getByLabel('Area or district').fill('Madina');
+  for (const promise of ['I have an office or shop in this area.', 'I have a smartphone with internet.', 'I will never charge a worker to join Siesie.']) await bossPage.getByLabel(promise).check();
+  await bossPage.getByRole('button', { name: 'Send application', exact: true }).click();
+  await bossPage.getByText('Thank you, Kofi. We have your application.').waitFor();
+  lastPage = adminPage;
+  await adminPage.goto(base + '/admin/partners');
+  await adminPage.getByRole('heading', { name: 'Antwi Paints' }).waitFor();
+  await adminPage.screenshot({ path: 'test-results/live-partner-admin.png', fullPage: true });
+  await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
+  await adminPage.getByRole('dialog').getByRole('button', { name: 'Approve partner', exact: true }).click();
+  await adminPage.getByText('No applications waiting.').waitFor();
+  const partnerRow = async () => (await db.query("select id,code,user_id from public.siesie_partners where email='kofi@example.test'")).rows[0];
+  const { id: partnerId, code: partnerCode } = await partnerRow();
+  assert.match(partnerCode, /^PM-[A-Z0-9]{6}$/);
+  const approval = (await db.query("select kind,data from public.siesie_emails where kind='partner_approved' and recipient_email='kofi@example.test'")).rows[0];
+  lastPage = bossPage;
+  await bossPage.goto(compose(approval.kind, approval.data, { name: 'Kofi Antwi' }, base).action.href);
+  await bossPage.getByRole('heading', { name: 'Create your partner account' }).waitFor();
+  assert.equal(await bossPage.getByLabel('Email address', { exact: true }).inputValue(), 'kofi@example.test', 'The emailed link fills in the address they applied with');
+  assert.equal(await bossPage.getByRole('group', { name: 'Account type' }).count(), 0, 'A partner is never asked to choose between customer and professional');
+  await bossPage.getByLabel('Password', { exact: true }).fill('Kente-Sunrise-2026');
+  await bossPage.getByLabel('Your name', { exact: true }).fill('Kofi Antwi');
+  await bossPage.getByLabel('Phone number', { exact: true }).fill('0245550101');
+  await bossPage.getByLabel('Your area', { exact: true }).selectOption('Osu');
+  await bossPage.getByRole('button', { name: 'Create account', exact: true }).click();
+  await bossPage.waitForURL(base + '/partner/hub');
+  await bossPage.getByRole('heading', { level: 1, name: 'Antwi Paints' }).waitFor();
+  assert.ok((await partnerRow()).user_id, 'The new account is joined to the partner by its email address');
+  await bossPage.getByText(`/join?ref=${partnerCode}`).waitFor();
+  await bossPage.getByLabel('Mobile money number').fill('024 555 0101');
+  await bossPage.getByRole('button', { name: 'Save details', exact: true }).click();
+  await bossPage.getByText('MTN Mobile Money · 0245550101').waitFor();
+  // Their link, while accounts are closed: the worker lands on the waitlist form, and the place on the list is the partner's.
+  const recruitPage = await (await context()).newPage(); lastPage = recruitPage;
+  recruitPage.on('pageerror', error => errors.push(error.message));
+  await recruitPage.goto(base + '/join?ref=' + partnerCode.toLowerCase());
+  await recruitPage.waitForURL(base + '/#join');
+  const recruitForm = recruitPage.locator('form.waitlist-form');
+  await recruitForm.getByText(`You're joining with a Siesie Partner Manager (${partnerCode}).`).waitFor();
+  assert.ok(await recruitForm.getByRole('radio', { name: 'A worker' }).isChecked(), "A partner's link is for workers");
+  await recruitForm.getByLabel('Full name').fill('Yaw Darko');
+  await recruitForm.getByLabel('Email address').fill('yaw@example.test');
+  await recruitForm.getByLabel('Phone number').fill('0245550102');
+  await recruitForm.getByLabel(/Neighbourhood|Area|area/).first().fill('Madina');
+  await recruitForm.getByRole('button', { name: 'Plumbing', exact: true }).click();
+  await recruitPage.screenshot({ path: 'test-results/live-partner-waitlist.png', fullPage: true });
+  await recruitForm.getByRole('button', { name: 'Join the waitlist', exact: true }).click();
+  await recruitPage.getByText("You're on the list, Yaw!").waitFor();
+  assert.equal((await db.query("select partner_id from public.siesie_waitlist where email='yaw@example.test'")).rows[0].partner_id, partnerId);
+  lastPage = bossPage;
+  await bossPage.reload();
+  await bossPage.getByText('1 more on the waitlist').waitFor();
+  console.log('PASS Partner Managers in waitlist mode: apply, approve, open the emailed link, create the account, add mobile money, and a worker who uses their link joins the waitlist as theirs');
+  lastPage = adminPage;
+  await adminPage.goto(base + '/admin/availability');
   // Back to live: the public marketplace returns without a release.
   await adminPage.getByRole('button', { name: 'Switch to live mode', exact: true }).click();
   await adminPage.getByRole('dialog').getByRole('button', { name: 'Yes, go live', exact: true }).click();
@@ -562,6 +659,29 @@ try {
   await publicPage.locator('.pro-card').first().waitFor();
   assert.equal(new URL(publicPage.url()).pathname, '/search');
   console.log('PASS Live mode: switching back opens the marketplace to the public again, with no redeploy');
+  // The same link once Siesie is open: the worker creates an account and appears on the partner's page.
+  const openPage = await (await context()).newPage(); lastPage = openPage;
+  openPage.on('pageerror', error => errors.push(error.message));
+  await openPage.goto(base + '/join?ref=' + partnerCode);
+  await openPage.waitForURL(url => url.pathname === '/login');
+  if (await openPage.getByRole('button', { name: 'New to Siesie? Create an account', exact: true }).isVisible()) await openPage.getByRole('button', { name: 'New to Siesie? Create an account', exact: true }).click();
+  assert.equal(await openPage.getByLabel('Invite code').inputValue(), partnerCode, "The partner's code is filled in");
+  await openPage.getByText('Joining is free: nobody should ask you for money.').waitFor();
+  await openPage.getByLabel('Email address', { exact: true }).fill('ekow@example.test');
+  await openPage.getByLabel('Password', { exact: true }).fill('Kente-Sunrise-2026');
+  await openPage.getByLabel('Your name', { exact: true }).fill('Ekow Addo');
+  await openPage.getByLabel('Phone number', { exact: true }).fill('0245550103');
+  await openPage.getByLabel('Your area', { exact: true }).selectOption('Osu');
+  await openPage.getByRole('button', { name: 'Create account', exact: true }).click();
+  await openPage.waitForURL(base + '/join');
+  assert.equal((await db.query("select w.partner_id from public.siesie_workers w join auth.users u on u.id=w.id where u.email='ekow@example.test'")).rows[0].partner_id, partnerId);
+  lastPage = bossPage;
+  await bossPage.goto(base + '/partner/hub');
+  await bossPage.getByText('Ekow Addo', { exact: true }).waitFor();
+  await bossPage.getByText('Needs to finish the ID check').waitFor();
+  assert.equal(await bossPage.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'No sideways scroll on a phone');
+  await bossPage.screenshot({ path: 'test-results/live-partner-hub.png', fullPage: true });
+  console.log("PASS Partner Managers in live mode: a worker who signs up through the link appears on the partner's page");
   // A new pro signs up through Persona's simulated check, and goes live only once an admin approves.
   const pro = '20000000-0000-4000-8000-0000000000e9';
   const newProUser = account(pro, 'newpro@example.test', 'Efua Newpro', 'worker', '0241234577');
@@ -573,25 +693,57 @@ try {
   await newProPage.getByLabel('Password', { exact: true }).fill('TestPassword123!');
   await newProPage.getByRole('button', { name: 'Log in', exact: true }).click();
   await newProPage.waitForURL(base + '/join');
-  await newProPage.getByLabel('Full name', { exact: true }).fill('Efua Newpro');
-  await newProPage.getByLabel('Phone number', { exact: true }).fill('0241234577');
-  await newProPage.locator('label').filter({ has: newProPage.getByRole('checkbox', { name: 'Tiling', exact: true }) }).click();
+  // One question per screen. The account already has a name and phone number, so neither is asked again.
+  const next = () => newProPage.getByRole('button', { name: 'Next', exact: true }).click();
+  const asks = title => newProPage.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+  await asks('What work do you do?');
+  await newProPage.getByText('Step 1 of 7', { exact: true }).waitFor();
+  await next();
+  await newProPage.getByText('Choose at least one service.', { exact: true }).waitFor();
+  await newProPage.getByLabel('Search for your trade').fill('tiler');
+  await newProPage.getByRole('checkbox', { name: 'Tiling' }).check();
+  await next(); await asks('Where do you work?');
+  await newProPage.getByLabel('Your area', { exact: true }).selectOption('East Legon');
+  await next(); await asks('Tell customers about your work');
+  await newProPage.getByLabel('Years of experience').fill('6');
   await newProPage.getByLabel('About your work').fill('Careful tiling for kitchens and bathrooms across Accra.');
-  await newProPage.getByLabel('Base area', { exact: true }).selectOption('East Legon');
-  await newProPage.getByLabel('Payout phone number').fill('0241234577');
-  await newProPage.getByLabel('Account holder name').fill('Efua Newpro');
-  await newProPage.getByText("don't use your real ID").first().waitFor();
+  await next(); await asks('What do you charge?');
+  await newProPage.getByLabel('Small job').fill('200');
+  await newProPage.getByLabel('Big job').fill('1500');
+  await next(); await asks('Do you have a certificate?');
+  await newProPage.getByRole('button', { name: 'Skip for now', exact: true }).waitFor();
+  await newProPage.locator('input[type="file"]').setInputFiles({ name: 'certificate.png', mimeType: 'image/png', buffer: samplePhoto });
+  await newProPage.getByLabel('Title on the certificate').fill('NVTI Tiling Certificate II');
+  await next(); await asks('Where should we send your money?');
+  assert.equal(await newProPage.getByLabel('Mobile money number').inputValue(), '0241234577', 'The number they gave is filled in');
+  await next(); await asks('Is everything right?');
+  await newProPage.getByText('It is in test mode').waitFor();
+  const kept = await newProPage.evaluate(() => localStorage.getItem('siesie.join.v1'));
+  assert.ok(kept && !kept.includes('0241234577') && !kept.includes('data:image'), 'The draft on the device holds no phone or payment number and no certificate photo');
   await newProPage.screenshot({ path: 'test-results/persona-join.png', fullPage: true });
-  await newProPage.getByRole('button', { name: 'Verify', exact: true }).click();
+  // The photo fails to upload: the profile is safe, nothing is lost, and trying again is one tap.
+  failUploads = 1;
+  await newProPage.getByRole('button', { name: 'Continue to ID check', exact: true }).click();
+  await newProPage.getByRole('heading', { name: "Your profile is saved, but a certificate didn't send." }).waitFor();
+  await newProPage.screenshot({ path: 'test-results/join-certificate-unsent.png' });
+  assert.equal((await db.query("select data->>'yearsExperience' years from public.siesie_workers where id=$1", [pro])).rows[0].years, '6');
+  assert.equal(await newProPage.evaluate(() => localStorage.getItem('siesie.join.v1')), null, 'The draft is cleared once the profile is saved');
+  await newProPage.getByRole('button', { name: 'Try again', exact: true }).click();
   await newProPage.waitForURL(url => url.pathname === '/work');
   await newProPage.getByText('Your ID check is being reviewed').waitFor();
   await newProPage.screenshot({ path: 'test-results/persona-waiting.png' });
+  const credentials = (await db.query("select data->'credentials' c from public.siesie_workers where id=$1", [pro])).rows[0].c;
+  assert.deepEqual(credentials.map(c => [c.kind, c.title, c.status]), [['nvti_cotvet', 'NVTI Tiling Certificate II', 'pending']]);
+  assert.ok(files.has(credentials[0].photo.replace('storage://', '')), 'The photo is in private storage');
+  console.log('PASS Worker sign-up, one question at a time: errors in place, no number or photo kept on the device, and a certificate that fails to upload can be sent again without losing the profile');
   const verification = async () => (await db.query('select verification from public.siesie_workers where id=$1', [pro])).rows[0].verification;
   assert.equal(await verification(), 'pending', 'A simulated pass verifies nobody');
   assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a pro who only passed the simulated check');
   lastPage = adminPage;
   await adminPage.goto(base + '/admin/verifications?worker=' + pro);
   await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor();
+  await adminPage.getByText('NVTI Tiling Certificate II', { exact: true }).waitFor();
+  await adminPage.getByRole('img', { name: 'NVTI Tiling Certificate II document' }).waitFor();
   await adminPage.screenshot({ path: 'test-results/persona-admin.png' });
   await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
   await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor({ state: 'detached' });

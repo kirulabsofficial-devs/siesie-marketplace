@@ -1,0 +1,125 @@
+/*
+  Worker sign-up (/join): one question per screen. The kente band is the progress bar, woven a
+  little further with every answer. Everything else is plain: the question, its control, and
+  Back and Next where the thumb is. Tokens only.
+*/
+.ob-progress { position: relative; height: 8px; background: var(--color-grout); }
+.ob-progress > span { position: absolute; inset: 0; transition: clip-path var(--dur-sheet) var(--ease-set); }
+.ob-kente { display: block; width: 100%; height: 8px; }
+
+.ob { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: 560px; margin-inline: auto; color: var(--color-ink); }
+.ob-form { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ob-step { padding: 24px var(--page-gutter) 32px; animation: ob-in var(--dur-move) var(--ease-set); }
+@keyframes ob-in { from { opacity: 0; transform: translate3d(calc(var(--ob-dir, 0) * 28px), 0, 0); } }
+.ob-count { font-size: 14px; font-weight: 600; color: var(--color-ink-faint); }
+.ob h1 { margin-top: 6px; font-family: var(--font-display); font-size: clamp(29px, 7.6vw, 40px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; outline: none; }
+.ob-lead { margin-top: 10px; max-width: 46ch; font-size: 17px; line-height: 1.5; color: var(--color-ink-soft); text-wrap: pretty; }
+.ob-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 28px; }
+
+/* A question that needs fixing never ends up behind the header or the buttons. */
+.ob-body .field { scroll-margin-block: 100px 150px; }
+
+.ob-quiet { font-size: 15px; line-height: 1.5; color: var(--color-ink-soft); }
+.ob-range + input + .ob-quiet { margin-top: 4px; }
+.ob-quiet a { font-weight: 700; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.ob-error { font-size: 14px; font-weight: 700; color: var(--color-kiln-deep); }
+.ob-problem { margin-top: 20px; padding: 14px 16px; border-radius: var(--radius-tile); background: var(--color-kiln-wash); font-weight: 700; line-height: 1.5; color: var(--color-kiln-deep); }
+.ob-link { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 44px; font-size: 16px; font-weight: 700; color: var(--color-brand); text-align: left; }
+.ob-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ob-link.is-remove { color: var(--color-kiln-deep); }
+
+/* Back and Next stay at the bottom edge on a phone, whatever the length of the question. */
+.ob-actions { position: sticky; bottom: 0; z-index: 10; display: flex; gap: 10px; margin-top: auto; padding: 12px var(--page-gutter) calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-line); background: var(--color-canvas); }
+.ob-next { flex: 1; }
+
+/* Trades */
+.ob-search { position: relative; }
+.ob-search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--color-ink-faint); pointer-events: none; }
+.ob-search .field { padding-left: 46px; }
+.ob-search .field::-webkit-search-cancel-button { filter: grayscale(1); }
+.ob-services li { border-top: 1px solid var(--color-line); }
+.ob-services li:first-child { border-top: 0; }
+.ob-services label { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 0; font-size: 17px; font-weight: 600; line-height: 1.3; cursor: pointer; }
+.ob-services label > span { flex: 1; min-width: 0; }
+.ob-services small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--color-ink-soft); }
+.ob-services input { flex-shrink: 0; width: 24px; height: 24px; margin: 0 2px; accent-color: var(--color-brand-fill); cursor: inherit; }
+.ob-services .is-off { color: var(--color-ink-faint); cursor: default; }
+.ob-services .is-off img { opacity: .45; }
+
+/* Distance */
+.ob-range { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ob-range label { font-size: 14px; font-weight: 700; }
+.ob-range output { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.ob input[type="range"] { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--color-brand-fill); cursor: pointer; }
+
+/* Years */
+.ob-stepper { display: grid; grid-template-columns: 52px 92px 52px; gap: 8px; }
+.ob-stepper .field { min-height: 52px; padding-inline: 8px; text-align: center; font-size: 22px; font-weight: 700; }
+.ob-stepper button { display: grid; place-items: center; min-height: 52px; border: 1px solid var(--color-line-strong); border-radius: 14px; background: var(--color-tile); color: var(--color-ink); }
+.ob-stepper button:hover { border-color: var(--color-ink-faint); }
+.ob-stepper button:disabled { color: var(--color-ink-faint); opacity: .5; }
+
+/* Money */
+.ob-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ob-half { max-width: 260px; }
+.ob-money { position: relative; }
+.ob-money span { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-weight: 600; color: var(--color-ink-faint); pointer-events: none; }
+.ob-money .field { min-height: 56px; padding-left: 60px; font-size: 20px; font-weight: 700; }
+
+/* One of two */
+.ob-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--color-grout); }
+.ob-switch label { display: grid; cursor: pointer; }
+.ob-switch span { display: grid; place-items: center; min-height: 48px; padding: 6px 10px; border-radius: 12px; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; color: var(--color-ink-soft); transition: background-color var(--dur-quick) var(--ease-swift), color var(--dur-quick) var(--ease-swift); }
+.ob-switch input:checked + span { background: var(--color-tile); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-flush); }
+.ob-switch input:focus-visible + span { outline: 3px solid var(--color-brand); outline-offset: 1px; }
+
+/* Certificates */
+.ob-upload { display: grid; justify-items: center; gap: 4px; padding: 34px 20px; border: 1.5px dashed var(--color-ink-faint); border-radius: var(--radius-card); background: var(--color-tile); text-align: center; cursor: pointer; transition: border-color var(--dur-quick) var(--ease-swift), background-color var(--dur-quick) var(--ease-swift); }
+.ob-upload:hover { border-color: var(--color-brand); background: var(--color-brand-wash); }
+.ob-upload:focus-within { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+.ob-upload svg { margin-bottom: 6px; color: var(--color-icon); }
+.ob-upload > span { font-size: 17px; font-weight: 700; }
+.ob-upload small { font-size: 15px; color: var(--color-ink-soft); }
+.ob-upload.is-more { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; min-height: 56px; padding: 10px 16px; }
+.ob-upload.is-more svg { margin: 0; }
+.ob-upload.is-more > span { font-size: 16px; }
+.ob-certificate { display: grid; gap: 18px; }
+.ob-certificate > img { width: 100%; max-height: 220px; border: 1px solid var(--color-line); border-radius: var(--radius-tile); background: var(--color-grout); object-fit: contain; }
+.ob-certificate > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+
+/* Check your answers */
+.ob-review > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 0; border-top: 1px solid var(--color-line); }
+.ob-review > div:first-child { border-top: 0; padding-top: 0; }
+.ob-review dt { font-size: 14px; color: var(--color-ink-soft); }
+.ob-review dd { grid-row: 2; font-size: 16px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.ob-review button { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 44px; min-height: 44px; font-weight: 700; color: var(--color-brand); text-align: right; }
+.ob-review button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The card in search: on a phone, only at the end. */
+.ob-preview { display: none; }
+.is-review .ob-preview { display: block; padding: 28px var(--page-gutter) 40px; }
+.ob-preview h2 { margin-bottom: 12px; font-size: 16px; font-weight: 700; }
+.ob-preview .no-bio .pro-card-bio, .ob-preview .no-price .pro-card-bottom { visibility: hidden; }
+.ob-preview-empty { display: grid; place-items: center; min-height: 380px; padding: 32px; border: 1.5px dashed var(--color-line-strong); border-radius: var(--radius-card); font-size: 16px; line-height: 1.5; text-align: center; color: var(--color-ink-soft); text-wrap: balance; }
+
+/* Saved, but a certificate didn't go through. */
+.ob-saved { display: grid; justify-items: start; gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; padding: clamp(32px, 8vw, 72px) var(--page-gutter); }
+.ob-saved h1 { font-family: var(--font-display); font-size: clamp(29px, 7.6vw, 40px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+.ob-saved p { font-size: 17px; line-height: 1.5; color: var(--color-ink-soft); }
+.ob-saved > div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+
+@media (min-width: 640px) {
+  .ob-certificate { grid-template-columns: 180px minmax(0, 1fr); }
+  .ob-certificate > img { height: 100%; max-height: 260px; }
+}
+@media (min-width: 960px) {
+  .ob { display: grid; flex: none; grid-template-columns: minmax(0, 540px) 340px; justify-content: space-between; align-items: start; max-width: 1080px; padding: 40px var(--page-gutter) 80px; }
+  .ob-step { padding: 0; }
+  .ob-actions { position: static; margin-top: 36px; padding: 0; border: 0; }
+  .ob-next { flex: 0 1 auto; min-width: 180px; }
+  .ob-preview, .is-review .ob-preview { display: block; position: sticky; top: 100px; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-step { animation: none; }
+  .ob-progress > span { transition: none; }
+}

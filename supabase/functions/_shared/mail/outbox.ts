@@ -45,6 +45,7 @@ interface Claimed {
   email: string | null;
   phone?: string | null;
   name: string | null;
+  emailSent?: boolean;
 }
 interface Result {
   id: string;
@@ -54,6 +55,7 @@ interface Result {
   providerId?: string;
   error?: string;
   smsOk?: boolean;
+  smsRetry?: boolean;
   smsProviderId?: string;
   smsError?: string;
 }
@@ -85,7 +87,7 @@ export async function sendViaResend(
         text: msg.text,
         tags: [{ name: "kind", value: msg.tag }],
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(25_000),
     });
   } catch {
     throw new SendError("Resend could not be reached.", false);
@@ -106,16 +108,21 @@ export async function sendSmsViaArkesel(
   try {
     res = await f("https://sms.arkesel.com/api/v2/sms/send", {
       method: "POST",
-      headers: { "api-key": key, "Content-Type": "application/json" },
+      headers: {
+        "api-key": key.trim(),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body: JSON.stringify({
-        sender: (sender || "Siesie").slice(0, 11),
+        sender: (sender || "Siesie").trim().slice(0, 11),
         message,
         recipients: [to],
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(25_000),
     });
-  } catch {
-    throw new SendError("Arkesel could not be reached.", false);
+  } catch (err) {
+    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    throw new SendError(`Arkesel could not be reached (${detail}).`.slice(0, 300), false);
   }
   const json = (await res.json().catch(() => null)) as {
     status?: string;
@@ -162,10 +169,10 @@ export async function flushEmails(deps: MailDeps, config: MailConfig) {
     }
 
     const resItem: Result = { id: mail.id };
-    let emailDelivered = false;
+    let emailDelivered = Boolean(mail.emailSent);
     let emailPermanent = false;
 
-    if (hasEmail && config.resendKey && mail.email) {
+    if (!emailDelivered && hasEmail && config.resendKey && mail.email) {
       const { subject, html, text } = renderEmail(content, brand);
       if (sends++) await pause(600);
       try {
@@ -200,8 +207,10 @@ export async function flushEmails(deps: MailDeps, config: MailConfig) {
           resItem.smsProviderId = smsId;
           smsDelivered = true;
         } catch (error) {
+          const smsPermanent = error instanceof SendError && error.permanent;
+          resItem.smsRetry = !smsPermanent;
           resItem.smsError = error instanceof Error ? error.message : String(error);
-          deps.log?.(`SMS ${mail.id} (${mail.kind}) failed: ${resItem.smsError}`);
+          deps.log?.(`SMS ${mail.id} (${mail.kind}) ${smsPermanent ? "failed" : "will retry"}: ${resItem.smsError}`);
         }
       }
     }

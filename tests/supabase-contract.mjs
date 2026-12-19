@@ -217,6 +217,7 @@ try {
   await assert.rejects(call('admin', 'history', { conversationId: c.id }), /customer or pro/);
   pass('Calls show Calling until the other device rings; history lists both sides\' calls with honest durations; missed calls link to the chat');
   await assert.rejects(action('customer', 'settings', { commissionPct: 0, confirmWindowHours: 24 }), /Admin/);
+  assert.equal((await snapshot('customer')).settings.commissionPct, 5, 'A new database starts at 5%');
   await action('admin', 'settings', { commissionPct: 12, confirmWindowHours: 72 });
   assert.equal((await snapshot('customer')).settings.commissionPct, 12);
   await action('worker', 'read_notices', { userId: ids.customer });
@@ -815,6 +816,136 @@ try {
   const pubReview = (await snapshot(null)).reviews.find((r) => r.workerId === ids.worker && r.text === 'Super neat work.');
   assert.deepEqual(pubReview.tags.sort(), ['careful', 'on_time'], 'Valid review tags are saved and exposed publicly while invalid tags are dropped');
   pass('Alternate IDs, honest verification tiers, certified credentials, arrival check-in PIN, and structured review tags work securely');
+
+  // Partner Managers: anyone applies, an admin decides, partners are credited once for the new
+  // workers they bring, and earn a share of Siesie's commission when a worker's payout is sent.
+  {
+  const asAnon = (sql, params, ip) => db.transaction(async (tx) => {
+    await tx.exec('set local role anon');
+    await tx.query("select set_config('request.headers',$1,true)", [JSON.stringify({ 'x-forwarded-for': ip })]);
+    return (await tx.query(sql, params)).rows[0].r;
+  });
+  const apply = (input, ip) => asAnon('select public.siesie_apply_partner($1::jsonb) as r', [JSON.stringify(input)], ip);
+  const programme = () => asAnon('select public.siesie_partner_programme() as r', [], '10.9.0.1');
+  const partner = async (who, name = 'me', input = {}) => (await as(who, 'select public.siesie_partner($1,$2::jsonb) as r', [name, JSON.stringify(input)]))[0].r;
+  const partnerAdmin = async (who, name, input = {}) => (await as(who, 'select public.siesie_partner_admin($1,$2::jsonb) as r', [name, JSON.stringify(input)]))[0].r;
+  const form = { name: 'Nana Yeboah', email: 'Nana@Example.com', phone: '+233 24 777 0001', businessName: 'Yeboah <b>Hardware</b>', registrationNo: 'c00 1234 5678', city: 'Tema', area: 'Community 1', workersKnown: '25', note: 'I supply tilers and plumbers.', hasOffice: true, hasSmartphone: true, freeForWorkers: true, clientId: 'pm-1' };
+  assert.deepEqual(await programme(), { open: true, sharePct: 20, commissionPct: (await snapshot('admin')).settings.commissionPct });
+  await platform('admin', 'set_mode', { mode: 'waitlist' });
+  for (const [change, message, ip] of [
+    [{ email: 'bad' }, /valid email/], [{ phone: '123' }, /Ghana phone/], [{ registrationNo: 'abcdefgh' }, /TIN/], [{ city: 'Lagos' }, /where your business/], [{ area: '' }, /area or district/],
+    [{ hasOffice: false }, /office or shop/], [{ hasSmartphone: 'yes' }, /smartphone/], [{ freeForWorkers: undefined }, /free for workers/],
+  ].map((row, i) => [...row, `10.9.1.${i}`])) await assert.rejects(apply({ ...form, ...change, clientId: `bad-${ip}` }, ip), message);
+  assert.deepEqual(await apply(form, '10.9.2.1'), { status: 'received' }, 'Applications are open in waitlist mode');
+  assert.deepEqual(await apply(form, '10.9.2.2'), { status: 'received' }, 'A resent form is recognised');
+  assert.deepEqual(await apply({ ...form, clientId: 'pm-2', email: 'other@example.com' }, '10.9.2.3'), { status: 'already' }, 'Same phone');
+  assert.deepEqual(await apply({ ...form, clientId: 'pm-3', name: 'Second Person', email: 'second@example.com', phone: '0247770002' }, '10.9.2.4'), { status: 'received' });
+  await assert.rejects(apply({ ...form, clientId: 'pm-4', email: 'third@example.com', phone: '0247770003' }, '10.9.2.4'), /One moment/, 'Applications are throttled by address');
+  for (const table of ['settings', 'applications', 'payments', 'earnings']) await assert.rejects(as('admin', `select * from public.siesie_partner_${table}`), /permission denied/);
+  await assert.rejects(as('customer', 'select * from public.siesie_partners'), /permission denied/);
+  await assert.rejects(partnerAdmin('customer', 'overview'), /Admin access/);
+  await assert.rejects(as(null, "select public.siesie_partner_admin('overview')"), /permission denied/);
+  await assert.rejects(as(null, "select public.siesie_partner('me')"), /permission denied/);
+  let partners = await partnerAdmin('admin', 'overview');
+  const [second, nana] = partners.applications;
+  assert.deepEqual([nana.name, nana.email, nana.phone, nana.businessName, nana.registrationNo, nana.workersKnown, nana.status], ['Nana Yeboah', 'nana@example.com', '0247770001', 'Yeboah bHardware/b', 'C0012345678', 25, 'new']);
+  assert.ok((await snapshot('admin')).notices.some((n) => n.text.startsWith('Partner application from Nana Yeboah')), 'Admins hear about an application');
+  const alertPaths = (await db.transaction(async (tx) => { await tx.exec('set local role service_role'); return (await tx.query("select public.siesie_alerts('claim') as r")).rows[0].r; })).flatMap((a) => a.notices).filter((n) => n.text.startsWith('Partner application'));
+  assert.ok(alertPaths.length && alertPaths.every((n) => n.path === '/admin/partners'), 'The alert links to the partners page');
+  await assert.rejects(partnerAdmin('admin', 'decline', { applicationId: second.id, reason: 'no' }), /short reason/);
+  await partnerAdmin('admin', 'decline', { applicationId: second.id, reason: 'We already have a partner in Community 1.' });
+  await assert.rejects(partnerAdmin('admin', 'approve', { applicationId: second.id }), /already been answered/);
+  assert.deepEqual(await apply({ ...form, clientId: 'pm-5', name: 'Second Person', email: 'second@example.com', phone: '0247770002' }, '10.9.2.5'), { status: 'received' }, 'A declined applicant can apply again');
+  const { code: pmCode, partnerId } = await partnerAdmin('admin', 'approve', { applicationId: nana.id });
+  assert.match(pmCode, /^PM-[A-Z0-9]{6}$/);
+  await assert.rejects(partnerAdmin('admin', 'approve', { applicationId: nana.id }), /already been answered/);
+  const partnerMail = (await db.query("select kind,recipient_email,recipient_phone,data from public.siesie_emails where kind like 'partner_%' order by kind")).rows;
+  assert.deepEqual(partnerMail.map((m) => [m.kind, m.recipient_email, m.recipient_phone]), [['partner_approved', 'nana@example.com', '0247770001'], ['partner_declined', 'second@example.com', null]]);
+  assert.equal(partnerMail[0].data.code, pmCode);
+
+  // Waitlist mode: a worker's place on the list remembers the partner; a customer's doesn't.
+  const wlWorker = { ...entry, clientId: 'wl-pm-1', name: 'Yaw Darko', email: 'yaw.darko@example.com', phone: '0249200001', role: 'provider', services: ['plumbing'], partnerCode: pmCode.toLowerCase() };
+  assert.deepEqual(await join(wlWorker, '10.9.3.1'), { status: 'joined' });
+  await join({ ...entry, clientId: 'wl-pm-2', name: 'Abena Customer', email: 'abena.c@example.com', phone: '0249200002', partnerCode: pmCode }, '10.9.3.2');
+  await join({ ...wlWorker, clientId: 'wl-pm-3', email: 'nana.two@example.com', phone: '0247770001' }, '10.9.3.3');
+  assert.deepEqual((await db.query('select name from public.siesie_waitlist where partner_id=$1', [partnerId])).rows, [{ name: 'Yaw Darko' }], 'Only workers count, and never the partner');
+
+  // The invited email creates an account in waitlist mode, and is linked to the partner only by that email.
+  Object.assign(ids, { nana: '60000000-0000-4000-8000-000000000001', yaw: '60000000-0000-4000-8000-000000000002', self: '60000000-0000-4000-8000-000000000003', ekow: '60000000-0000-4000-8000-000000000004' });
+  const signUp = (who, email, meta) => db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [ids[who], email, JSON.stringify({ area: 'Osu', ...meta })]);
+  await signUp('nana', 'nana@example.com', { name: 'Nana Yeboah', role: 'customer', phone: '0247770001' });
+  assert.deepEqual([(await partner('customer')).partner, (await partner('customer')).application], [null, null]);
+  await assert.rejects(partner('customer', 'payout', { network: 'mtn', number: '0241000001', name: 'X Y' }), /not a Partner Manager/);
+  let hub = (await partner('nana')).partner;
+  assert.deepEqual([hub.code, hub.sharePct, hub.due, hub.paid, hub.waitlisted, hub.workers], [pmCode, 20, 0, 0, 1, []]);
+  assert.equal((await db.query('select user_id from public.siesie_partners where id=$1', [partnerId])).rows[0].user_id, ids.nana);
+  await platform('admin', 'set_mode', { mode: 'live' });
+
+  // Signing up: through the waitlist, or straight through the link. Never the partner, never a pro already at work, never twice.
+  await signUp('yaw', 'yaw.darko@example.com', { name: 'Yaw Darko', role: 'worker', phone: '0249200001' });
+  await signUp('ekow', 'ekow@example.com', { name: 'Ekow Addo', role: 'worker', phone: '0249200004', referralCode: pmCode.replace('-', '').toLowerCase() });
+  await signUp('self', 'nana.other@example.com', { name: 'Nana Again', role: 'worker', phone: '0249200003' });
+  await db.query("update public.siesie_partners set phone='0249200003' where id=$1", [partnerId]);
+  await action('self', 'claim_worker_role', { referralCode: pmCode });
+  await action('worker', 'claim_worker_role', { referralCode: pmCode });
+  await action('r1', 'claim_worker_role', { referralCode: pmCode });
+  const refsBefore = (await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount;
+  await action('ekow', 'claim_worker_role', { referralCode: workerSelfSnap.referralCode });
+  assert.equal((await snapshot('worker')).workers.find((w) => w.id === ids.worker).referralCount, refsBefore, "A partner's recruit can't be claimed by a pro as well");
+  hub = (await partner('nana')).partner;
+  assert.deepEqual(hub.workers.map((w) => w.name).sort(), ['Ekow Addo', 'Yaw Darko'], 'Not the partner, not working pros, not another pro\'s recruit');
+  assert.equal(hub.waitlisted, 0);
+  assert.equal(JSON.stringify(hub).includes('0249200001'), false, 'Partners never receive a phone number');
+  assert.ok((await snapshot('nana')).notices.some((n) => n.text === 'Ekow joined Siesie with your partner link.'));
+  assert.equal(JSON.stringify((await snapshot('ekow')).workers).includes(pmCode), false);
+
+  // Earning: 20% of the commission when the payout is sent; undone if the transfer fails; counted once.
+  const paidJob = async (id, worker, commission) => {
+    await db.query("insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,'closed',$4)", [id, ids.customer, ids[worker], JSON.stringify({ title: 'Partner job', payment: { reference: `pay-${id}`, amount: 1000 }, payout: { gross: 1000, commission, net: Math.round((1000 - commission) * 100) / 100, status: 'queued' } })]);
+    const set = (status) => db.query("update public.siesie_jobs set data=jsonb_set(data,'{payout,status}',to_jsonb($2::text)) where id=$1", [id, status]);
+    await set('sent');
+    return set;
+  };
+  const setYaw = await paidJob('SS-PARTNER-1', 'yaw', 50);
+  await paidJob('SS-PARTNER-2', 'ekow', 33.33);
+  await paidJob('SS-PARTNER-3', 'r1', 100);
+  hub = (await partner('nana')).partner;
+  assert.equal(hub.due, 16.67, '20% of 50 and 33.33, nothing from other workers');
+  assert.deepEqual(hub.earnings.map((e) => [e.worker, e.commission, e.sharePct, e.amount, e.paidAt]).sort(), [['Ekow Addo', 33.33, 20, 6.67, null], ['Yaw Darko', 50, 20, 10, null]]);
+  await setYaw('failed'); assert.equal((await partner('nana')).partner.due, 6.67, 'A failed transfer takes the earning back');
+  await setYaw('sent'); await setYaw('sent'); assert.equal((await partner('nana')).partner.due, 16.67);
+  await partnerAdmin('admin', 'settings', { sharePct: 25, open: false });
+  assert.equal((await partner('nana')).partner.sharePct, 20, 'A new default share leaves existing partners alone');
+  await assert.rejects(apply({ ...form, clientId: 'pm-6', email: 'late@example.com', phone: '0247770009' }, '10.9.2.9'), /closed/);
+  await assert.rejects(partnerAdmin('admin', 'settings', { sharePct: 80 }), /up to 50%/);
+  await partnerAdmin('admin', 'update', { partnerId, status: 'paused' });
+  await paidJob('SS-PARTNER-4', 'yaw', 40);
+  assert.equal((await partner('nana')).partner.due, 16.67, 'Nothing is earned while paused');
+  await partnerAdmin('admin', 'update', { partnerId, status: 'active', sharePct: 10 });
+  await paidJob('SS-PARTNER-5', 'yaw', 40);
+  assert.equal((await partner('nana')).partner.due, 20.67, 'A changed share applies to later jobs only');
+
+  // Paying: to the partner's own MoMo, for exactly what is due, once per transaction.
+  await assert.rejects(partnerAdmin('admin', 'pay', { partnerId, amount: 20.67, reference: 'MP240001' }), /mobile money details/);
+  await assert.rejects(partner('nana', 'payout', { network: 'mtn', number: '0302000000', name: 'Nana Yeboah' }), /mobile money number/);
+  await partner('nana', 'payout', { network: 'mtn', number: '+233 24 777 0001', name: 'Nana Yeboah' });
+  await assert.rejects(partnerAdmin('admin', 'pay', { partnerId, amount: 16.67, reference: 'MP240001' }), /now GH₵ 20.67/);
+  await assert.rejects(partnerAdmin('nana', 'pay', { partnerId, amount: 20.67, reference: 'MP240001' }), /Admin access/);
+  assert.deepEqual(await partnerAdmin('admin', 'pay', { partnerId, amount: 20.67, reference: 'MP240001' }), { amount: 20.67 });
+  await assert.rejects(partnerAdmin('admin', 'pay', { partnerId, amount: 20.67, reference: 'MP240002' }), /Nothing is due/);
+  hub = (await partner('nana')).partner;
+  assert.deepEqual([hub.due, hub.paid, hub.payments.length, hub.payments[0].destination], [0, 20.67, 1, 'MTN MoMo 0247770001 (Nana Yeboah)']);
+  await setYaw('failed'); await setYaw('sent');
+  assert.equal((await partner('nana')).partner.due, 0, 'A job already paid out is never paid twice');
+  await paidJob('SS-PARTNER-6', 'ekow', 10);
+  await assert.rejects(partnerAdmin('admin', 'pay', { partnerId, amount: 1, reference: 'mp240001' }), /already recorded/);
+  partners = await partnerAdmin('admin', 'overview');
+  const row = partners.partners.find((p) => p.id === partnerId);
+  assert.deepEqual([row.workers, row.verified, row.jobs, row.due, row.paid, row.signedIn, partners.open, partners.sharePct], [2, 0, 4, 1, 20.67, true, false, 25]);
+  const auditTrail = (await platform('admin', 'overview')).audit.map((a) => a.action);
+  for (const step of ['partner_approve', 'partner_decline', 'partner_settings', 'partner_update', 'partner_pay']) assert.ok(auditTrail.includes(step), `${step} is audited`);
+  pass('Partner Managers: anyone applies, only admins decide, new workers are credited once and privately, the share follows the commission on sent payouts, and payments are exact, unique and audited');
+  }
 
   console.log(`Completed ${checks} Supabase contract groups.`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }

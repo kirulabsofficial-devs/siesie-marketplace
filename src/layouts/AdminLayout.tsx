@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { ArrowSquareOutIcon, BroadcastIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UserPlusIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, BroadcastIcon, CalendarCheckIcon, ChartBarIcon, GaugeIcon, GearIcon, HandshakeIcon, HardHatIcon, ListIcon, PaperPlaneTiltIcon, ReceiptIcon, ScalesIcon, SealCheckIcon, SignOutIcon, UserPlusIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { Brand } from "../components/Brand";
 import { DemoBar } from "../components/DemoBar";
 import { NoticeBell } from "../components/NoticeBell";
 import { SiteFooter } from "../components/SiteFooter";
 import { ThemeToggle } from "../components/ThemeSwitcher";
 import { getDb, refreshSession, signOut, useDb } from "../data/store";
+import { isPartnerNotice, usePartnerQueue } from "../data/partners";
 import { cn } from "../lib/cn";
 import type { Notice } from "../data/types";
 
 /** Admin notices open the page where the admin acts on them. */
 function adminLink(n: Notice) {
-  if (!n.jobId) return "/admin/verifications";
+  if (!n.jobId) return isPartnerNotice(n.text) ? "/admin/partners" : "/admin/verifications";
   const job = getDb().jobs.find((j) => j.id === n.jobId);
   if (job?.payout && job.payout.status !== "sent") return "/admin/payouts";
   if (job?.dispute) return `/admin/disputes/${job.id}`;
@@ -39,6 +40,7 @@ export function AdminLayout() {
     urgentCases: (d.supportCases ?? []).some((c) => c.status === "open" && c.urgency === "high")
       || (d.feedback ?? []).some((f) => f.rating !== undefined && f.rating <= 3 && d.jobs.some((j) => j.id === f.jobId && j.status === "completed")),
   }));
+  const partnerApplications = usePartnerQueue();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
 
@@ -54,6 +56,7 @@ export function AdminLayout() {
       title: "Queues",
       items: [
         { to: "/admin/verifications", label: "Verifications", icon: SealCheckIcon, count: counts.verify },
+        { to: "/admin/partners", label: "Partner Managers", icon: HandshakeIcon, count: partnerApplications },
         { to: "/admin/payouts", label: "Payouts to release", icon: PaperPlaneTiltIcon, count: counts.payouts },
         { to: "/admin/disputes", label: "Disputes", icon: ScalesIcon, count: counts.disputes, urgent: true },
         { to: "/admin/insights", label: "Customer insights", icon: ChartBarIcon, count: counts.cases, urgent: counts.urgentCases },

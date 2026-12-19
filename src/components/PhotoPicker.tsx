@@ -5,7 +5,7 @@ import { uid } from "../lib/format";
 import { LIVE_BACKEND } from "../data/runtime";
 
 /** Downscales to a small JPEG so the demo can keep photos in localStorage. The real app uploads to S3. */
-async function toThumb(file: File, max = LIVE_BACKEND ? 1600 : 480): Promise<string> {
+export async function toThumb(file: File, max = LIVE_BACKEND ? 1600 : 480): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

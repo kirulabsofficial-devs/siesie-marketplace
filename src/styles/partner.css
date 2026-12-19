@@ -1,0 +1,99 @@
+/*
+  Become a Partner Manager (/partner). One idea carries the page: the split. A job's price,
+  Siesie's commission inside it, and that commission opened up to show the partner's share.
+  Everything else is quiet: hairlines, plain lists and one form. Tokens only.
+*/
+.pm-page { color: var(--color-ink); padding-bottom: var(--section-y); }
+.pm-wrap { width: min(100% - 2 * var(--page-gutter), var(--page-max)); margin-inline: auto; }
+.pm-page h2 { font-family: var(--font-display); font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; }
+
+/* Hero */
+.pm-hero { display: grid; gap: 40px; padding-top: clamp(28px, 5vw, 64px); }
+.pm-hero h1 { max-width: 11ch; font-family: var(--font-display); font-size: clamp(42px, 10.5vw, 84px); font-weight: 750; line-height: .98; letter-spacing: -.045em; }
+.pm-lede { max-width: 38ch; margin-top: 20px; font-size: clamp(18px, 1.6vw, 20px); line-height: 1.55; color: var(--color-ink-soft); }
+.pm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 28px; }
+.pm-quiet { font-size: 14px; line-height: 1.5; color: var(--color-ink-faint); }
+.pm-quiet a, .pm-link { font-weight: 700; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+/* The split */
+.pm-split { align-self: center; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--color-line); border-radius: var(--radius-sheet); background: var(--color-tile); box-shadow: var(--shadow-card); }
+.pm-split-price { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pm-split-price label { font-size: 15px; font-weight: 700; color: var(--color-ink-soft); }
+.pm-split-price output { font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: -.03em; }
+.pm-split input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--color-brand-fill); cursor: pointer; }
+.pm-bar { display: flex; height: 54px; border-radius: 10px; overflow: hidden; background: var(--color-grout); }
+.pm-bar > span { min-width: 0; transition: flex-grow var(--dur-move) var(--ease-set); flex-basis: 0; }
+.pm-bar .is-worker { background: var(--color-brand-edge); }
+.pm-bar .is-siesie { background: var(--color-grout-deep); }
+.pm-bar .is-partner { background: var(--color-brand-fill); }
+.pm-opens { display: block; width: 100%; height: 34px; color: var(--color-grout); }
+.pm-legend { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 15px; }
+.pm-legend > div { display: contents; }
+.pm-legend dt { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid var(--color-line); color: var(--color-ink-mid); }
+.pm-legend dd { padding: 9px 0; border-top: 1px solid var(--color-line); font-weight: 700; text-align: right; }
+.pm-legend dt::before { content: ""; flex-shrink: 0; width: 12px; height: 12px; border-radius: 4px; background: var(--key, transparent); }
+.pm-legend .is-worker dt { --key: var(--color-brand-edge); }
+.pm-legend .is-siesie dt { --key: var(--color-grout-deep); }
+.pm-legend .is-partner dt { --key: var(--color-brand-fill); }
+.pm-legend .is-partner dt, .pm-legend .is-partner dd { font-size: 18px; font-weight: 700; color: var(--color-ink); }
+.pm-split-note { margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--color-ink-faint); }
+
+/* What you do: a real sequence, so it is numbered. */
+.pm-do { display: grid; gap: 28px; margin-top: var(--section-y); }
+.pm-do-photo { position: relative; min-height: 220px; border-radius: var(--radius-sheet); overflow: hidden; background: var(--color-grout); }
+.pm-do-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 35%; }
+.pm-steps { margin-top: 22px; }
+.pm-steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding: 18px 0; border-top: 1px solid var(--color-line-strong); }
+.pm-steps li > span { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--color-brand); }
+.pm-steps h3 { font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
+.pm-steps p { grid-column: 2; font-size: 16px; line-height: 1.55; color: var(--color-ink-soft); }
+.pm-aside { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--color-line-strong); font-size: 16px; line-height: 1.6; color: var(--color-ink-mid); }
+
+/* How you earn, who can apply */
+.pm-pair { display: grid; gap: 48px; margin-top: var(--section-y); }
+.pm-list { display: grid; gap: 14px; margin-top: 20px; }
+.pm-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 17px; line-height: 1.5; color: var(--color-ink-mid); }
+.pm-list svg { flex-shrink: 0; margin-top: 3px; color: var(--color-icon); }
+
+/* The one rule */
+.pm-rule { margin-top: var(--section-y); background: var(--color-brand-deep); color: #f6f3ea; }
+.pm-rule .pm-wrap { display: grid; gap: 14px; padding-block: clamp(40px, 6vw, 72px); }
+.pm-rule h2 { max-width: 18ch; font-size: clamp(32px, 5.4vw, 60px); letter-spacing: -.04em; }
+.pm-rule p { max-width: 52ch; font-size: 17px; line-height: 1.6; color: #d4e2d8; }
+
+/* Apply */
+.pm-apply { display: grid; gap: 28px; margin-top: var(--section-y); scroll-margin-top: calc(var(--header-h) + 16px); }
+.pm-next { display: grid; gap: 12px; margin-top: 20px; font-size: 16px; line-height: 1.5; color: var(--color-ink-soft); }
+.pm-next li { display: flex; gap: 12px; }
+.pm-next li > span { font-family: var(--font-display); font-weight: 700; color: var(--color-brand); }
+.pm-form { display: grid; gap: 20px; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--color-line); border-radius: var(--radius-sheet); background: var(--color-tile); box-shadow: var(--shadow-tile); }
+.pm-form-grid { display: grid; gap: 18px; }
+.pm-checks { display: grid; gap: 4px; }
+.pm-checks legend { margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.pm-checks label { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 0; font-size: 16px; line-height: 1.45; cursor: pointer; }
+.pm-checks input { flex-shrink: 0; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--color-brand-fill); cursor: pointer; }
+.pm-checks input[aria-invalid="true"] { outline: 2px solid var(--color-kiln); outline-offset: 2px; border-radius: 4px; }
+.pm-done { display: grid; justify-items: start; gap: 12px; outline: none; }
+.pm-done svg { color: var(--color-icon); }
+.pm-done h3 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.pm-done p { font-size: 16px; line-height: 1.6; color: var(--color-ink-soft); }
+
+@media (min-width: 640px) {
+  .pm-form-grid { grid-template-columns: 1fr 1fr; }
+  .pm-form-grid > .is-wide { grid-column: 1 / -1; }
+}
+@media (min-width: 940px) {
+  .pm-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 72px; }
+  .pm-do { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 72px; align-items: stretch; }
+  .pm-pair { grid-template-columns: 1fr 1fr; gap: 72px; }
+  .pm-apply { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 72px; align-items: start; }
+}
+
+/* Partner hub */
+.pm-qr { display: grid; place-items: center; width: 100%; max-width: 208px; aspect-ratio: 1; padding: 10px; border: 1px solid var(--color-line); border-radius: 14px; background: #fff; }
+.pm-qr svg { width: 100%; height: 100%; }
+.pm-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-top: 1px solid var(--color-line); }
+.pm-row:first-child { border-top: 0; }
+@media (min-width: 900px) {
+  .admin-cols-partners { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 6.5rem 7.5rem 14rem; }
+}

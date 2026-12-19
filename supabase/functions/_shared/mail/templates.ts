@@ -25,6 +25,9 @@ export const MAIL_KINDS = [
   "missed_call",
   "support_case_resolved",
   "care_reminder",
+  "partner_approved",
+  "partner_declined",
+  "partner_paid",
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -52,6 +55,10 @@ const num = (v: unknown) => {
 export const money = (v: unknown) => `GH₵ ${num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 export const firstName = (name: unknown) => String(name ?? "").trim().split(/\s+/)[0] || "";
+/** A new partner's way in: the sign-in page, already set to their email and on to their partner page. */
+const partnerSignIn = (site: string, d: Record<string, any>) => `${site}/login?${new URLSearchParams({
+  ...(d.alreadyHasAccount === true ? {} : { invite: "1" }), as: "customer", next: "/partner/hub", ...(d.email ? { email: String(d.email) } : {}),
+})}`;
 
 const ACCRA = "Africa/Accra";
 /** "Sat 7 Nov 2026, 14:05" in Ghana time. */
@@ -468,6 +475,58 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
         reason: "You're getting this because you joined the waitlist on siesie.app.",
       };
     }
+    case "partner_approved": {
+      const code = String(d.code ?? "").trim();
+      const existing = d.alreadyHasAccount === true;
+      return {
+        subject: "You're a Siesie Partner Manager",
+        preheader: `Your partner code is ${code}. Your link and your workers are on your partner page.`,
+        category: "account",
+        title: "Welcome, Partner Manager",
+        greeting: hi(r),
+        body: [
+          [`We've approved ${String(d.businessName ?? "your business")} as the Siesie Partner Manager for ${String(d.area ?? "your area")}. Your partner code is `, { b: code }, "."],
+          `You earn ${num(d.sharePct)}% of Siesie's commission each time a worker who joined with your link finishes a job and is paid. It comes out of our commission, never out of the worker's pay.`,
+          "Joining Siesie is free for workers. Please never charge anyone to register, verify or get jobs.",
+          existing
+            ? "Sign in with this email address to get your link and add the mobile money account we should pay."
+            : "Create your account with this email address to get your link and add the mobile money account we should pay.",
+        ],
+        action: { label: existing ? "Open your partner page" : "Create your account", href: partnerSignIn(site, d) },
+        reason: "You're getting this because you applied to be a Siesie Partner Manager.",
+      };
+    }
+    case "partner_declined":
+      return {
+        subject: "Your Partner Manager application",
+        preheader: "We can't take your application further at the moment.",
+        category: "account",
+        title: "Your Partner Manager application",
+        greeting: hi(r),
+        body: [
+          `Thank you for applying to be a Siesie Partner Manager${d.businessName ? ` with ${d.businessName}` : ""}. We can't take your application further at the moment.`,
+          [{ b: "Our reason: " }, String(d.reason ?? "")],
+          "You're welcome to apply again if this changes.",
+        ],
+        action: { label: "About Partner Managers", href: `${site}/partner` },
+        reason: "You're getting this because you applied to be a Siesie Partner Manager.",
+      };
+    case "partner_paid": {
+      const jobs = num(d.jobs);
+      return {
+        subject: `${money(d.amount)} sent for your Partner Manager share`,
+        preheader: `Your share of ${jobs} finished ${jobs === 1 ? "job" : "jobs"} is on its way to ${String(d.destination ?? "your mobile money account")}.`,
+        category: "account",
+        title: "Your share has been sent",
+        greeting: hi(r),
+        body: [
+          [`We sent `, { b: money(d.amount) }, ` to ${String(d.destination ?? "your mobile money account")}. It is your share of ${jobs} finished ${jobs === 1 ? "job" : "jobs"} by the workers you brought to Siesie.`],
+          ["Transaction ID: ", { b: String(d.reference ?? "") }],
+        ],
+        action: { label: "See your earnings", href: `${site}/partner/hub` },
+        reason: "You're getting this because you're a Siesie Partner Manager.",
+      };
+    }
     case "missed_call": {
       const text = String(d.text ?? "You missed a call on Siesie.");
       const convId = String(d.conversationId ?? "").trim();
@@ -614,6 +673,12 @@ export function composeSms(kind: string, d: Record<string, any>, r: Recipient, s
       raw = `Siesie: ${hiSms}you're on the Siesie waitlist for ${city}! We'll message you as soon as early access opens near you. ${host}`;
       break;
     }
+    case "partner_approved":
+      raw = `Siesie: ${hiSms}you're approved as a Partner Manager. Your code: ${gsmClean(String(d.code ?? ""))}. Open ${host}/partner/hub with this email address.`;
+      break;
+    case "partner_paid":
+      raw = `Siesie: ${ghs(d.amount)} sent for your Partner Manager share. Transaction ID ${gsmClean(String(d.reference ?? "")).slice(0, 40)}. ${host}/partner/hub`;
+      break;
     case "missed_call": {
       const text = gsmClean(String(d.text ?? "You missed a call on Siesie"));
       raw = `Siesie: ${text}. Open Siesie to reply or call back: ${host}/messages`;

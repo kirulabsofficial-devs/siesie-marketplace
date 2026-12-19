@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
-import { WorkerProfileForm } from "../../components/WorkerProfileForm";
-import { Button, PageHeader } from "../../components/ui";
+import { Button } from "../../components/ui";
 import { useToast } from "../../components/Toast";
-import { claimWorkerRole, findCustomer, findWorker, registerWorker, signOut, startIdentityVerification, useDb, useSessionState } from "../../data/store";
+import { claimWorkerRole, findCustomer, findWorker, getDb, registerWorker, signOut, startIdentityVerification, submitCredential, useDb, useSessionState, type WorkerProfileInput } from "../../data/store";
 import { LIVE_BACKEND } from "../../data/runtime";
 import { useTitle } from "../../lib/hooks";
+import { certificateTitle, clearDraft, type Certificate } from "../../lib/onboarding";
 import { getPendingWorkerReferral } from "../../lib/workerReferrals";
+import { WorkerOnboarding } from "./WorkerOnboarding";
+import "../../styles/onboarding.css";
 
 export function WorkerJoin() {
   useTitle("Register as a worker · Siesie");
@@ -19,6 +21,9 @@ export function WorkerJoin() {
   const { ready } = useSessionState();
   const claiming = useRef(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  // While it sends, the new profile must not redirect away from its own certificates and ID check.
+  const [status, setStatus] = useState("");
+  const [unsent, setUnsent] = useState<{ certificates: Certificate[]; reason: string } | null>(null);
   const pendingRef = getPendingWorkerReferral(params);
   const loginSignupUrl = pendingRef
     ? `/login?as=worker&mode=signup&next=/join&ref=${encodeURIComponent(pendingRef)}`
@@ -33,11 +38,19 @@ export function WorkerJoin() {
     });
   }, [ready, session, claimError, pendingRef]);
 
+  // Coming back from the ID check with the browser's Back button can restore this page mid-send.
+  useEffect(() => {
+    if (!status) return;
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) navigate("/work", { replace: true }); };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [status, navigate]);
+
   if (LIVE_BACKEND && !ready) return <p className="session-loading">Opening your account…</p>;
   if (LIVE_BACKEND && !session) return <Navigate to={loginSignupUrl} replace />;
   if (session?.role === "admin") return <Navigate to="/admin" replace />;
   // Already signed up: the workspace carries on from here (ID check, requests), instead of a second sign-up form.
-  if (ownWorker && (ownWorker.services.length > 0 || ownWorker.verification === "pending" || ownWorker.verification === "verified")) {
+  if (!status && !unsent && ownWorker && (ownWorker.services.length > 0 || ownWorker.verification === "pending" || ownWorker.verification === "verified")) {
     return <Navigate to="/work" replace />;
   }
   if (LIVE_BACKEND && session?.role === "customer") {
@@ -52,31 +65,62 @@ export function WorkerJoin() {
   }
   if (LIVE_BACKEND && session?.role !== "worker") return <Navigate to={loginSignupUrl} replace />;
 
-  return <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-    <PageHeader title="Put your skills to work" lead="A few details, then a quick ID check." />
-    <WorkerProfileForm
-      initialName={existingProfile?.name ?? ""}
-      initialPhone={existingProfile?.phone ?? ""}
-      initialReferralCode={pendingRef}
-      onSave={async (value) => {
-        try {
-          await registerWorker(value);
-          if (LIVE_BACKEND) {
-            try {
-              await startIdentityVerification("/work?persona=1");
-            } catch (e) {
-              toast(`Profile saved, but the ID check didn't open: ${(e as Error).message} Tap Verify in your workspace to try again.`, "error");
-              navigate("/work", { flushSync: true });
-            }
-          } else {
-            toast("You're verified. Your profile is now live for customers.");
-            navigate("/work", { flushSync: true });
-          }
-        } catch (e) {
-          toast((e as Error).message, "error");
-          throw e;
-        }
-      }}
+  async function checkId() {
+    if (!LIVE_BACKEND) {
+      toast("You're verified. Your profile is now live for customers.");
+      navigate("/work", { flushSync: true });
+      return;
+    }
+    setStatus("Opening the ID check…");
+    try {
+      await startIdentityVerification("/work?persona=1");
+    } catch (e) {
+      toast(`Profile saved, but the ID check didn't open: ${(e as Error).message} Tap Verify in your workspace to try again.`, "error");
+      navigate("/work", { flushSync: true });
+    }
+  }
+  /** The profile is already saved by now, so a photo that won't upload never undoes it. */
+  async function sendCertificates(certificates: Certificate[]) {
+    const left: Certificate[] = [];
+    let reason = "";
+    for (const c of certificates) {
+      setStatus(certificates.length > 1 ? "Sending your certificates…" : "Sending your certificate…");
+      try { await submitCredential(getDb().session!.userId, { kind: c.kind, title: certificateTitle(c), photo: c.photo }); }
+      catch (e) { left.push(c); reason = e instanceof Error ? e.message : ""; }
+    }
+    if (left.length) { setUnsent({ certificates: left, reason }); setStatus(""); return; }
+    setUnsent(null);
+    await checkId();
+  }
+  async function finish(profile: WorkerProfileInput, certificates: Certificate[]) {
+    setStatus("Saving your profile…");
+    try { await registerWorker(profile); }
+    catch (e) { setStatus(""); throw e; }
+    clearDraft();
+    await sendCertificates(certificates);
+  }
+
+  if (unsent) {
+    const one = unsent.certificates.length === 1;
+    return (
+      <div className="ob-saved" role="alert">
+        <h1>Your profile is saved, but {one ? "a certificate" : "some certificates"} didn't send.</h1>
+        <p>{unsent.reason || "Check your connection and try again."} You can also carry on and add {one ? "it" : "them"} later, under Your profile.</p>
+        <div>
+          <Button size="lg" busy={!!status} onClick={() => void sendCertificates(unsent.certificates)}>{status || "Try again"}</Button>
+          <Button size="lg" variant="secondary" disabled={!!status} onClick={() => void checkId()}>Continue without {one ? "it" : "them"}</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <WorkerOnboarding
+      owner={session?.userId ?? "guest"}
+      name={existingProfile?.name ?? ""}
+      phone={existingProfile?.phone ?? ""}
+      referralCode={pendingRef}
+      status={status}
+      onFinish={finish}
     />
-  </div>;
+  );
 }
