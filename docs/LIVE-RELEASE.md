@@ -1,5 +1,13 @@
 # Live release status
 
+## Partner Manager bonus: 19 December 2026
+
+- **What it is:** GH₵ 20 for a partner, once for each worker they brought, when that worker has finished GH₵ 1,000 of jobs. It comes out of Siesie's commission. Workers still pay 5%. See section 14 of `SUPABASE-LIVE.md`.
+- **Database:** `202612190003_partner_bonus` applied in one transaction, after a read-only check (the four functions it replaces matched the repository, and there were no partners yet) and a rolled-back run on production.
+- **Verified afterwards:** the new functions match the repository, `siesie_partner_bonuses` has RLS on, and the commission, accounts, jobs and waitlist are unchanged.
+- **Email function:** `siesie-mail` redeployed. The approval and payment messages mention the bonus.
+- **Frontend:** goes live with the push to `main`.
+
 ## Step-by-step worker sign-up, 5% commission, Partner Managers: 19 December 2026
 
 - **Frontend:** goes live with the push to `main`. Workers sign up at `/join` one question at a time, with an optional certificate photo that an admin checks in Admin → Verifications. The sign-up needs no database change.

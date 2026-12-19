@@ -6,6 +6,9 @@ export function money(amount: number, opts: { whole?: boolean } = {}) {
   return `GH₵ ${(opts.whole ? cediWhole : cedi).format(amount)}`;
 }
 
+/** GH₵ 20, GH₵ 22.50: for sentences, where ".00" only gets in the way. */
+export const moneyShort = (amount: number) => money(amount, { whole: Number.isInteger(amount) });
+
 export function round2(n: number) {
   return Math.round(n * 100) / 100;
 }

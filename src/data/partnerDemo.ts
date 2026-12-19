@@ -1,26 +1,28 @@
 import { normalizePhone } from "../lib/validation";
-import { round2 } from "../lib/format";
+import { money, round2 } from "../lib/format";
+import { siesieKeeps } from "../lib/partnerBonus";
 import { isPartnerCode } from "../lib/workerReferrals";
 import type { Db, MomoNetwork } from "./types";
 import type { PartnerApplication, PartnerApplicationInput, PartnerHub, PartnerOverview, PartnerPayout } from "./partners";
 
 /*
- * Partner Managers in the prototype: the same rules as migration 202612190001, kept in this
- * browser. Everyone here is a made-up sample. The live app never reads this file's data.
+ * Partner Managers in the prototype: the same rules as migrations 202612190001 and
+ * 202612190003, kept in this browser. Everyone here is a made-up sample. The live app never reads this file's data.
  */
 
-const KEY = "siesie.partners.v1";
+const KEY = "siesie.partners.v2";
 const DAY = 86400_000;
 
 interface DemoPartner {
   id: string; code: string; userId?: string; name: string; email: string; phone: string; businessName: string;
-  city: PartnerApplicationInput["city"]; area: string; status: "active" | "paused"; sharePct: number; payout?: PartnerPayout; joinedAt: string;
+  city: PartnerApplicationInput["city"]; area: string; status: "active" | "paused"; sharePct: number; bonusAmount: number; bonusAfter: number; payout?: PartnerPayout; joinedAt: string;
 }
-interface DemoPayment { id: string; partnerId: string; amount: number; jobs: number; destination: string; reference: string; at: string }
-interface DemoEarning { jobId: string; partnerId: string; workerId: string; commission: number; sharePct: number; amount: number; at: string; paymentId?: string }
+interface DemoPayment { id: string; partnerId: string; amount: number; jobs: number; bonuses: number; destination: string; reference: string; at: string }
+interface DemoEarning { jobId: string; partnerId: string; workerId: string; commission: number; sharePct: number; amount: number; gross: number; at: string; paymentId?: string }
+interface DemoBonus { workerId: string; partnerId: string; amount: number; after: number; at: string; paymentId?: string }
 interface DemoState {
-  sharePct: number; open: boolean;
-  applications: PartnerApplication[]; partners: DemoPartner[]; payments: DemoPayment[]; earnings: DemoEarning[];
+  sharePct: number; bonusAmount: number; bonusAfter: number; open: boolean;
+  applications: PartnerApplication[]; partners: DemoPartner[]; payments: DemoPayment[]; earnings: DemoEarning[]; bonuses: DemoBonus[];
   workers: Record<string, { partnerId: string; at: string }>;
 }
 
@@ -28,18 +30,18 @@ function seed(now = Date.now()): DemoState {
   const ago = (days: number) => new Date(now - days * DAY).toISOString();
   const partner: DemoPartner = {
     id: "pm_ama", code: "PM-OWUSU7", userId: "c_ama", name: "Ama Owusu", email: "ama@example.com", phone: "0244123456",
-    businessName: "Owusu Building Supplies", city: "Accra", area: "East Legon and Madina", status: "active", sharePct: 20,
+    businessName: "Owusu Building Supplies", city: "Accra", area: "East Legon and Madina", status: "active", sharePct: 20, bonusAmount: 20, bonusAfter: 1000,
     payout: { network: "mtn", number: "0244123456", name: "Ama Owusu" }, joinedAt: ago(200),
   };
   return {
-    sharePct: 20, open: true,
+    sharePct: 20, bonusAmount: 20, bonusAfter: 1000, open: true,
     partners: [partner],
     workers: {
       w_yaw: { partnerId: partner.id, at: ago(180) }, w_selorm: { partnerId: partner.id, at: ago(150) },
       w_akosua: { partnerId: partner.id, at: ago(110) }, w_emmanuel: { partnerId: partner.id, at: ago(95) },
       w_nana: { partnerId: partner.id, at: ago(1) },
     },
-    earnings: [], payments: [],
+    earnings: [], bonuses: [], payments: [],
     applications: [
       { id: "pa_1", name: "Daniel Tetteh", email: "daniel@example.com", phone: "0245550191", businessName: "Tetteh Hardware Enterprise", registrationNo: "C0045550191", city: "Tema", area: "Ashaiman", workersKnown: 30, note: "Plumbers and masons buy from my shop every week. I can help them sign up at the counter.", status: "new", createdAt: ago(0.2) },
       { id: "pa_2", name: "Mavis Appiah", email: "mavis@example.com", phone: "0205550192", businessName: "Appiah Printing Press", registrationNo: "BN205550192", city: "Accra", area: "Dansoman", workersKnown: 12, status: "new", createdAt: ago(1.4) },
@@ -78,7 +80,7 @@ export function creditDemoPartner(code: string, workerId: string, phone: string)
   return partner.userId;
 }
 
-/** Adds a share for each payout sent since the last look, as the database trigger does when a payout is sent. */
+/** Adds the share, and any bonus, for each payout sent since the last look, as the database trigger does when a payout is sent. */
 function settle(db: Db) {
   const s = read();
   const first = !s.earnings.length && !s.payments.length;
@@ -91,17 +93,27 @@ function settle(db: Db) {
     if (!partner || at < link.at) continue;
     // Jobs paid while a partner is paused are noted at zero, so they are never picked up later.
     const amount = partner.status === "active" ? round2(job.payout.commission * partner.sharePct / 100) : 0;
-    s.earnings.push({ jobId: job.id, partnerId: partner.id, workerId: job.workerId, commission: job.payout.commission, sharePct: partner.sharePct, amount, at });
+    s.earnings.push({ jobId: job.id, partnerId: partner.id, workerId: job.workerId, commission: job.payout.commission, sharePct: partner.sharePct, amount, gross: job.payout.gross, at });
+    changed = true;
+  }
+  for (const [workerId, link] of Object.entries(s.workers)) {
+    const partner = s.partners.find((p) => p.id === link.partnerId);
+    if (!partner || partner.status !== "active" || partner.bonusAmount <= 0 || s.bonuses.some((b) => b.workerId === workerId)) continue;
+    let finished = 0;
+    const reached = s.earnings.filter((e) => e.workerId === workerId && e.amount > 0).sort((a, b) => a.at.localeCompare(b.at)).find((e) => (finished = round2(finished + e.gross)) >= partner.bonusAfter);
+    if (!reached) continue;
+    s.bonuses.push({ workerId, partnerId: partner.id, amount: partner.bonusAmount, after: partner.bonusAfter, at: reached.at });
     changed = true;
   }
   // The sample partner has been paid once already, for the older jobs.
   if (first && s.partners[0]?.id === "pm_ama") {
     const cutoff = new Date(Date.now() - 36 * DAY).toISOString();
     const old = s.earnings.filter((e) => e.at < cutoff && e.amount > 0);
+    const oldBonuses = s.bonuses.filter((b) => b.at < cutoff);
     if (old.length) {
       const p = s.partners[0];
-      s.payments.push({ id: "pp_1", partnerId: p.id, amount: round2(old.reduce((n, e) => n + e.amount, 0)), jobs: old.length, destination: destination(p.payout)!, reference: "MP261112.0914.B20417", at: new Date(Date.now() - 34 * DAY).toISOString() });
-      old.forEach((e) => { e.paymentId = "pp_1"; });
+      s.payments.push({ id: "pp_1", partnerId: p.id, amount: round2([...old, ...oldBonuses].reduce((n, e) => n + e.amount, 0)), jobs: old.length, bonuses: oldBonuses.length, destination: destination(p.payout)!, reference: "MP261112.0914.B20417", at: new Date(Date.now() - 34 * DAY).toISOString() });
+      [...old, ...oldBonuses].forEach((e) => { e.paymentId = "pp_1"; });
     }
   }
   if (changed) write();
@@ -110,11 +122,12 @@ function settle(db: Db) {
 
 const NETWORKS: Record<MomoNetwork, string> = { mtn: "MTN MoMo", telecel: "Telecel Cash", airteltigo: "AirtelTigo Money" };
 const destination = (p?: PartnerPayout) => (p ? `${NETWORKS[p.network]} ${p.number} (${p.name})` : undefined);
-const due = (s: DemoState, id: string) => round2(s.earnings.filter((e) => e.partnerId === id && !e.paymentId).reduce((n, e) => n + e.amount, 0));
+const unpaid = (rows: { partnerId: string; amount: number; paymentId?: string }[], id: string) => round2(rows.filter((e) => e.partnerId === id && !e.paymentId).reduce((n, e) => n + e.amount, 0));
+const due = (s: DemoState, id: string) => round2(unpaid(s.earnings, id) + unpaid(s.bonuses, id));
 const paid = (s: DemoState, id: string) => round2(s.payments.filter((p) => p.partnerId === id).reduce((n, p) => n + p.amount, 0));
 const fail = (message: string): never => { throw new Error(message); };
 
-export const demoProgramme = (db: Db) => ({ open: read().open, sharePct: read().sharePct, commissionPct: db.settings.commissionPct });
+export const demoProgramme = (db: Db) => ({ open: read().open, sharePct: read().sharePct, bonusAmount: read().bonusAmount, bonusAfter: read().bonusAfter, commissionPct: db.settings.commissionPct });
 
 export function demoApply(input: PartnerApplicationInput): { status: "received" | "already" } {
   const s = read();
@@ -133,16 +146,20 @@ export function demoApply(input: PartnerApplicationInput): { status: "received" 
 
 function hub(db: Db, s: DemoState, p: DemoPartner): PartnerHub {
   const own = s.earnings.filter((e) => e.partnerId === p.id && e.amount > 0).sort((a, b) => b.at.localeCompare(a.at));
+  const workerName = (id: string) => db.workers.find((w) => w.id === id)?.name ?? "A worker";
+  const paidAt = (paymentId?: string) => s.payments.find((y) => y.id === paymentId)?.at ?? null;
   return {
-    code: p.code, name: p.name, businessName: p.businessName, city: p.city, area: p.area, status: p.status, sharePct: p.sharePct, joinedAt: p.joinedAt,
+    code: p.code, name: p.name, businessName: p.businessName, city: p.city, area: p.area, status: p.status, sharePct: p.sharePct, bonusAmount: p.bonusAmount, bonusAfter: p.bonusAfter, joinedAt: p.joinedAt,
     payout: p.payout ?? null, due: due(s, p.id), paid: paid(s, p.id), waitlisted: 0,
     workers: Object.entries(s.workers).filter(([, link]) => link.partnerId === p.id).flatMap(([id, link]) => {
       const w = db.workers.find((item) => item.id === id);
       const mine = own.filter((e) => e.workerId === id);
-      return w ? [{ id, name: w.name, joinedAt: link.at, verification: w.verification, services: w.services, jobs: mine.length, earned: round2(mine.reduce((n, e) => n + e.amount, 0)) }] : [];
+      const bonus = s.bonuses.find((b) => b.workerId === id && b.partnerId === p.id)?.amount ?? 0;
+      return w ? [{ id, name: w.name, joinedAt: link.at, verification: w.verification, services: w.services, jobs: mine.length, finished: round2(mine.reduce((n, e) => n + e.gross, 0)), bonus, earned: round2(mine.reduce((n, e) => n + e.amount, bonus)) }] : [];
     }).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)),
-    earnings: own.map((e) => ({ worker: db.workers.find((w) => w.id === e.workerId)?.name ?? "A worker", commission: e.commission, sharePct: e.sharePct, amount: e.amount, at: e.at, paidAt: s.payments.find((y) => y.id === e.paymentId)?.at ?? null })),
-    payments: s.payments.filter((y) => y.partnerId === p.id).map(({ amount, jobs, destination: to, reference, at }) => ({ amount, jobs, destination: to, reference, at })).sort((a, b) => b.at.localeCompare(a.at)),
+    earnings: own.map((e) => ({ worker: workerName(e.workerId), commission: e.commission, sharePct: e.sharePct, amount: e.amount, at: e.at, paidAt: paidAt(e.paymentId) })),
+    bonuses: s.bonuses.filter((b) => b.partnerId === p.id).sort((a, b) => b.at.localeCompare(a.at)).map((b) => ({ worker: workerName(b.workerId), amount: b.amount, after: b.after, at: b.at, paidAt: paidAt(b.paymentId) })),
+    payments: s.payments.filter((y) => y.partnerId === p.id).map(({ amount, jobs, bonuses, destination: to, reference, at }) => ({ amount, jobs, bonuses, destination: to, reference, at })).sort((a, b) => b.at.localeCompare(a.at)),
   };
 }
 
@@ -173,28 +190,40 @@ export function demoPayout(db: Db, payout: PartnerPayout) {
 export function demoOverview(db: Db): PartnerOverview {
   const s = settle(db);
   return {
-    sharePct: s.sharePct, open: s.open,
+    sharePct: s.sharePct, bonusAmount: s.bonusAmount, bonusAfter: s.bonusAfter, commissionPct: db.settings.commissionPct, open: s.open,
     applications: structuredClone(s.applications).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     partners: s.partners.map((p) => {
       const ids = Object.entries(s.workers).filter(([, link]) => link.partnerId === p.id).map(([id]) => id);
       return {
-        id: p.id, code: p.code, name: p.name, email: p.email, phone: p.phone, businessName: p.businessName, city: p.city, area: p.area, status: p.status, sharePct: p.sharePct,
+        id: p.id, code: p.code, name: p.name, email: p.email, phone: p.phone, businessName: p.businessName, city: p.city, area: p.area, status: p.status, sharePct: p.sharePct, bonusAmount: p.bonusAmount, bonusAfter: p.bonusAfter,
         joinedAt: p.joinedAt, signedIn: Boolean(p.userId), destination: destination(p.payout) ?? null, workers: ids.length,
         verified: db.workers.filter((w) => ids.includes(w.id) && w.verification === "verified").length,
-        jobs: s.earnings.filter((e) => e.partnerId === p.id && e.amount > 0).length, due: due(s, p.id), paid: paid(s, p.id),
+        jobs: s.earnings.filter((e) => e.partnerId === p.id && e.amount > 0).length, due: due(s, p.id), bonusDue: unpaid(s.bonuses, p.id), paid: paid(s, p.id),
       };
     }).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)),
   };
+}
+
+type DemoTerms = { sharePct: number; bonusAmount: number; bonusAfter: number };
+/** New terms from the admin's form, checked as the database does: the bonus has to fit inside what Siesie keeps. */
+function terms(db: Db, input: Record<string, unknown>, now: DemoTerms): DemoTerms {
+  const pick = (key: keyof DemoTerms) => (input[key] === undefined ? now[key] : round2(Number(input[key])));
+  const next = { sharePct: pick("sharePct"), bonusAmount: pick("bonusAmount"), bonusAfter: pick("bonusAfter") };
+  if (!(next.sharePct > 0 && next.sharePct <= 50)) fail("Set a share above 0% and up to 50% of Siesie's commission.");
+  if (next.sharePct === now.sharePct && next.bonusAmount === now.bonusAmount && next.bonusAfter === now.bonusAfter) return next;
+  if (!(next.bonusAmount >= 0 && next.bonusAmount <= 500)) fail("Set a bonus between GH₵ 0 and GH₵ 500.");
+  if (!(next.bonusAfter >= 1 && next.bonusAfter <= 100000)) fail("Set the finished jobs a worker needs, between GH₵ 1 and GH₵ 100,000.");
+  const keeps = siesieKeeps(next.bonusAfter, db.settings.commissionPct, next.sharePct);
+  if (next.bonusAmount > keeps) fail(`Siesie keeps ${money(keeps)} from ${money(next.bonusAfter)} of jobs, so a ${money(next.bonusAmount)} bonus is too high. Lower the bonus, or ask for more finished jobs.`);
+  return next;
 }
 
 /** What an admin does. Same checks, same words as siesie_partner_admin. */
 export function demoAdmin(db: Db, action: "settings" | "approve" | "decline" | "update" | "pay", input: Record<string, unknown>) {
   if (db.session?.role !== "admin") fail("Admin access required.");
   const s = settle(db);
-  const share = input.sharePct === undefined ? undefined : round2(Number(input.sharePct));
-  if (share !== undefined && !(share > 0 && share <= 50)) fail("Set a share above 0% and up to 50% of Siesie's commission.");
   const at = new Date().toISOString();
-  if (action === "settings") { s.sharePct = share ?? s.sharePct; s.open = (input.open as boolean | undefined) ?? s.open; }
+  if (action === "settings") { Object.assign(s, terms(db, input, s)); s.open = (input.open as boolean | undefined) ?? s.open; }
   else if (action === "approve" || action === "decline") {
     const a = s.applications.find((x) => x.id === input.applicationId) ?? fail("That application no longer exists.");
     if (a.status !== "new") fail("This application has already been answered.");
@@ -206,11 +235,11 @@ export function demoAdmin(db: Db, action: "settings" | "approve" | "decline" | "
       let code: string;
       do code = `PM-${crypto.randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase()}`; while (s.partners.some((p) => p.code === code));
       Object.assign(a, { status: "approved", decidedAt: at });
-      s.partners.push({ id: `pm_${a.id}`, code, name: a.name, email: a.email, phone: a.phone, businessName: a.businessName, city: a.city, area: a.area, status: "active", sharePct: s.sharePct, joinedAt: at });
+      s.partners.push({ id: `pm_${a.id}`, code, name: a.name, email: a.email, phone: a.phone, businessName: a.businessName, city: a.city, area: a.area, status: "active", sharePct: s.sharePct, bonusAmount: s.bonusAmount, bonusAfter: s.bonusAfter, joinedAt: at });
     }
   } else {
     const p = s.partners.find((x) => x.id === input.partnerId) ?? fail("That partner no longer exists.");
-    if (action === "update") { p.sharePct = share ?? p.sharePct; p.status = (input.status as DemoPartner["status"] | undefined) ?? p.status; }
+    if (action === "update") { Object.assign(p, terms(db, input, p)); p.status = (input.status as DemoPartner["status"] | undefined) ?? p.status; }
     else {
       const to = destination(p.payout) ?? fail(`${p.businessName} has not added their mobile money details yet.`);
       const owed = due(s, p.id);
@@ -220,9 +249,10 @@ export function demoAdmin(db: Db, action: "settings" | "approve" | "decline" | "
       if (reference.length < 4) fail("Enter the transaction ID of the payment you sent.");
       if (s.payments.some((y) => y.reference.toLowerCase() === reference.toLowerCase())) fail("That transaction ID is already recorded for another payment.");
       const open = s.earnings.filter((e) => e.partnerId === p.id && !e.paymentId && e.amount > 0);
+      const openBonuses = s.bonuses.filter((b) => b.partnerId === p.id && !b.paymentId);
       const id = `pp_${Date.now()}`;
-      s.payments.push({ id, partnerId: p.id, amount: owed, jobs: open.length, destination: to, reference, at });
-      open.forEach((e) => { e.paymentId = id; });
+      s.payments.push({ id, partnerId: p.id, amount: owed, jobs: open.length, bonuses: openBonuses.length, destination: to, reference, at });
+      [...open, ...openBonuses].forEach((e) => { e.paymentId = id; });
     }
   }
   write();

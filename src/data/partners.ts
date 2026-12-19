@@ -8,12 +8,14 @@ import type { MomoNetwork, ServiceId, VerificationStatus } from "./types";
 
 /*
  * Partner Managers: local businesses that bring workers onto Siesie and earn a share of our
- * commission on those workers' jobs. The rules live in the database (migration 202612190001):
- * who may apply, who a worker counts for, what is earned and what has been paid. The browser
+ * commission on those workers' jobs. The rules live in the database (migrations 202612190001 and
+ * 202612190003): who may apply, who a worker counts for, what is earned and what has been paid. The browser
  * only asks and shows. The prototype keeps its own sample copy (partnerDemo.ts).
  */
 
-export interface PartnerProgramme { open: boolean; sharePct: number; commissionPct: number }
+/** Paid once for each worker, when their finished jobs reach `bonusAfter` (GH₵). An amount of 0 means no bonus. */
+export interface PartnerBonusTerms { bonusAmount: number; bonusAfter: number }
+export interface PartnerProgramme extends PartnerBonusTerms { open: boolean; sharePct: number; commissionPct: number }
 export interface PartnerApplicationInput {
   name: string; email: string; phone: string; businessName: string; registrationNo: string;
   city: "Accra" | "Tema" | "Kumasi" | "Elsewhere"; area: string; workersKnown: string; note: string;
@@ -24,22 +26,33 @@ export interface PartnerApplication {
   workersKnown?: number; note?: string; status: "new" | "approved" | "declined"; decisionNote?: string; createdAt: string; decidedAt?: string;
 }
 export interface PartnerPayout { network: MomoNetwork; number: string; name: string }
-export interface PartnerWorker { id: string; name: string; joinedAt: string; verification: VerificationStatus; services: ServiceId[]; jobs: number; earned: number }
-export interface PartnerHub {
+export interface PartnerWorker {
+  id: string; name: string; joinedAt: string; verification: VerificationStatus; services: ServiceId[]; jobs: number;
+  /** What customers paid for this worker's jobs so far: it counts towards the bonus. */
+  finished: number;
+  /** The one-time bonus earned for this worker, or 0. */
+  bonus: number;
+  /** Share and bonus together. */
+  earned: number;
+}
+export interface PartnerHub extends PartnerBonusTerms {
   code: string; name: string; businessName: string; city: string; area: string; status: "active" | "paused"; sharePct: number; joinedAt: string;
   payout: PartnerPayout | null; due: number; paid: number;
   /** Workers who joined the waitlist with this partner's link and have no account yet. */
   waitlisted: number;
   workers: PartnerWorker[];
   earnings: { worker: string; commission: number; sharePct: number; amount: number; at: string; paidAt: string | null }[];
-  payments: { amount: number; jobs: number; destination: string; reference: string; at: string }[];
+  bonuses: { worker: string; amount: number; after: number; at: string; paidAt: string | null }[];
+  payments: { amount: number; jobs: number; bonuses: number; destination: string; reference: string; at: string }[];
 }
 export interface MyPartner { partner: PartnerHub | null; application: { status: PartnerApplication["status"]; at: string } | null }
-export interface PartnerRow {
+export interface PartnerRow extends PartnerBonusTerms {
   id: string; code: string; name: string; email: string; phone: string; businessName: string; city: string; area: string; status: "active" | "paused"; sharePct: number; joinedAt: string;
-  signedIn: boolean; destination: string | null; workers: number; verified: number; jobs: number; due: number; paid: number;
+  signedIn: boolean; destination: string | null; workers: number; verified: number; jobs: number;
+  /** Everything unpaid. `bonusDue` is the part of it that is bonuses. */
+  due: number; bonusDue: number; paid: number;
 }
-export interface PartnerOverview { sharePct: number; open: boolean; applications: PartnerApplication[]; partners: PartnerRow[] }
+export interface PartnerOverview extends PartnerBonusTerms { sharePct: number; commissionPct: number; open: boolean; applications: PartnerApplication[]; partners: PartnerRow[] }
 
 // ── Applying ───────────────────────────────────────────────────────────────
 
@@ -65,10 +78,11 @@ async function admin(action: AdminAction, input: Record<string, unknown>) {
     await requireSupabase().functions.invoke("siesie-mail", { body: { action: "flush" } }).catch(() => null);
   }
 }
-export const savePartnerSettings = (sharePct: number, open: boolean) => admin("settings", { sharePct, open });
+export type PartnerTerms = PartnerBonusTerms & { sharePct: number };
+export const savePartnerSettings = (settings: PartnerTerms & { open: boolean }) => admin("settings", { ...settings });
 export const approvePartner = (applicationId: string) => admin("approve", { applicationId });
 export const declinePartner = (applicationId: string, reason: string) => admin("decline", { applicationId, reason });
-export const updatePartner = (partnerId: string, patch: { status?: "active" | "paused"; sharePct?: number }) => admin("update", { partnerId, ...patch });
+export const updatePartner = (partnerId: string, patch: Partial<PartnerTerms> & { status?: "active" | "paused" }) => admin("update", { partnerId, ...patch });
 export const payPartner = (partnerId: string, amount: number, reference: string) => admin("pay", { partnerId, amount, reference });
 
 /** Applications waiting for an admin, for the navigation. Live: the unread notices that announced them. */
@@ -79,8 +93,8 @@ export function usePartnerQueue() {
 }
 /** The database words every new-application notice this way (siesie_apply_partner). */
 export const isPartnerNotice = (text: string) => text.startsWith("Partner application from ");
-/** Notices for partners themselves: a worker joined with their link, or their share was sent. */
-export const isPartnerHubNotice = (text: string) => text.endsWith(" joined Siesie with your partner link.") || text.startsWith("Your Partner Manager share of ");
+/** Notices for partners themselves: a worker joined with their link, a bonus was earned, or their share was sent. */
+export const isPartnerHubNotice = (text: string) => text.endsWith(" joined Siesie with your partner link.") || text.startsWith("Your Partner Manager share of ") || /^You earned a GH₵ [\d,.]+ bonus: /.test(text);
 
 /** Loads once, again when the person returns to the tab, and whenever `reload` is called. */
 export function useRemote<T>(load: () => Promise<T>) {

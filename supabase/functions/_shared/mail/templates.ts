@@ -486,7 +486,7 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
         greeting: hi(r),
         body: [
           [`We've approved ${String(d.businessName ?? "your business")} as the Siesie Partner Manager for ${String(d.area ?? "your area")}. Your partner code is `, { b: code }, "."],
-          `You earn ${num(d.sharePct)}% of Siesie's commission each time a worker who joined with your link finishes a job and is paid. It comes out of our commission, never out of the worker's pay.`,
+          `You earn ${num(d.sharePct)}% of Siesie's commission each time a worker who joined with your link finishes a job and is paid.${num(d.bonusAmount) > 0 ? ` You also get a one-time bonus of ${money(d.bonusAmount)} for each of them who finishes ${money(d.bonusAfter)} of jobs.` : ""} It comes out of our commission, never out of the worker's pay.`,
           "Joining Siesie is free for workers. Please never charge anyone to register, verify or get jobs.",
           existing
             ? "Sign in with this email address to get your link and add the mobile money account we should pay."
@@ -513,14 +513,19 @@ export function compose(kind: string, d: Record<string, any>, r: Recipient, site
       };
     case "partner_paid": {
       const jobs = num(d.jobs);
+      const bonuses = num(d.bonuses);
+      const what = [
+        jobs > 0 ? `your share of ${jobs} finished ${jobs === 1 ? "job" : "jobs"} by the workers you brought to Siesie` : "",
+        bonuses > 0 ? `${bonuses} worker ${bonuses === 1 ? "bonus" : "bonuses"}` : "",
+      ].filter(Boolean).join(", plus ");
       return {
         subject: `${money(d.amount)} sent for your Partner Manager share`,
-        preheader: `Your share of ${jobs} finished ${jobs === 1 ? "job" : "jobs"} is on its way to ${String(d.destination ?? "your mobile money account")}.`,
+        preheader: `${money(d.amount)} is on its way to ${String(d.destination ?? "your mobile money account")}.`,
         category: "account",
         title: "Your share has been sent",
         greeting: hi(r),
         body: [
-          [`We sent `, { b: money(d.amount) }, ` to ${String(d.destination ?? "your mobile money account")}. It is your share of ${jobs} finished ${jobs === 1 ? "job" : "jobs"} by the workers you brought to Siesie.`],
+          [`We sent `, { b: money(d.amount) }, ` to ${String(d.destination ?? "your mobile money account")}. It is ${what}.`],
           ["Transaction ID: ", { b: String(d.reference ?? "") }],
         ],
         action: { label: "See your earnings", href: `${site}/partner/hub` },

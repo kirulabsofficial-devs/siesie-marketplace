@@ -9,7 +9,7 @@ import { signOut, useDb, useSessionState } from "../../data/store";
 import type { MomoNetwork, VerificationStatus } from "../../data/types";
 import { LIVE_BACKEND } from "../../data/runtime";
 import { cn } from "../../lib/cn";
-import { ago, date, money, plural } from "../../lib/format";
+import { ago, date, money, moneyShort, plural } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { generateQrSvg } from "../../lib/qr";
 import { normalizePhone } from "../../lib/validation";
@@ -146,6 +146,7 @@ function Workers({ hub }: { hub: Hub }) {
   return (
     <Tile flat className="p-5 sm:p-6">
       <h2 className="display-narrow text-xl">Your workers</h2>
+      {hub.bonusAmount > 0 && <p className="mt-1 text-ink-soft">You get a {moneyShort(hub.bonusAmount)} bonus for each worker, once, when they have finished {moneyShort(hub.bonusAfter)} of jobs.</p>}
       {!hub.workers.length ? <p className="mt-2 text-ink-soft">No one yet. The first worker who signs up with your link appears here.</p> : (
         <ul className="mt-3">
           {shown.map((w) => (
@@ -154,10 +155,11 @@ function Workers({ hub }: { hub: Hub }) {
                 <p className="truncate font-bold text-ink">{w.name}</p>
                 <p className="truncate text-sm text-ink-soft">{w.services.length ? w.services.map((s) => SERVICES[s]?.label ?? s).join(", ") : `Joined ${ago(w.joinedAt)}`}</p>
                 <p className={cn("text-sm font-bold", NEXT[w.verification].tone)}>{NEXT[w.verification].label}</p>
+                {w.finished > 0 && !w.bonus && hub.bonusAmount > 0 && <p className="text-sm text-ink-soft">{w.finished < hub.bonusAfter ? `${moneyShort(w.finished)} of ${moneyShort(hub.bonusAfter)} towards your bonus` : "Your bonus comes with their next job"}</p>}
               </div>
               <div className="shrink-0 text-right">
                 <p className="figure font-bold">{money(w.earned)}</p>
-                <p className="text-sm text-ink-soft">{w.jobs ? `from ${plural(w.jobs, "job")}` : "No jobs yet"}</p>
+                <p className="text-sm text-ink-soft">{w.jobs ? `${plural(w.jobs, "job")}${w.bonus ? " and bonus" : ""}` : "No jobs yet"}</p>
               </div>
             </li>
           ))}
@@ -170,6 +172,10 @@ function Workers({ hub }: { hub: Hub }) {
 
 function Earnings({ hub }: { hub: Hub }) {
   const [view, setView] = useState<"jobs" | "payments">("jobs");
+  const earned = [
+    ...hub.earnings.map((e) => ({ ...e, what: `${e.sharePct}% of ${money(e.commission)}` })),
+    ...hub.bonuses.map((b) => ({ ...b, what: `Bonus for ${moneyShort(b.after)} of finished jobs` })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   return (
     <Tile flat className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -180,16 +186,16 @@ function Earnings({ hub }: { hub: Hub }) {
         <ul className="mt-2">
           {hub.payments.map((p) => (
             <li key={p.reference} className="pm-row">
-              <div className="min-w-0"><p className="font-bold text-ink">{date(p.at, true)}</p><p className="text-sm text-ink-soft break-words">{plural(p.jobs, "job")} · {p.destination}</p><p className="text-sm text-ink-soft break-all">ID {p.reference}</p></div>
+              <div className="min-w-0"><p className="font-bold text-ink">{date(p.at, true)}</p><p className="text-sm text-ink-soft break-words">{[p.jobs && plural(p.jobs, "job"), p.bonuses && plural(p.bonuses, "bonus", "bonuses")].filter(Boolean).join(" and ")} · {p.destination}</p><p className="text-sm text-ink-soft break-all">ID {p.reference}</p></div>
               <p className="figure shrink-0 font-bold">{money(p.amount)}</p>
             </li>
           ))}
         </ul>
-      ) : !hub.earnings.length ? <p className="mt-2 text-ink-soft">When one of your workers finishes a job and is paid, your share appears here.</p> : (
+      ) : !earned.length ? <p className="mt-2 text-ink-soft">When one of your workers finishes a job and is paid, your share appears here.</p> : (
         <ul className="mt-2">
-          {hub.earnings.slice(0, 8).map((e, i) => (
+          {earned.slice(0, 8).map((e, i) => (
             <li key={`${e.at}-${i}`} className="pm-row">
-              <div className="min-w-0"><p className="truncate font-bold text-ink">{e.worker}</p><p className="text-sm text-ink-soft">{date(e.at)} · {e.sharePct}% of {money(e.commission)}</p></div>
+              <div className="min-w-0"><p className="truncate font-bold text-ink">{e.worker}</p><p className="text-sm text-ink-soft">{date(e.at)} · {e.what}</p></div>
               <div className="shrink-0 text-right"><p className="figure font-bold">{money(e.amount)}</p><p className="text-sm text-ink-soft">{e.paidAt ? "Paid" : "Due"}</p></div>
             </li>
           ))}

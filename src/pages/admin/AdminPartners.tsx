@@ -2,9 +2,10 @@ import { useState, type FormEvent } from "react";
 import { HandCoinsIcon, HandshakeIcon, HardHatIcon, TrayIcon } from "@phosphor-icons/react";
 import { Button, ChoiceChip, DefinitionRow, Dialog, EmptyState, Field, PageHeader, Tile } from "../../components/ui";
 import { useAction } from "../../components/Toast";
-import { approvePartner, declinePartner, partnerOverview, payPartner, savePartnerSettings, updatePartner, useRemote, type PartnerApplication, type PartnerOverview, type PartnerRow } from "../../data/partners";
-import { ago, date, money, phone as formatPhone } from "../../lib/format";
+import { approvePartner, declinePartner, partnerOverview, payPartner, savePartnerSettings, updatePartner, useRemote, type PartnerApplication, type PartnerBonusTerms, type PartnerOverview, type PartnerRow } from "../../data/partners";
+import { ago, commissionOn, date, money, moneyShort, phone as formatPhone, round2 } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
+import { siesieKeeps } from "../../lib/partnerBonus";
 import { Metrics } from "./shared";
 import "../../styles/partner.css";
 
@@ -22,7 +23,7 @@ export function AdminPartners() {
   const due = data.partners.reduce((n, p) => n + p.due, 0);
   return (
     <div>
-      <PageHeader title="Partner Managers" lead="Local businesses that bring workers onto Siesie and earn a share of our commission on those workers' jobs." />
+      <PageHeader title="Partner Managers" lead="Local businesses that bring workers onto Siesie and earn a share of our commission on those workers' jobs. Workers never pay for it." />
       <Metrics items={[
         { label: "New applications", value: String(waiting.length), tone: "brand", icon: <TrayIcon aria-hidden /> },
         { label: "Active partners", value: String(data.partners.filter((p) => p.status === "active").length), tone: "brand", icon: <HandshakeIcon aria-hidden /> },
@@ -34,7 +35,7 @@ export function AdminPartners() {
         <h2 id="pm-queue" className="display-narrow mb-3 text-xl">Applications to answer</h2>
         {!waiting.length
           ? <EmptyState title="No applications waiting." body={data.open ? "New ones appear here, and admins get a notice." : "Applications are closed. Open them below when you want more partners."} />
-          : <div className="grid gap-4 xl:grid-cols-2">{waiting.map((a) => <Application key={a.id} item={a} sharePct={data.sharePct} reload={reload} />)}</div>}
+          : <div className="grid gap-4 xl:grid-cols-2">{waiting.map((a) => <Application key={a.id} item={a} terms={data} reload={reload} />)}</div>}
       </section>
 
       <Partners data={data} reload={reload} />
@@ -57,7 +58,7 @@ export function AdminPartners() {
   );
 }
 
-function Application({ item, sharePct, reload }: { item: PartnerApplication; sharePct: number; reload: () => Promise<void> }) {
+function Application({ item, terms, reload }: { item: PartnerApplication; terms: PartnerOverview; reload: () => Promise<void> }) {
   const run = useAction();
   const [asking, setAsking] = useState<"approve" | "decline" | null>(null);
   const [reason, setReason] = useState("");
@@ -91,7 +92,7 @@ function Application({ item, sharePct, reload }: { item: PartnerApplication; sha
         <form onSubmit={answer} className="grid gap-4">
           {asking === "approve" ? (
             <>
-              <p>They start on {sharePct}% of our commission, and get their partner link by email and text. They can create a Siesie account even while Siesie is in waitlist mode.</p>
+              <p>They start on {terms.sharePct}% of our commission{terms.bonusAmount > 0 && <>, plus {moneyShort(terms.bonusAmount)} once for each worker who finishes {moneyShort(terms.bonusAfter)} of jobs</>}. Their partner link goes to them by email and text. They can create a Siesie account even while Siesie is in waitlist mode.</p>
               <p className="rounded-[var(--radius-tile)] bg-grout p-3 text-sm text-ink-mid">Before you approve: call them, check the business registration number, and confirm the office.</p>
             </>
           ) : (
@@ -136,7 +137,7 @@ function Partners({ data, reload }: { data: PartnerOverview; reload: () => Promi
       <Dialog open={!!open} onClose={() => setOpen(null)} title={open?.mode === "pay" ? "Record a payment" : open?.partner.businessName ?? ""}>
         {open && (open.mode === "pay"
           ? <Pay partner={open.partner} done={async () => { setOpen(null); await reload(); }} refresh={async () => { await reload(); setOpen(null); }} />
-          : <Edit partner={open.partner} done={async () => { setOpen(null); await reload(); }} />)}
+          : <Edit partner={open.partner} commissionPct={data.commissionPct} done={async () => { setOpen(null); await reload(); }} />)}
       </Dialog>
     </section>
   );
@@ -159,7 +160,7 @@ function Pay({ partner, done, refresh }: { partner: PartnerRow; done: () => Prom
       await (ok ? done() : reference && refresh());
     }}>
       <div>
-        <p className="mb-2">Send <strong className="figure">{money(partner.due)}</strong> to:</p>
+        <p className="mb-2">Send <strong className="figure">{money(partner.due)}</strong>{partner.bonusDue > 0 && <> ({money(round2(partner.due - partner.bonusDue))} share and {money(partner.bonusDue)} bonus)</>} to:</p>
         <p className="rounded-[var(--radius-tile)] bg-ochre-wash p-3 font-bold text-ochre-deep">{partner.destination}</p>
       </div>
       <p className="text-[0.9375rem] text-ink-soft">Check the name the network shows before you confirm the transfer. Record it only after the money has gone. This can't be undone.</p>
@@ -169,13 +170,42 @@ function Pay({ partner, done, refresh }: { partner: PartnerRow; done: () => Prom
   );
 }
 
-function Edit({ partner, done }: { partner: PartnerRow; done: () => Promise<void> }) {
+/** The one-time bonus, with what it leaves Siesie. The database refuses a bonus bigger than Siesie's part. */
+function useBonus(start: PartnerBonusTerms, commissionPct: number, share: string) {
+  const [amount, setAmount] = useState(String(start.bonusAmount));
+  const [after, setAfter] = useState(String(start.bonusAfter));
+  const value = { bonusAmount: Number(amount), bonusAfter: Number(after) };
+  const typed = amount.trim() !== "" && after.trim() !== "" && value.bonusAmount >= 0 && value.bonusAmount <= 500 && value.bonusAfter >= 1 && value.bonusAfter <= 100000;
+  const left = round2(siesieKeeps(value.bonusAfter, commissionPct, Number(share)) - value.bonusAmount);
+  const tooHigh = typed && value.bonusAmount > 0 && left < 0;
+  const changed = value.bonusAmount !== start.bonusAmount || value.bonusAfter !== start.bonusAfter;
+  const fields = (
+    <div className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+        <Field label="Bonus for each worker (GH₵)">{(p) => <input {...p} type="number" className="field figure" min="0" max="500" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+        <Field label="Once they finish jobs worth (GH₵)">{(p) => <input {...p} type="number" className="field figure" min="1" max="100000" step="any" value={after} onChange={(e) => setAfter(e.target.value)} />}</Field>
+      </div>
+      {!typed
+        ? <p className="text-sm font-bold text-kiln-deep" role="alert">Enter a bonus up to GH₵ 500, and the worth of jobs to finish first.</p>
+        : tooHigh
+          ? <p className="text-sm font-bold text-kiln-deep" role="alert">This bonus is more than we keep from {money(value.bonusAfter)} of jobs ({money(round2(left + value.bonusAmount))}). Lower it, or ask for more finished jobs.</p>
+          : <p className="text-sm text-ink-soft">{value.bonusAmount === 0
+              ? "0 means no bonus."
+              : <>Paid once for each worker, out of our {commissionPct}% commission. From {money(value.bonusAfter)} of jobs we take {money(commissionOn(value.bonusAfter, commissionPct).commission)} and keep {money(left)} after the share and the bonus, before Paystack's fees.</>}</p>}
+    </div>
+  );
+  return { value, changed, ok: typed && !tooHigh, fields };
+}
+
+function Edit({ partner, commissionPct, done }: { partner: PartnerRow; commissionPct: number; done: () => Promise<void> }) {
   const run = useAction();
   const [share, setShare] = useState(String(partner.sharePct));
   const [status, setStatus] = useState(partner.status);
-  const valid = share.trim() !== "" && Number(share) > 0 && Number(share) <= 50;
+  const bonus = useBonus(partner, commissionPct, share);
+  // Terms that aren't being changed never stop an admin from pausing a partner.
+  const valid = share.trim() !== "" && Number(share) > 0 && Number(share) <= 50 && (bonus.ok || (!bonus.changed && Number(share) === partner.sharePct));
   return (
-    <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (valid && await run(() => updatePartner(partner.id, { sharePct: Number(share), status }), `${partner.businessName} updated.`)) await done(); }}>
+    <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (valid && await run(() => updatePartner(partner.id, { sharePct: Number(share), ...bonus.value, status }), `${partner.businessName} updated.`)) await done(); }}>
       <dl className="divide-y divide-grout">
         <DefinitionRow term="Partner since">{date(partner.joinedAt, true)}</DefinitionRow>
         <DefinitionRow term="Email"><span className="break-all">{partner.email}</span></DefinitionRow>
@@ -183,6 +213,7 @@ function Edit({ partner, done }: { partner: PartnerRow; done: () => Promise<void
         <DefinitionRow term="Mobile money">{partner.destination ?? "Not added yet"}</DefinitionRow>
       </dl>
       <Field label="Share of our commission (%)" hint="Applies to jobs paid from now on. Earlier earnings don't change.">{(p) => <input {...p} type="number" className="field figure" min="0.5" max="50" step="0.5" value={share} onChange={(e) => setShare(e.target.value)} />}</Field>
+      {bonus.fields}
       <fieldset>
         <legend className="mb-2 text-sm font-bold">Status</legend>
         <div className="flex flex-wrap gap-2">
@@ -200,14 +231,17 @@ function Settings({ data, reload }: { data: PartnerOverview; reload: () => Promi
   const run = useAction();
   const [share, setShare] = useState(String(data.sharePct));
   const [open, setOpen] = useState(data.open);
-  const valid = share.trim() !== "" && Number(share) > 0 && Number(share) <= 50;
-  const dirty = Number(share) !== data.sharePct || open !== data.open;
+  const bonus = useBonus(data, data.commissionPct, share);
+  const newTerms = bonus.changed || Number(share) !== data.sharePct;
+  const valid = share.trim() !== "" && Number(share) > 0 && Number(share) <= 50 && (bonus.ok || !newTerms);
+  const dirty = newTerms || open !== data.open;
   return (
     <section className="mt-9" aria-labelledby="pm-settings">
       <h2 id="pm-settings" className="display-narrow mb-3 text-xl">Programme settings</h2>
       <Tile className="max-w-2xl p-5 sm:p-6">
-        <form className="grid gap-5" onSubmit={async (e) => { e.preventDefault(); if (valid && await run(() => savePartnerSettings(Number(share), open), "Programme settings saved.")) await reload(); }}>
-          <Field label="Starting share of our commission (%)" hint="Shown on the public page and given to each new partner. Partners you already have keep theirs.">{(p) => <input {...p} type="number" className="field figure sm:max-w-40" min="0.5" max="50" step="0.5" value={share} onChange={(e) => setShare(e.target.value)} />}</Field>
+        <form className="grid gap-5" onSubmit={async (e) => { e.preventDefault(); if (valid && await run(() => savePartnerSettings({ sharePct: Number(share), ...bonus.value, open }), "Programme settings saved.")) await reload(); }}>
+          <Field label="Starting share of our commission (%)" hint="The share and the bonus are shown on the public page and given to each new partner. Partners you already have keep theirs.">{(p) => <input {...p} type="number" className="field figure sm:max-w-40" min="0.5" max="50" step="0.5" value={share} onChange={(e) => setShare(e.target.value)} />}</Field>
+          {bonus.fields}
           <label className="flex min-h-11 cursor-pointer items-center gap-3 font-bold"><input type="checkbox" className="size-5 accent-brand-fill" checked={open} onChange={(e) => setOpen(e.target.checked)} />Accept new applications</label>
           <Button type="submit" className="self-start justify-self-start" disabled={!valid || !dirty}>Save settings</Button>
         </form>

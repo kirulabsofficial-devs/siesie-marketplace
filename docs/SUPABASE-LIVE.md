@@ -360,15 +360,17 @@ Added on 19 December 2026. Local businesses apply at `/partner`. An admin answer
 To switch it on, in this order:
 
 1. In the SQL editor run `supabase/migrations/202612190001_partner_managers.sql` once, after every earlier migration.
-2. `supabase functions deploy siesie-mail --no-verify-jwt`, so the approval, decline and payment emails can be sent.
-3. Redeploy the site. The pages need the new database functions, so do this last.
+2. Run `supabase/migrations/202612190003_partner_bonus.sql` once, after `202612190002`.
+3. `supabase functions deploy siesie-mail --no-verify-jwt`, so the approval, decline and payment emails can be sent.
+4. Redeploy the site. The pages need the new database functions, so do this last.
 
 How it works:
 
 - **The share.** 20% of Siesie's commission to start with. At a 5% commission that is GH₵ 10 on a GH₵ 1,000 job. Change it under Admin → Partner Managers → Programme settings. The public page shows the new figure at once. Partners who are already approved keep the share they were approved with, unless you edit that partner.
+- **The bonus.** A partner also gets GH₵ 20, once for each worker, when that worker has finished GH₵ 1,000 of jobs. Siesie pays it out of its commission: the worker still pays 5% and nothing more. At GH₵ 1,000 Siesie takes GH₵ 50, the share is GH₵ 10, the bonus is GH₵ 20 and GH₵ 20 is left, which about covers Paystack's fees (GH₵ 19.50 to take GH₵ 1,000, plus GH₵ 1 for each MoMo payout). So Siesie roughly breaks even on a worker's first GH₵ 1,000 and earns from the jobs after it. Both amounts are under Programme settings, and 0 switches the bonus off. A bonus higher than what Siesie keeps from that much work is refused, so inventing jobs to collect it can't pay. If you lower the commission later, check the bonus too. The page warns you when it no longer fits.
 - **Which workers count.** A worker who signs up with the link, or joins the waitlist with it and later creates an account with the same email address. They count for one partner only. The partner's own account, workers who have already had a job, and workers another pro referred do not count.
-- **When a share is earned.** When the worker's payout is marked as sent. If that transfer later fails, the unpaid share is removed again.
-- **Paying partners.** Siesie does not send this money automatically. Once a month, send each partner what is due by mobile money, then choose **Record payment** and enter the transaction ID. A payment can't be recorded twice or for a different amount.
+- **When a share is earned.** When the worker's payout is marked as sent. If that transfer later fails, the unpaid share is removed again, and so is an unpaid bonus if the worker drops below the amount.
+- **Paying partners.** Siesie does not send this money automatically. Once a month, send each partner what is due (share and bonuses together) by mobile money, then choose **Record payment** and enter the transaction ID. A payment can't be recorded twice or for a different amount.
 - **Pausing.** New sign-ups and new jobs stop counting. What is already due stays due.
 - **Waitlist mode.** The `/partner` page, applications and partner accounts all work. A partner's link leads to the waitlist form and the code is kept with that worker's place.
 - **Privacy.** Partners see their workers' names, services, ID-check status and job totals. They never see phone numbers, ID documents, customers or addresses. Applications hold a name, phone number, email address and business registration number, and only admins can read them. The privacy policy should say so.

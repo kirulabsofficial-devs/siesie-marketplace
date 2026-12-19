@@ -588,6 +588,7 @@ try {
   await bossPage.goto(base + '/partner');
   await bossPage.getByRole('heading', { level: 1, name: 'Become a Siesie Partner Manager' }).waitFor();
   await bossPage.getByText('You earn', { exact: true }).waitFor();
+  await bossPage.getByText('You also get a GH₵ 20 bonus for each worker you bring, once, when they have finished GH₵ 1,000 of jobs.').waitFor();
   await bossPage.screenshot({ path: 'test-results/live-partner-apply.png', fullPage: true });
   await bossPage.getByLabel('Your full name').fill('Kofi Antwi');
   await bossPage.getByLabel('Phone number').fill('+233 24 555 0101');
@@ -602,6 +603,15 @@ try {
   await adminPage.goto(base + '/admin/partners');
   await adminPage.getByRole('heading', { name: 'Antwi Paints' }).waitFor();
   await adminPage.screenshot({ path: 'test-results/live-partner-admin.png', fullPage: true });
+  // The bonus can't be set higher than what Siesie keeps from that much work.
+  const bonusField = adminPage.getByLabel('Bonus for each worker (GH₵)'), saveTerms = adminPage.getByRole('button', { name: 'Save settings', exact: true });
+  await bonusField.fill('100');
+  await adminPage.getByText('This bonus is more than we keep from').waitFor();
+  assert.ok(await saveTerms.isDisabled());
+  await bonusField.fill('18');
+  await saveTerms.click();
+  await adminPage.getByText('Programme settings saved.').waitFor();
+  assert.equal((await db.query('select bonus_amount::float8 as n from public.siesie_partner_settings')).rows[0].n, 18);
   await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
   await adminPage.getByRole('dialog').getByRole('button', { name: 'Approve partner', exact: true }).click();
   await adminPage.getByText('No applications waiting.').waitFor();
@@ -609,6 +619,7 @@ try {
   const { id: partnerId, code: partnerCode } = await partnerRow();
   assert.match(partnerCode, /^PM-[A-Z0-9]{6}$/);
   const approval = (await db.query("select kind,data from public.siesie_emails where kind='partner_approved' and recipient_email='kofi@example.test'")).rows[0];
+  assert.match(JSON.stringify(compose(approval.kind, approval.data, { name: 'Kofi Antwi' }, base)), /one-time bonus of GH₵ 18\.00 for each of them who finishes GH₵ 1,000\.00 of jobs/);
   lastPage = bossPage;
   await bossPage.goto(compose(approval.kind, approval.data, { name: 'Kofi Antwi' }, base).action.href);
   await bossPage.getByRole('heading', { name: 'Create your partner account' }).waitFor();
@@ -679,6 +690,7 @@ try {
   await bossPage.goto(base + '/partner/hub');
   await bossPage.getByText('Ekow Addo', { exact: true }).waitFor();
   await bossPage.getByText('Needs to finish the ID check').waitFor();
+  await bossPage.getByText('You get a GH₵ 18 bonus for each worker, once, when they have finished GH₵ 1,000 of jobs.').waitFor();
   assert.equal(await bossPage.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'No sideways scroll on a phone');
   await bossPage.screenshot({ path: 'test-results/live-partner-hub.png', fullPage: true });
   console.log("PASS Partner Managers in live mode: a worker who signs up through the link appears on the partner's page");

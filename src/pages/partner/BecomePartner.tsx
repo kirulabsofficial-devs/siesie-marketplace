@@ -5,7 +5,7 @@ import { AREAS, BRAND } from "../../config";
 import { Button, Field, LinkButton } from "../../components/ui";
 import { applyAsPartner, partnerProgramme, useRemote, type PartnerApplicationInput, type PartnerProgramme } from "../../data/partners";
 import { SERVICE_PHOTOS } from "../../data/serviceData";
-import { commissionOn, firstName, money, phone as formatPhone, round2 } from "../../lib/format";
+import { commissionOn, firstName, money, moneyShort, phone as formatPhone, round2 } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { normalizePhone } from "../../lib/validation";
 import "../../styles/partner.css";
@@ -20,12 +20,13 @@ export function BecomePartner() {
   useTitle("Become a Siesie Partner Manager");
   const { data, error } = useRemote(partnerProgramme);
   const share = data ? percent(data.sharePct) : "a share";
+  const bonus = data && data.bonusAmount > 0 ? { amount: moneyShort(data.bonusAmount), after: moneyShort(data.bonusAfter) } : null;
   return (
     <div className="pm-page">
       <section className="pm-wrap pm-hero" aria-labelledby="pm-title">
         <div className="self-center">
           <h1 id="pm-title">Become a Siesie Partner Manager</h1>
-          <p className="pm-lede">Bring the skilled workers you know onto Siesie. Help them sign up, and earn {share} of our commission every time one of them finishes a job.</p>
+          <p className="pm-lede">Bring the skilled workers you know onto Siesie and help them sign up. You earn {share} of our commission every time one of them finishes a job{bonus && <>, plus {bonus.amount} once each worker has finished {bonus.after} of jobs</>}.</p>
           <div className="pm-actions">
             <a href="#apply" className="header-cta !min-h-[52px] !px-6 !text-base">Apply now <ArrowRightIcon size={18} aria-hidden /></a>
             <Link to="/partner/hub" className="pm-link text-[15px]">Already a partner? Open your page</Link>
@@ -56,7 +57,8 @@ export function BecomePartner() {
           <ul className="pm-list">
             <Item>You earn {data ? <>{share} of Siesie's commission</> : "a share of Siesie's commission"} on each job finished and paid out to a worker who joined with your link.</Item>
             <Item>It keeps going for as long as you are an active partner, not only on a worker's first job.</Item>
-            <Item>Your share comes out of our commission. The worker's pay is the same with or without you.</Item>
+            {bonus && <Item>You also get a {bonus.amount} bonus for each worker you bring, once, when they have finished {bonus.after} of jobs.</Item>}
+            <Item>{bonus ? "Your share and your bonuses come" : "Your share comes"} out of our commission. The worker's pay is the same with or without you.</Item>
             <Item>We add it up and send it to your mobile money every month. You can follow every cedi on your partner page.</Item>
           </ul>
         </section>

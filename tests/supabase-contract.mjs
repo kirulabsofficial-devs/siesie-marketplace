@@ -830,7 +830,7 @@ try {
   const partner = async (who, name = 'me', input = {}) => (await as(who, 'select public.siesie_partner($1,$2::jsonb) as r', [name, JSON.stringify(input)]))[0].r;
   const partnerAdmin = async (who, name, input = {}) => (await as(who, 'select public.siesie_partner_admin($1,$2::jsonb) as r', [name, JSON.stringify(input)]))[0].r;
   const form = { name: 'Nana Yeboah', email: 'Nana@Example.com', phone: '+233 24 777 0001', businessName: 'Yeboah <b>Hardware</b>', registrationNo: 'c00 1234 5678', city: 'Tema', area: 'Community 1', workersKnown: '25', note: 'I supply tilers and plumbers.', hasOffice: true, hasSmartphone: true, freeForWorkers: true, clientId: 'pm-1' };
-  assert.deepEqual(await programme(), { open: true, sharePct: 20, commissionPct: (await snapshot('admin')).settings.commissionPct });
+  assert.deepEqual(await programme(), { open: true, sharePct: 20, bonusAmount: 20, bonusAfter: 1000, commissionPct: (await snapshot('admin')).settings.commissionPct });
   await platform('admin', 'set_mode', { mode: 'waitlist' });
   for (const [change, message, ip] of [
     [{ email: 'bad' }, /valid email/], [{ phone: '123' }, /Ghana phone/], [{ registrationNo: 'abcdefgh' }, /TIN/], [{ city: 'Lagos' }, /where your business/], [{ area: '' }, /area or district/],
@@ -841,7 +841,7 @@ try {
   assert.deepEqual(await apply({ ...form, clientId: 'pm-2', email: 'other@example.com' }, '10.9.2.3'), { status: 'already' }, 'Same phone');
   assert.deepEqual(await apply({ ...form, clientId: 'pm-3', name: 'Second Person', email: 'second@example.com', phone: '0247770002' }, '10.9.2.4'), { status: 'received' });
   await assert.rejects(apply({ ...form, clientId: 'pm-4', email: 'third@example.com', phone: '0247770003' }, '10.9.2.4'), /One moment/, 'Applications are throttled by address');
-  for (const table of ['settings', 'applications', 'payments', 'earnings']) await assert.rejects(as('admin', `select * from public.siesie_partner_${table}`), /permission denied/);
+  for (const table of ['settings', 'applications', 'payments', 'earnings', 'bonuses']) await assert.rejects(as('admin', `select * from public.siesie_partner_${table}`), /permission denied/);
   await assert.rejects(as('customer', 'select * from public.siesie_partners'), /permission denied/);
   await assert.rejects(partnerAdmin('customer', 'overview'), /Admin access/);
   await assert.rejects(as(null, "select public.siesie_partner_admin('overview')"), /permission denied/);
@@ -856,6 +856,8 @@ try {
   await partnerAdmin('admin', 'decline', { applicationId: second.id, reason: 'We already have a partner in Community 1.' });
   await assert.rejects(partnerAdmin('admin', 'approve', { applicationId: second.id }), /already been answered/);
   assert.deepEqual(await apply({ ...form, clientId: 'pm-5', name: 'Second Person', email: 'second@example.com', phone: '0247770002' }, '10.9.2.5'), { status: 'received' }, 'A declined applicant can apply again');
+  // The bonus is off for this partner to begin with, so the share can be checked on its own.
+  await partnerAdmin('admin', 'settings', { sharePct: 20, bonusAmount: 0 });
   const { code: pmCode, partnerId } = await partnerAdmin('admin', 'approve', { applicationId: nana.id });
   assert.match(pmCode, /^PM-[A-Z0-9]{6}$/);
   await assert.rejects(partnerAdmin('admin', 'approve', { applicationId: nana.id }), /already been answered/);
@@ -900,8 +902,8 @@ try {
   assert.equal(JSON.stringify((await snapshot('ekow')).workers).includes(pmCode), false);
 
   // Earning: 20% of the commission when the payout is sent; undone if the transfer fails; counted once.
-  const paidJob = async (id, worker, commission) => {
-    await db.query("insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,'closed',$4)", [id, ids.customer, ids[worker], JSON.stringify({ title: 'Partner job', payment: { reference: `pay-${id}`, amount: 1000 }, payout: { gross: 1000, commission, net: Math.round((1000 - commission) * 100) / 100, status: 'queued' } })]);
+  const paidJob = async (id, worker, commission, gross = 1000) => {
+    await db.query("insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,'closed',$4)", [id, ids.customer, ids[worker], JSON.stringify({ title: 'Partner job', payment: { reference: `pay-${id}`, amount: gross }, payout: { gross, commission, net: Math.round((gross - commission) * 100) / 100, status: 'queued' } })]);
     const set = (status) => db.query("update public.siesie_jobs set data=jsonb_set(data,'{payout,status}',to_jsonb($2::text)) where id=$1", [id, status]);
     await set('sent');
     return set;
@@ -945,6 +947,65 @@ try {
   const auditTrail = (await platform('admin', 'overview')).audit.map((a) => a.action);
   for (const step of ['partner_approve', 'partner_decline', 'partner_settings', 'partner_update', 'partner_pay']) assert.ok(auditTrail.includes(step), `${step} is audited`);
   pass('Partner Managers: anyone applies, only admins decide, new workers are credited once and privately, the share follows the commission on sent payouts, and payments are exact, unique and audited');
+
+  // The one-time bonus: paid by Siesie out of its commission, once for each worker, when their finished jobs reach the amount.
+  // Checked at GH₵ 600 here, so the amount an admin sets is what counts, not the starting GH₵ 1,000.
+  const me = async () => (await partner('nana')).partner;
+  const workerRow = async (name) => (await me()).workers.find((w) => w.name === name);
+  assert.deepEqual([(await me()).bonusAmount, (await me()).bonuses], [0, []], 'No bonus while it is off');
+  await db.query('update public.siesie_settings set commission_pct=5');
+  await assert.rejects(partnerAdmin('admin', 'settings', { sharePct: 20, bonusAmount: 25, bonusAfter: 600 }), /Siesie keeps GH₵ 24.00 from GH₵ 600.00 of jobs, so a GH₵ 25.00 bonus is too high/);
+  await assert.rejects(partnerAdmin('admin', 'settings', { sharePct: 50, bonusAmount: 20, bonusAfter: 600 }), /too high/, 'A bigger share leaves less for the bonus');
+  await assert.rejects(partnerAdmin('admin', 'settings', { sharePct: 20, bonusAmount: -1 }), /Set a bonus/);
+  await assert.rejects(partnerAdmin('admin', 'settings', { sharePct: 20, bonusAmount: 5, bonusAfter: 0 }), /finished jobs a worker needs/);
+  await partnerAdmin('admin', 'settings', { sharePct: 20, bonusAmount: 24, bonusAfter: 600 });
+  assert.equal((await me()).bonusAmount, 0, 'New settings leave existing partners alone');
+  await partnerAdmin('admin', 'update', { partnerId, sharePct: 20, bonusAmount: 20, bonusAfter: 600 });
+  const dueBefore = (await me()).due;
+
+  ids.adwoa = '60000000-0000-4000-8000-000000000005';
+  await signUp('adwoa', 'adwoa@example.com', { name: 'Adwoa Sarpong', role: 'worker', phone: '0249200005', referralCode: pmCode });
+  await paidJob('SS-BONUS-1', 'adwoa', 17.5, 350);
+  assert.deepEqual([(await workerRow('Adwoa Sarpong')).finished, (await workerRow('Adwoa Sarpong')).bonus, (await me()).due], [350, 0, dueBefore + 3.5], 'Only the share before GH₵ 600');
+  const second250 = await paidJob('SS-BONUS-2', 'adwoa', 12.5, 250);
+  hub = await me();
+  assert.deepEqual([(await workerRow('Adwoa Sarpong')).bonus, (await workerRow('Adwoa Sarpong')).earned, hub.due], [20, 26, dueBefore + 26], 'GH₵ 6 share and GH₵ 20 bonus at GH₵ 600');
+  assert.deepEqual(hub.bonuses.map((b) => [b.worker, b.amount, b.after, b.paidAt]), [['Adwoa Sarpong', 20, 600, null]]);
+  assert.deepEqual((await db.query("select (data#>>'{payout,net}')::float8 as net from public.siesie_jobs where id like 'SS-BONUS-%' order by id")).rows.map((r) => r.net), [332.5, 237.5], "The worker is paid 95% of every job, bonus or not");
+  assert.ok((await snapshot('nana')).notices.some((n) => n.text === 'You earned a GH₵ 20.00 bonus: Adwoa has finished GH₵ 600.00 of jobs.'));
+  await second250('failed');
+  assert.deepEqual([(await workerRow('Adwoa Sarpong')).bonus, (await me()).due], [0, dueBefore + 3.5], 'A failed transfer takes the bonus back');
+  await second250('sent'); await paidJob('SS-BONUS-3', 'adwoa', 50, 1000);
+  assert.deepEqual([(await me()).bonuses.length, (await me()).due], [1, dueBefore + 36], 'One bonus for a worker, however much they earn');
+  await second250('failed');
+  assert.equal((await workerRow('Adwoa Sarpong')).bonus, 20, 'It stays while the other jobs are enough');
+  await second250('sent');
+
+  // Jobs finished before the bonus was switched on count, and nothing is earned while a partner is paused.
+  await partnerAdmin('admin', 'update', { partnerId, status: 'paused' });
+  await paidJob('SS-BONUS-4', 'yaw', 5, 100);
+  assert.equal((await me()).bonuses.length, 1);
+  await partnerAdmin('admin', 'update', { partnerId, status: 'active' });
+  await paidJob('SS-BONUS-5', 'yaw', 5, 100);
+  assert.deepEqual((await me()).bonuses.map((b) => b.worker).sort(), ['Adwoa Sarpong', 'Yaw Darko']);
+
+  // Paid together with the share, in one transfer, once.
+  const bonusRow = (await partnerAdmin('admin', 'overview')).partners.find((p) => p.id === partnerId);
+  assert.deepEqual([bonusRow.due, bonusRow.bonusDue, bonusRow.bonusAfter], [dueBefore + 57, 40, 600]);
+  await partnerAdmin('admin', 'pay', { partnerId, amount: bonusRow.due, reference: 'MP240009' });
+  hub = await me();
+  assert.deepEqual([hub.due, hub.payments[0].amount, hub.payments[0].jobs, hub.payments[0].bonuses, hub.bonuses.every((b) => b.paidAt)], [0, dueBefore + 57, 5, 2, true]);
+  assert.equal((await db.query("select data from public.siesie_emails where kind='partner_paid' order by created_at desc limit 1")).rows[0].data.bonuses, 2);
+  await second250('failed'); await second250('sent');
+  assert.deepEqual([(await me()).due, (await me()).bonuses.length], [0, 2], 'A paid bonus is never paid twice');
+
+  // If Siesie's commission is cut, the old terms can stay or be paused, but new ones must fit.
+  await db.query('update public.siesie_settings set commission_pct=3');
+  await assert.rejects(partnerAdmin('admin', 'update', { partnerId, sharePct: 25 }), /too high/);
+  await partnerAdmin('admin', 'update', { partnerId, sharePct: 20, bonusAmount: 20, bonusAfter: 600, status: 'paused' });
+  await partnerAdmin('admin', 'update', { partnerId, status: 'active', bonusAmount: 0 });
+  await db.query('update public.siesie_settings set commission_pct=5');
+  pass("The partner bonus: earned once at the finished total, taken back if a payout fails, paid with the share, and always inside Siesie's commission while the worker's pay stays the same");
   }
 
   console.log(`Completed ${checks} Supabase contract groups.`);

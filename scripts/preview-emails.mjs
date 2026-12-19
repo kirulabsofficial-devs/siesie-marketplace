@@ -31,9 +31,9 @@ const samples = {
   payment_unapplied: [{ jobId: job.jobId, title: job.title, amount: 1850, reference: 'sie_91c0aa7e0f3b4b6d9b1e2c3d4e5f6a7b' }, 'Ama Owusu'],
   verification_approved: [{ name: 'Kwame Mensah' }, 'Kwame Mensah'],
   verification_rejected: [{ name: 'Kwame Mensah', note: 'The photo of your Ghana Card is blurry, so we can\'t read the number. Please take it again in good light.' }, 'Kwame Mensah'],
-  partner_approved: [{ name: 'Kofi Antwi', businessName: 'Antwi Paints', area: 'Madina', code: 'PM-7KQ2XM', sharePct: 20, email: 'kofi@example.com' }, 'Kofi Antwi'],
+  partner_approved: [{ name: 'Kofi Antwi', businessName: 'Antwi Paints', area: 'Madina', code: 'PM-7KQ2XM', sharePct: 20, bonusAmount: 20, bonusAfter: 1000, email: 'kofi@example.com' }, 'Kofi Antwi'],
   partner_declined: [{ name: 'Kofi Antwi', businessName: 'Antwi Paints', reason: 'We already have a Partner Manager in Madina. We will keep your details for nearby areas.' }, 'Kofi Antwi'],
-  partner_paid: [{ name: 'Kofi Antwi', amount: 86.4, jobs: 7, destination: 'MTN MoMo 0245550101 (Kofi Antwi)', reference: 'MP261215.1005.C00012' }, 'Kofi Antwi'],
+  partner_paid: [{ name: 'Kofi Antwi', amount: 86.4, jobs: 7, bonuses: 2, destination: 'MTN MoMo 0245550101 (Kofi Antwi)', reference: 'MP261215.1005.C00012' }, 'Kofi Antwi'],
 };
 
 const outDir = new URL('../test-results/email-previews/', import.meta.url);
