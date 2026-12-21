@@ -71,6 +71,9 @@ export type AccountErrors = Partial<Record<keyof AccountFields, string>>;
 export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
+/** Photos of past work on a worker's profile. The database holds the same limit (202612210001_portfolio_photos.sql). */
+export const MAX_PORTFOLIO_PHOTOS = 5;
+
 /** One message per field, worded so the person knows what to type. The database checks the same rules. */
 export function validateAccount(a: AccountFields, { emailRequired = false } = {}): AccountErrors {
   const errors: AccountErrors = {};

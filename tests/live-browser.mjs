@@ -97,6 +97,7 @@ const rpc = async (id, name, body) => {
     siesie_apply_partner: ['select public.siesie_apply_partner($1::jsonb) as result', [JSON.stringify(body.input)]],
     siesie_partner: ['select public.siesie_partner($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
     siesie_partner_admin: ['select public.siesie_partner_admin($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
+    siesie_remove_portfolio_photo: ['select public.siesie_remove_portfolio_photo($1) as result', [body.photo_id]],
     siesie_check_signup: ['select public.siesie_check_signup($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name], `Unexpected RPC: ${name}`);
@@ -155,7 +156,12 @@ async function context() {
         const seen = await as(id, 'select 1 from storage.objects where bucket_id=$1 and name=$2', [bucket, name]);
         return seen.length ? respond({ signedURL: '/object/sign/' + bucket + '/' + name + '?token=test' }) : respond({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400);
       }
-      if (req.method() === 'GET' && url.pathname.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: samplePhoto });
+      if (req.method() === 'DELETE' && url.pathname.startsWith('/storage/v1/object/')) {
+        const bucket = url.pathname.split('/').at(-1), gone = [];
+        for (const name of body.prefixes) for (const row of await as(id, 'delete from storage.objects where bucket_id=$1 and name=$2 returning name', [bucket, name])) { files.delete(bucket + '/' + row.name); gone.push(row); }
+        return respond(gone);
+      }
+      if (req.method() === 'GET' && (url.pathname.startsWith('/storage/v1/object/sign/') || files.has(decodeURIComponent(url.pathname).replace('/storage/v1/object/public/', '')))) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: samplePhoto });
       if (url.pathname.startsWith('/rest/v1/rpc/')) return respond(await rpc(id, url.pathname.split('/').at(-1), body));
       if (url.pathname === '/functions/v1/paystack-checkout') {
         if (!users.has(id)) return respond({ error: 'Log in to pay.' }, 401);
@@ -821,6 +827,42 @@ try {
   assert.equal(await verification(), 'verified');
   assert.ok((await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Once approved, customers can find the worker');
   console.log("PASS Persona's simulated check: a new worker signs up, waits for review on return, and goes live only when an admin approves");
+  // Photos of past work: saved as they're chosen, 5 at most, and removable with their files.
+  lastPage = newProPage;
+  const shots = (n) => Array.from({ length: n }, (_, i) => ({ name: `IMG_000${i}.png`, mimeType: 'image/png', buffer: samplePhoto }));
+  const savedWork = async () => (await db.query("select data->'portfolio' p from public.siesie_workers where id=$1", [pro])).rows[0].p;
+  const workFiles = () => [...files.keys()].filter(f => f.startsWith(`siesie-portfolio/${pro}/portfolio/`));
+  await newProPage.goto(base + '/work/profile');
+  const work = newProPage.getByRole('region', { name: 'Photos of your work' });
+  await work.getByText('0 of 5').waitFor();
+  failUploads = 1;
+  await work.locator('input[type="file"]').setInputFiles(shots(1));
+  await work.getByRole('alert').filter({ hasText: 'The connection dropped.' }).waitFor();
+  assert.equal((await savedWork())?.length ?? 0, 0);
+  await work.locator('input[type="file"]').setInputFiles(shots(2));
+  await work.getByText('2 of 5').waitFor();
+  await work.getByText('Add photos', { exact: true }).waitFor();
+  await work.locator('input[type="file"]').setInputFiles(shots(4));
+  await work.getByText("That's all 5. Remove one to add another.").waitFor();
+  await work.getByText('we added 3 of the 4 you chose').waitFor();
+  assert.equal(await work.locator('input[type="file"]').count(), 0, 'No way to pick a sixth');
+  assert.deepEqual((await savedWork()).map(p => p.caption), ['', '', '', '', ''], 'File names are not shown to customers');
+  assert.equal(workFiles().length, 5);
+  await work.scrollIntoViewIfNeeded(); await newProPage.screenshot({ path: 'test-results/portfolio-full.png' });
+  const second = (await savedWork())[1];
+  await work.getByRole('button', { name: 'Remove photo 2', exact: true }).click();
+  await newProPage.getByRole('dialog').getByRole('button', { name: 'Keep it' }).click();
+  await work.getByRole('button', { name: 'Remove photo 2', exact: true }).click();
+  await newProPage.screenshot({ path: 'test-results/portfolio-remove.png' });
+  await newProPage.getByRole('dialog').getByRole('button', { name: 'Remove photo', exact: true }).click();
+  await work.getByText('4 of 5').waitFor();
+  assert.ok(!(await savedWork()).some(p => p.id === second.id) && !workFiles().includes(second.src.replace('storage://', '')), 'The photo and its file are both gone');
+  await newProPage.goto(base + '/workers/' + pro);
+  await newProPage.getByText('4 photos', { exact: true }).waitFor();
+  await newProPage.getByRole('button', { name: 'Open photo 1 of 4' }).click();
+  await newProPage.getByRole('dialog', { name: /photo 1 of 4/ }).waitFor();
+  await newProPage.screenshot({ path: 'test-results/portfolio-public.png' });
+  console.log('PASS Workers add up to 5 photos of their work and remove them, files included; customers see them on the public profile');
   assert.deepEqual(errors, []);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch (error) { console.error(error); if (lastPage) { await lastPage.screenshot({ path: 'test-results/live-failure.png' }).catch(() => { }); console.error('Page at failure: ' + lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e => '(could not read the page: ' + e.message + ')')); } process.exitCode = 1; }

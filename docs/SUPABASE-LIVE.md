@@ -332,6 +332,13 @@ Each new sign-up is also emailed to support@siesie.app through **FormSubmit** (`
 - `siesie_update_profile` accepts a photo only if it is the person's own upload in the right bucket; workers can change only their photo there.
 - Chat shows the photos in the conversation list, the thread header and the new-message picker; anyone without one shows initials.
 
+**Photos of past work** (`202612210001_portfolio_photos`). Workers add up to 5 on Your profile (`src/components/PortfolioEditor.tsx`). Each saves as soon as it's chosen and shows on their public profile straight away, newest first; the first is also the cover on their profile and card. Nobody reviews them before they appear.
+
+- The browser re-draws each photo as a JPEG, which drops EXIF data such as location, and the file name is not kept.
+- Files live in the public bucket (`<id>/portfolio/`). A trigger on `siesie_workers` holds the limit of 5 however a photo is added. A worker who already had more keeps them, and can add again once under the limit.
+- `siesie_remove_portfolio_photo` takes a photo off the caller's own profile, and the storage rules let them delete that file.
+- To change the limit, change both the trigger and `MAX_PORTFOLIO_PHOTOS` in `src/lib/validation.ts`.
+
 **Sign-in security.** Signing in, signing up and password resets go from the browser straight to Supabase Auth, so the guards that stop a determined script are Supabase Auth settings, not app code:
 
 | Setting | Value | Where |

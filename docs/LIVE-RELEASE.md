@@ -1,5 +1,12 @@
 # Live release status
 
+## Photos of past work, up to 5: 21 December 2026
+
+- **What it is:** workers add and remove up to 5 photos of their work on Your profile. See section 13 of `SUPABASE-LIVE.md`.
+- **Database:** `202612210001_portfolio_photos` applied in one transaction, after a read-only check (none of the new objects existed, and no worker had photos yet) and a rolled-back run on production.
+- **Verified afterwards:** both new functions match the repository, signed-out callers can't remove photos, and accounts, jobs, worker records and the live mode are unchanged.
+- **Frontend:** goes live with the push to `main`.
+
 ## Partner sign-up in steps, no certificate needed, "worker" everywhere: 19 December 2026
 
 - **Partner sign-up:** `/partner/apply` asks one question per screen. A business certificate is optional, and applicants can be verified on WhatsApp. See section 14 of `SUPABASE-LIVE.md`.

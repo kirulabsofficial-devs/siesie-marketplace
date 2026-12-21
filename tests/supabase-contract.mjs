@@ -355,6 +355,38 @@ try {
   assert.equal((await db.query("select count(*)::int as n from storage.objects where name=$1", [proPath])).rows[0].n, 0, 'Workers can delete their old photo');
   pass('Customers edit their own name, phone, area and photo, seen only by them, their workers and admins; workers set their own public photo; each photo must be the person\'s own upload');
 
+  // Photos of past work: 5 at most however they are added, removed only by the worker they belong to, files included.
+  const workPhoto = (n, who = 'worker') => ({ id: `ph_${n}`, caption: '', src: `storage://siesie-portfolio/${ids[who]}/portfolio/${n}.jpeg` });
+  const portfolio = async (who) => (await snapshot(who)).workers.find((w) => w.id === ids.worker).portfolio.map((p) => p.id);
+  const removeWork = (who, id) => as(who, 'select public.siesie_remove_portfolio_photo($1)', [id]);
+  await assert.rejects(action('worker', 'portfolio', { workerId: ids.worker, photo: workPhoto(1) }), /Upload your photos/, 'Only a file they uploaded');
+  for (let n = 1; n <= 6; n++) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-portfolio',$1)", [`${ids.worker}/portfolio/${n}.jpeg`]);
+  for (let n = 1; n <= 5; n++) await action('worker', 'portfolio', { workerId: ids.worker, photo: workPhoto(n) });
+  await assert.rejects(action('worker', 'portfolio', { workerId: ids.worker, photo: workPhoto(6) }), /up to 5 photos/);
+  assert.deepEqual(await portfolio(null), ['ph_5', 'ph_4', 'ph_3', 'ph_2', 'ph_1'], 'Visitors see all five, newest first');
+  await removeWork('otherWorker', 'ph_3'); await removeWork('customer', 'ph_3'); await removeWork('worker', 'ph_unknown');
+  assert.equal((await portfolio(null)).length, 5, 'Nobody can remove another worker\'s photo');
+  await assert.rejects(removeWork(null, 'ph_3'), /permission denied/);
+  await removeWork('worker', 'ph_3');
+  assert.deepEqual(await portfolio(null), ['ph_5', 'ph_4', 'ph_2', 'ph_1'], 'The rest keep their order');
+  await as('otherWorker', "delete from storage.objects where bucket_id='siesie-portfolio'");
+  const workFiles = async () => (await db.query("select count(*)::int as n from storage.objects where bucket_id='siesie-portfolio' and name like $1", [`${ids.worker}/portfolio/%`])).rows[0].n;
+  assert.equal(await workFiles(), 6, 'Nobody can delete another worker\'s files');
+  await as('worker', "delete from storage.objects where bucket_id='siesie-portfolio' and name=$1", [`${ids.worker}/portfolio/3.jpeg`]);
+  assert.equal(await workFiles(), 5, 'Workers can delete the file of a photo they removed');
+  await action('worker', 'portfolio', { workerId: ids.worker, photo: workPhoto(6) });
+  // Someone who had more before the limit keeps them, can still save and remove, and can't add.
+  await db.exec('alter table public.siesie_workers disable trigger siesie_workers_portfolio_limit');
+  await db.query("update public.siesie_workers set data=jsonb_set(data,'{portfolio}',$1::jsonb) where id=$2", [JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((n) => workPhoto(n))), ids.worker]);
+  await db.exec('alter table public.siesie_workers enable trigger siesie_workers_portfolio_limit');
+  await db.query("update public.siesie_workers set data=data||'{\"yearsExperience\":5}' where id=$1", [ids.worker]);
+  await assert.rejects(action('worker', 'portfolio', { workerId: ids.worker, photo: workPhoto(6) }), /up to 5 photos/);
+  await removeWork('worker', 'ph_7');
+  assert.equal((await portfolio(null)).length, 6);
+  for (let n = 1; n <= 6; n++) await removeWork('worker', `ph_${n}`);
+  assert.deepEqual(await portfolio('worker'), []);
+  pass('Workers show up to 5 photos of their work, and only they can remove them or delete the files');
+
   // Siesie Assistant: a job marked done opens a check-in while the payment is held; answers arrive through the service role.
   const paidJob = (id, title) => db.query('insert into public.siesie_jobs(id,customer_id,worker_id,status,data) values($1,$2,$3,$4,$5)', [id, ids.other, ids.worker, 'in_progress', JSON.stringify({
     title, service: 'plumbing', area: 'East Legon', events: [], quote: { amount: 300, commissionPct: 10 }, payment: { reference: 'sie_' + id.toLowerCase(), amount: 300 }

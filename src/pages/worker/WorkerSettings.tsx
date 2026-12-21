@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { SealCheckIcon } from "@phosphor-icons/react";
 import type { CredentialKind, Photo, Worker } from "../../data/types";
-import { useDb, findWorker, updateWorker, updateWorkerPhoto, addPortfolioPhoto, submitCredential } from "../../data/store";
+import { useDb, findWorker, updateWorker, updateWorkerPhoto, submitCredential } from "../../data/store";
 import { ProfilePhoto } from "../../components/ProfilePhoto";
 import { CREDENTIAL_KINDS, SERVICES } from "../../config";
 import { WorkerProfileForm } from "../../components/WorkerProfileForm";
-import { Button, Field, Gallery, LinkButton, PageHeader, Tile } from "../../components/ui";
+import { Button, Field, LinkButton, PageHeader, Tile } from "../../components/ui";
+import { PortfolioEditor } from "../../components/PortfolioEditor";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { useAction } from "../../components/Toast";
 import { IdentityVerification } from "../../components/IdentityVerification";
@@ -17,7 +18,6 @@ export function WorkerSettings() {
   useTitle("Your profile · Siesie");
   const worker = useDb((d) => findWorker(d, d.session!.userId));
   const run = useAction();
-  const [photos, setPhotos] = useState<Photo[]>([]);
   if (!worker) return <NotFound />;
   return <>
     <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "verified" : worker.verification === "pending" ? "in progress" : worker.verification === "rejected" ? "not approved" : "not started"}.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
@@ -29,7 +29,7 @@ export function WorkerSettings() {
           note="Customers see it on your profile, in search and in messages; without one they see your initials."
           save={(avatar) => updateWorkerPhoto(worker.id, avatar)} />}
         onSave={(v) => run(() => updateWorker(worker.id, { services: v.services, baseArea: v.baseArea, areas: v.areas, serviceRadiusKm: v.serviceRadiusKm, serviceCenter: v.serviceCenter, bio: v.bio, pricing: v.pricing, availability: v.availability, payout: v.payout }), "Profile saved.")} />
-      <Tile flat className="mt-8 p-5 sm:p-7"><h2 className="text-xl font-bold">Photos of your work</h2><Gallery photos={worker.portfolio} className="mt-4" /><div className="mt-5"><PhotoPicker value={photos} onChange={setPhotos} max={6} /></div><Button className="mt-4" disabled={!photos.length} onClick={async () => { if (await run(async () => { for (const p of photos) await addPortfolioPhoto(worker.id, p); }, "Portfolio updated.")) setPhotos([]); }}>Add to portfolio</Button></Tile>
+      <PortfolioEditor worker={worker} className="mt-8" />
       <WorkerCredentialsSection worker={worker} />
     </div>
   </>;

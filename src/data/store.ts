@@ -46,7 +46,7 @@ import {
   workerCoversLocation,
   workerMapCoords,
 } from "../lib/geo";
-import { normalizeAltDocumentNumber, normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
+import { MAX_PORTFOLIO_PHOTOS, normalizeAltDocumentNumber, normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
 import { identityDocLabel, verificationTierOf } from "../lib/verification";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
@@ -1613,11 +1613,30 @@ export function updateWorkerLiveStatus(
   });
 }
 
+/** A photo of past work on the worker's own public profile, newest first. */
 export function addPortfolioPhoto(workerId: string, p: Photo) {
+  // Checked before anything is uploaded; the database refuses it too.
+  if ((findWorker(db, workerId)?.portfolio.length ?? 0) >= MAX_PORTFOLIO_PHOTOS) throw new ActionError(`You can show up to ${MAX_PORTFOLIO_PHOTOS} photos of your work. Remove one to add another.`);
   if (LIVE_BACKEND) return remoteAction("portfolio", { workerId, photo: p });
   commit((d) => {
     requireActor(d, "worker", workerId);
     findWorker(d, workerId)!.portfolio.unshift(p);
+  });
+}
+
+/** Takes a photo off the worker's own profile. Live, its file is deleted too. */
+export async function removePortfolioPhoto(workerId: string, photoId: string) {
+  if (LIVE_BACKEND) {
+    const path = storagePath(findWorker(db, workerId)?.portfolio.find((p) => p.id === photoId)?.src);
+    await rpc("siesie_remove_portfolio_photo", { photo_id: photoId });
+    await removeImage(path);
+    await refreshSession();
+    return;
+  }
+  commit((d) => {
+    requireActor(d, "worker", workerId);
+    const w = findWorker(d, workerId)!;
+    w.portfolio = w.portfolio.filter((p) => p.id !== photoId);
   });
 }
 

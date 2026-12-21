@@ -104,6 +104,19 @@ try {
   assert.equal(await page.getByLabel('About your work').inputValue(), 'Updated tiling profile with bathroom and kitchen installation experience.');
   console.log('PASS Profile edits remain durable in the original local demo');
 
+  const work = page.getByRole('region', { name: 'Photos of your work' });
+  const shown = () => work.getByRole('button', { name: /^Remove photo/ }).count();
+  const before = await shown();
+  const shot = { mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3foAAAAASUVORK5CYII=', 'base64') };
+  await work.locator('input[type="file"]').setInputFiles(Array.from({ length: 5 - before }, (_, i) => ({ ...shot, name: `job${i}.png` })));
+  await work.getByText("That's all 5. Remove one to add another.").waitFor();
+  await page.reload(); await work.getByText("That's all 5. Remove one to add another.").waitFor();
+  await work.getByRole('button', { name: 'Remove photo 1', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove photo', exact: true }).click();
+  await work.locator('input[type="file"]').waitFor({ state: 'attached' });
+  assert.equal(await shown(), 4);
+  console.log('PASS Worker portfolio in the local demo: up to 5 photos, kept after a reload, removable');
+
   // Verify standalone Nearby Professionals Map in main navigation bar, 2 km default radius enforcement, circular worker profile markers, dedicated search, details card, and booking flow
   await role('customer');
   await visit('/');
