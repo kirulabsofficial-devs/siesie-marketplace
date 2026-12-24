@@ -385,7 +385,7 @@ How it works:
 
 ## 15. Siesie's ID check (in place of Persona)
 
-Built on 24 December 2026. Not live until the steps below are done. After signing up at `/join`, a worker goes to `/verify-id`, which asks one thing per screen:
+Built on 24 December 2026 and live on production since then: all the steps below were done that day, including removing Persona and deleting the older photos. After signing up at `/join`, a worker goes to `/verify-id`, which asks one thing per screen:
 
 1. **Which ID.** Ghana Card, passport, driver's license, voter ID, or an NIA slip (checked by the team on a video call). Plus the number. A voter ID or NIA slip also needs the worker to confirm their payout MoMo is in their own name.
 2. **A photo of the ID.** Optional for an NIA slip.
@@ -404,9 +404,9 @@ To switch it on, in this order:
 2. `supabase functions deploy siesie-files --no-verify-jwt`. It uses the `SIESIE_CRON_SECRET` the other functions already have.
 3. In the SQL editor run `supabase/files.sql` once.
 4. Redeploy the site.
-5. `supabase functions delete persona-verification`, and remove the `PERSONA_API_KEY` (or `PERSONA_ID`), `PERSONA_TEMPLATE_ID` and `PERSONA_WEBHOOK_SECRET` secrets. Turn off the webhook in Persona's dashboard. The `siesie_persona` SQL function stays for now: nothing calls it, and only the service role can.
+5. `supabase functions delete persona-verification`, and remove the `PERSONA_API_KEY` (or `PERSONA_ID`), `PERSONA_TEMPLATE_ID` and `PERSONA_WEBHOOK_SECRET` secrets. Turn off the webhook in Persona's dashboard, if there is one. The `siesie_persona` SQL function stays for now: nothing calls it, and only the service role can.
 
-Photos from before this change, on workers who were already decided, are not deleted by the migration. To delete them too, run this once (it queues their files the same way):
+Photos from before this change, on workers who were already decided, are not deleted by the migration. To delete them too, run this once (it queues their files the same way). On production it was run on 24 December 2026 and deleted the photos of the one worker affected:
 
 ```sql
 do $$
