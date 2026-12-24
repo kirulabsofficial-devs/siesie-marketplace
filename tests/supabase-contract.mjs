@@ -1251,6 +1251,130 @@ try {
     pass('The push queue: taken once with every device, expired calls skipped, gone and failing devices forgotten, tests to one device and rate-limited, records cleared');
   }
 
+  // Phone calls from Siesie: who is phoned and when, the worker's switch and test, and the queue the Edge Function works through.
+  {
+    const push = async (who, pushAction, input = {}) => (await as(who, 'select public.siesie_push($1,$2::jsonb) as r', [pushAction, JSON.stringify(input)]))[0].r;
+    const voiceQueue = (queueAction, input = {}) => db.transaction(async (tx) => {
+      await tx.exec('set local role service_role');
+      return (await tx.query('select public.siesie_push_queue($1,$2::jsonb) as r', [queueAction, JSON.stringify(input)])).rows[0].r;
+    });
+    const noon = '2026-12-24T12:00:00Z';
+    const queueVoice = async (who, kind, at = noon) => (await db.query('select siesie_private.queue_voice($1,$2,$3) as ok', [ids[who], kind, at])).rows[0].ok;
+    const quiet = async (at) => (await db.query('select siesie_private.voice_quiet($1) as q', [at])).rows[0].q;
+    const voiceCalls = async (who) => (await db.query('select kind, status from siesie_private.voice_queue where user_id=$1 order by id', [ids[who]])).rows.map((r) => r.kind);
+    const reset = () => db.exec('delete from siesie_private.voice_queue; delete from siesie_private.voice_off;');
+    await reset();
+
+    // Who and when.
+    assert.deepEqual(await Promise.all(['2026-12-24T05:59:00Z', '2026-12-24T06:00:00Z', '2026-12-24T20:59:00Z', '2026-12-24T21:00:00Z'].map(quiet)), [true, false, false, true], 'No calls from 9 pm to 6 am');
+    assert.equal(await queueVoice('customer', 'new_request'), false, 'Only workers are phoned');
+    assert.equal(await queueVoice('worker', 'new_request', '2026-12-24T22:00:00Z'), false, 'Not at night');
+    assert.equal(await queueVoice('worker', 'test', '2026-12-24T22:00:00Z'), true, 'A test the worker asks for comes even at night');
+    assert.equal(await queueVoice('worker', 'new_request'), true);
+    assert.equal(await queueVoice('worker', 'missed_call'), false, 'At most one call every 10 minutes');
+    assert.equal(await queueVoice('worker', 'test'), true, 'Tests don\'t count towards the 10 minutes');
+    await db.query("update siesie_private.voice_queue set created_at=created_at-interval '11 minutes'");
+    assert.equal(await queueVoice('worker', 'missed_call'), true);
+    assert.deepEqual(await voiceCalls('worker'), ['test', 'new_request', 'test', 'missed_call']);
+    const otherPhone = (await db.query('select phone from public.siesie_profiles where id=$1', [ids.otherWorker])).rows[0].phone;
+    await db.query("update public.siesie_profiles set phone='+44 20 7946 0000' where id=$1", [ids.otherWorker]);
+    assert.equal(await queueVoice('otherWorker', 'new_request'), false, 'Only a Ghana number is phoned');
+    pass('Phone calls: only workers with a Ghana number, never from 9 pm to 6 am, at most one every 10 minutes; tests always');
+
+    // The triggers: a missed call to a worker and a new request phone the worker; a missed call to a customer doesn't.
+    // The clock decides day or night, so each is checked with the night rule set to day, then to night.
+    const quietDef = (await db.query("select pg_get_functiondef('siesie_private.voice_quiet(timestamptz)'::regprocedure) as d")).rows[0].d;
+    const setNight = (night) => db.exec(`create or replace function siesie_private.voice_quiet(at timestamptz) returns boolean language sql immutable set search_path = '' as $$ select ${night} $$;`);
+    const missAndRequest = async (n) => {
+      await db.query("update public.siesie_calls set created_at=created_at-interval '10 minutes' where state not in ('ringing','accepted')");
+      const hangUp = crypto.randomUUID();
+      await call('customer', 'create', { callId: hangUp, conversationId: c.id, mode: 'voice' });
+      await call('customer', 'end', { callId: hangUp });
+      const afterCall = await voiceCalls('worker');
+      await db.query("update siesie_private.voice_queue set created_at=created_at-interval '11 minutes'");
+      const id = `SS-VOICE00${n}-0001`;
+      assert.equal(await action('customer', 'request_booking', { ...booking, id, title: 'Fix the bathroom tiles', area: 'Osu' }), id);
+      return [afterCall, await voiceCalls('worker')];
+    };
+    try {
+      await reset();
+      await setNight(false);
+      assert.deepEqual(await missAndRequest(1), [['missed_call'], ['missed_call', 'new_request']], 'By day, a missed call and a new request phone the worker');
+      await db.query("update public.siesie_calls set created_at=created_at-interval '10 minutes' where state not in ('ringing','accepted')");
+      const toCustomer = crypto.randomUUID();
+      await call('worker', 'create', { callId: toCustomer, conversationId: c.id, mode: 'voice' });
+      await call('worker', 'end', { callId: toCustomer });
+      assert.deepEqual(await voiceCalls('customer'), [], 'Customers are never phoned');
+      await reset();
+      await setNight(true);
+      assert.deepEqual(await missAndRequest(2), [[], []], 'At night, neither phones the worker');
+    } finally {
+      await db.exec(quietDef);
+    }
+    assert.equal(await quiet('2026-12-24T22:00:00Z'), true, 'The night rule is back as it was');
+    pass('By day a missed call and a new request phone the worker, at night they don\'t, and customers are never phoned');
+
+    // The worker's switch and test call.
+    await reset();
+    await assert.rejects(push(null, 'voice_status'), /permission denied/);
+    await assert.rejects(push('customer', 'voice_status'), /for workers/);
+    assert.deepEqual(await push('worker', 'voice_status'), { on: true, number: true }, 'On until the worker turns it off');
+    await assert.rejects(push('worker', 'voice', {}), /Choose on or off/);
+    await assert.rejects(push('worker', 'voice', { on: 'no' }), /Choose on or off/);
+    assert.deepEqual(await push('worker', 'voice', { on: false }), { on: false, number: true });
+    assert.equal(await queueVoice('worker', 'new_request'), false, 'Nothing is queued for a worker who turned calls off');
+    await assert.rejects(push('worker', 'voice_test'), /Turn on phone calls first/);
+    assert.deepEqual(await push('worker', 'voice', { on: true }), { on: true, number: true });
+    assert.deepEqual(await push('worker', 'voice_test'), { on: true, number: true });
+    await push('worker', 'voice_test');
+    await assert.rejects(push('worker', 'voice_test'), /2 test calls an hour/);
+    assert.deepEqual(await voiceCalls('worker'), ['test', 'test']);
+    assert.deepEqual(await push('otherWorker', 'voice_status'), { on: true, number: false });
+    await assert.rejects(push('otherWorker', 'voice_test'), /Add a Ghana phone number/);
+    await db.query('update public.siesie_profiles set phone=$1 where id=$2', [otherPhone, ids.otherWorker]);
+    await assert.rejects(as('worker', 'select * from siesie_private.voice_queue'), /permission denied/);
+    await assert.rejects(as('worker', 'select * from siesie_private.voice_off'), /permission denied/);
+    await assert.rejects(as('worker', "select public.siesie_push_queue('voice_take','{}')"), /permission denied/);
+    pass('Phone calls: a worker turns them off and on and asks for a test call (2 an hour); customers and other accounts can\'t reach the queue');
+
+    // The queue: each call taken once with the number to phone, tried up to 3 times, never repeated once accepted.
+    await reset();
+    for (let i = 0; i < 3; i++) await queueVoice('worker', 'test');
+    const taken = await voiceQueue('voice_take');
+    assert.deepEqual(taken.map((t) => [t.kind, t.phone]), [['test', '233241000003'], ['test', '233241000003'], ['test', '233241000003']]);
+    assert.deepEqual(await voiceQueue('voice_take'), [], 'Each call is taken once');
+    await voiceQueue('voice_done', { items: [
+      { id: taken[0].id, ok: true, campaignId: 'C5f17ced633b3b' },
+      { id: taken[1].id, error: 'Arkesel 500: busy', retry: true },
+      { id: taken[2].id, error: 'Arkesel 402: Insufficient balance or invalid coverage!' },
+    ] });
+    const rows = async () => (await db.query('select id, status, attempts, campaign_id, error from siesie_private.voice_queue order by id')).rows;
+    assert.deepEqual((await rows()).map((r) => [r.status, r.attempts, r.campaign_id, r.error]), [
+      ['sent', 1, 'C5f17ced633b3b', null], ['queued', 1, null, 'Arkesel 500: busy'], ['failed', 1, null, 'Arkesel 402: Insufficient balance or invalid coverage!'],
+    ]);
+    await voiceQueue('voice_done', { items: [{ id: taken[0].id, error: 'late report', retry: true }] });
+    assert.equal((await rows())[0].status, 'sent', 'A call Arkesel accepted is never tried again');
+    for (let attempt = 2; attempt <= 3; attempt++) {
+      const [again] = await voiceQueue('voice_take');
+      assert.equal(again.id, taken[1].id);
+      await voiceQueue('voice_done', { items: [{ id: again.id, error: 'Arkesel 500: busy', retry: true }] });
+    }
+    assert.deepEqual((await rows())[1].status, 'failed', 'Three tries at most');
+    await queueVoice('worker', 'test');
+    await db.query("update siesie_private.voice_queue set created_at=now()-interval '16 minutes' where status='queued'");
+    assert.deepEqual(await voiceQueue('voice_take'), [], 'A call waiting more than 15 minutes is too late');
+    assert.equal((await rows()).at(-1).status, 'expired');
+    await queueVoice('worker', 'test');
+    await voiceQueue('voice_take');
+    await db.query("update siesie_private.voice_queue set tried_at=now()-interval '6 minutes' where status='calling'");
+    await voiceQueue('voice_take');
+    assert.deepEqual([(await rows()).at(-1).status, (await rows()).at(-1).error], ['failed', 'Stopped while calling, so not tried again.'], 'A call stuck while calling is not repeated: Arkesel may have phoned');
+    await db.query("update siesie_private.voice_queue set created_at=created_at-interval '4 days'");
+    await voiceQueue('voice_take');
+    assert.equal((await db.query('select count(*)::int as n from siesie_private.voice_queue')).rows[0].n, 0, 'The record of calls is cleared after 3 days');
+    pass('The phone-call queue: taken once with the number, accepted calls never repeated, 3 tries at most, late and stuck calls dropped, records cleared');
+  }
+
   // Comments and one phrase about a certificate aside, no message from the database says "pro" or "professional".
   const said = (await db.query("select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','siesie_private')")).rows
     .flatMap(({ proname, prosrc }) => prosrc.split('\n').filter((line) => !/^\s*--/.test(line) && /\b(pros?|professionals?)\b/i.test(line.replace('Your professional credential', '').replace(/PRO-|\^PRO/g, ''))).map((line) => `${proname}: ${line.trim()}`));

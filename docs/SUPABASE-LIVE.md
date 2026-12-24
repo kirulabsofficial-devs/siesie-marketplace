@@ -428,7 +428,7 @@ The face tracker is Apache-2.0 (`@mediapipe/tasks-vision` 1.5.0). The model is G
 
 ## 16. Push notifications: calls ring, and new requests arrive, with Siesie closed
 
-Built on 24 December 2026. Not live until the steps below are done. Before this, a call only rang while the worker had Siesie open, and a new request reached them by email and text only.
+Built on 24 December 2026 and live on production since then. Before this, a call only rang while the worker had Siesie open, and a new request reached them by email and text only.
 
 **For a worker.** On the Requests page a card asks them to **Turn on notifications**; their profile has the same switch (**Calls and requests on this device**), a **Send a test notification** button and **Turn off**. Each phone or computer is turned on separately, up to 5 per person. Then:
 
@@ -452,6 +452,38 @@ To switch it on, in this order:
 6. On a phone: log in as a worker, turn notifications on from the profile, tap **Send a test notification**, then close Siesie and have someone call you.
 
 What was sent: `select id, kind, created_at, taken_at, sent, failed from siesie_private.push_queue order by id desc limit 20;` (rows are cleared after 3 days). If nothing arrives, the `siesie-push` logs name the push service and its answer.
+
+## 17. Phone calls from Siesie, for workers with no internet
+
+Built on 24 December 2026. A push notification needs mobile data or Wi-Fi; an ordinary phone call doesn't. So when a worker misses a Siesie call or gets a new job request, Arkesel phones their number and plays a short recorded message:
+
+- **Missed call** (`public/voice/missed-call.mp3`): "Hello, this is Siesie. A customer just tried to call you on Siesie. Please open the Siesie app to call them back…"
+- **New request** (`public/voice/new-request.mp3`): "Hello, this is Siesie. You have a new job request on Siesie. Please open the Siesie app to see the request and send your quote…"
+- **Test** (`public/voice/test-call.mp3`), when the worker taps **Call me now to test**.
+
+The text, email and push notification still go out too. The rules:
+
+- Workers only, and only with a Ghana number on their profile. Customers are never phoned.
+- Never between 9 pm and 6 am. Ghana keeps UTC all year.
+- At most one call every 10 minutes for each worker. Tests don't count, and a worker can have 2 test calls an hour.
+- On until the worker turns it off on their profile (**Phone calls from Siesie** → **Turn off phone calls**).
+- Arkesel rings once, with no second try after no answer. If Arkesel can't take the call, it is tried again on the next run, up to 3 times within 15 minutes, then dropped. A call Arkesel accepted is never made twice.
+
+**The recordings.** Arkesel's voice API plays an uploaded MP3 or WAV; it has no text-to-speech. So the message can't say who called. The current files were made with the Windows computer voice (Microsoft Zira), which may not say "Siesie" the way Ghanaians do. To change one, record a short MP3 (under 2 MB; 10 to 20 seconds keeps the cost down), put it in `public/voice/` with the same name and push to `main`. The `siesie-push` function fetches it from the live site and refuses anything that isn't audio.
+
+**Cost.** Arkesel charges GHS 0.15 a minute from the Main Balance, per second and for answered calls only, so a 15-second message costs about GHS 0.04. Voice uses the Main Balance, not SMS credits: if calls fail with `Arkesel 402: Insufficient balance`, top up the Main Balance.
+
+**How it works.** `siesie_private.queue_voice` checks the rules and adds a row to `siesie_private.voice_queue`. The push triggers call it for a worker's missed call and for a new request. `siesie-push` takes the queue (`siesie_push_queue` `voice_take` and `voice_done`), sends the recording to `POST https://sms.arkesel.com/api/v2/sms/voice/send` with the `ARKESEL_API_KEY` the texts already use, and records Arkesel's campaign id or its error. Push and phone calls run side by side, so one failing never holds up the other.
+
+To switch it on, in this order:
+
+1. In the SQL editor run `supabase/migrations/202612240003_voice_calls.sql` once, after `202612240002`.
+2. Redeploy the site, so `/voice/*.mp3` is served.
+3. `supabase functions deploy siesie-push --no-verify-jwt`.
+4. Run section 1b of `supabase/push.sql` (the `siesie_voice_queue_kick` trigger), so a call goes out straight away rather than on the next minute's run.
+5. Log in as a worker with your own number and tap **Call me now to test**.
+
+What was called: `select id, kind, status, attempts, created_at, campaign_id, error from siesie_private.voice_queue order by id desc limit 20;` (cleared after 3 days).
 
 ## Security and data behavior
 

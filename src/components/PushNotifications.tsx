@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { BellRingingIcon, XIcon } from "@phosphor-icons/react";
+import { BellRingingIcon, PhoneIncomingIcon, XIcon } from "@phosphor-icons/react";
 import { LIVE_BACKEND } from "../data/runtime";
-import { readPushStatus, testPush, turnOffPush, turnOnPush, type PushStatus } from "../lib/push";
+import {
+  readPushStatus, readVoiceStatus, setVoiceCalls, testPush, testVoiceCall, turnOffPush, turnOnPush,
+  type PushStatus, type VoiceStatus,
+} from "../lib/push";
 import { cn } from "../lib/cn";
 import { Button, Tile } from "./ui";
 import { useToast } from "./Toast";
@@ -90,6 +93,65 @@ export function PushSettings({ userId, className }: { userId: string; className?
             <Button variant="secondary" busy={busy} onClick={() => void act(() => testPush(), () => "Test sent. It should arrive on this device in a few seconds.")}>Send a test notification</Button>
             <Button variant="ghost" disabled={busy} onClick={() => void act(() => turnOffPush(), () => "Notifications are off on this device.")}>Turn off</Button>
           </>}
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+/**
+ * On the worker's profile: Siesie phones them when they miss a call or get a new request, and plays a short
+ * message. It reaches a phone with no internet. On until they turn it off; a test call shows what it's like.
+ */
+export function VoiceCallSettings({ phone, className }: { phone?: string; className?: string }) {
+  const toast = useToast();
+  const [status, setStatus] = useState<VoiceStatus | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!LIVE_BACKEND) return;
+    let live = true;
+    readVoiceStatus().then((s) => { if (live) setStatus(s); }, () => { if (live) setUnavailable(true); });
+    return () => { live = false; };
+  }, []);
+  if (!LIVE_BACKEND) return null;
+  const number = phone?.trim() || "your phone";
+  const act = async (work: () => Promise<VoiceStatus>, message: string) => {
+    setBusy(true);
+    try {
+      setStatus(await work());
+      toast(message, "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "That didn't work. Try again.", "error");
+    } finally { setBusy(false); }
+  };
+  return (
+    <Tile flat className={cn("p-5 sm:p-7", className)} aria-labelledby="voice-h">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="voice-h" className="flex items-center gap-2 text-xl font-bold">
+            <PhoneIncomingIcon size={22} className="text-icon" aria-hidden /> Phone calls from Siesie
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            When you miss a call on Siesie or get a new job request, Siesie phones {number} and plays a short message. It works without internet. Calls come between 6 am and 9 pm, at most one every 10 minutes.
+          </p>
+        </div>
+        {status?.on && status.number && <span className="rounded-full bg-celadon-wash px-2.5 py-0.5 text-xs font-bold text-celadon-deep">On</span>}
+      </div>
+      <div className="mt-4" role="status" aria-live="polite">
+        {!status && !unavailable && <p className="text-sm text-ink-soft">Checking…</p>}
+        {unavailable && <p className="text-sm text-ink">Phone calls couldn't be checked. Refresh the page to try again.</p>}
+        {status && !status.number && <p className="text-sm text-ink">Add a Ghana phone number to your profile to get these calls.</p>}
+        {status?.number && !status.on && <p className="text-sm text-ink">Off. You still get texts, emails and notifications.</p>}
+      </div>
+      {status?.number && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {status.on ? <>
+            <Button variant="secondary" busy={busy} onClick={() => void act(testVoiceCall, `Calling ${number} now. Pick up to hear the message.`)}>Call me now to test</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void act(() => setVoiceCalls(false), "Phone calls from Siesie are off.")}>Turn off phone calls</Button>
+          </> : (
+            <Button busy={busy} onClick={() => void act(() => setVoiceCalls(true), "Phone calls from Siesie are on.")}>Turn on phone calls</Button>
+          )}
         </div>
       )}
     </Tile>

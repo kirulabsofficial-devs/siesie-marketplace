@@ -285,3 +285,102 @@ test('Service worker: tapping opens the page in the Siesie already open, or open
   await closedApp.fire('notificationclick', { notification: { data: { url: '//evil.example/x' }, close() {} } });
   assert.equal(closedApp.opened[1], '/', 'Only pages on Siesie open');
 });
+
+// Phone calls from Siesie (supabase/functions/_shared/voice.ts): Arkesel phones the worker and plays a recording.
+const { ARKESEL_VOICE_URL, VOICE_RECORDINGS, VoiceError, callViaArkesel, loadRecording, sendQueuedVoiceCalls } = await import('../supabase/functions/_shared/voice.ts');
+const mp3 = () => new Uint8Array(5_000).fill(7);
+const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('Phone calls: Arkesel is asked to phone one number once, with the recording uploaded', async () => {
+  const seen = [];
+  const f = async (url, init) => { seen.push({ url, init }); return reply(200, { status: 'success', message: 'Voice SMS request sent successfully!', data: { campaign_id: 'C5f17ced633b3b', recipients: ['233241000003'] } }); };
+  const recording = new Blob([mp3()], { type: 'audio/mpeg' });
+  assert.equal(await callViaArkesel(f, ' key-123 ', '233241000003', recording, 'missed-call.mp3'), 'C5f17ced633b3b');
+  const [{ url, init }] = seen;
+  assert.equal(url, ARKESEL_VOICE_URL);
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers['api-key'], 'key-123');
+  assert.ok(init.body instanceof FormData);
+  assert.deepEqual(init.body.getAll('recipients[]'), ['233241000003']);
+  assert.equal(init.body.get('retry'), 'false', 'One ring: Arkesel does not ring again after no answer');
+  const file = init.body.get('voice_file');
+  assert.equal(file.name, 'missed-call.mp3');
+  assert.equal(file.size, 5_000);
+  assert.equal(await callViaArkesel(async () => reply(200, { status: 'success', campaign_id: 'C1' }), 'k', '233241000003', recording, 'a.mp3'), 'C1', 'The campaign id is read from either place Arkesel puts it');
+});
+
+test('Phone calls: what each Arkesel answer means, and which are worth trying again', async () => {
+  const recording = new Blob([mp3()], { type: 'audio/mpeg' });
+  const outcome = async (f) => { try { await callViaArkesel(f, 'k', '233241000003', recording, 'a.mp3'); return 'ok'; } catch (e) { assert.ok(e instanceof VoiceError); return [e.message, e.retry]; } };
+  assert.deepEqual(await outcome(async () => reply(402, { status: 'error', message: 'Insufficient balance or invalid coverage!' })), ['Arkesel 402: Insufficient balance or invalid coverage!', false]);
+  assert.deepEqual(await outcome(async () => reply(401, { status: 'error', message: 'Authentication failed' })), ['Arkesel 401: Authentication failed', false]);
+  assert.deepEqual(await outcome(async () => reply(422, { status: 'error', message: 'The recipients field is required.' })), ['Arkesel 422: The recipients field is required.', false]);
+  assert.deepEqual(await outcome(async () => reply(200, { status: 'error', message: 'Inactive SMS Gateway!' })), ['Arkesel 200: Inactive SMS Gateway!', false]);
+  assert.deepEqual(await outcome(async () => reply(500, { status: 'error', message: 'SMS request failed!' })), ['Arkesel 500: SMS request failed!', true]);
+  assert.deepEqual(await outcome(async () => reply(429, {})), ['Arkesel 429: no confirmation', true]);
+  const [unreachable, retry] = await outcome(async () => { throw new TypeError('fetch failed'); });
+  assert.match(unreachable, /^Arkesel could not be reached/);
+  assert.equal(retry, true);
+});
+
+test('Phone calls: a recording comes from the site once, and the home page is never taken for one', async () => {
+  let fetches = 0;
+  const audio = async () => { fetches++; return new Response(mp3(), { headers: { 'Content-Type': 'audio/mpeg' } }); };
+  const first = await loadRecording(audio, 'https://cache.example', '/voice/new-request.mp3');
+  assert.equal(first.type, 'audio/mpeg');
+  assert.equal(first.size, 5_000);
+  await loadRecording(audio, 'https://cache.example', '/voice/new-request.mp3');
+  assert.equal(fetches, 1, 'Kept while the function runs');
+  const page = async () => new Response('<!doctype html><title>Siesie</title>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  await assert.rejects(loadRecording(page, 'https://spa.example', '/voice/missed-call.mp3'), (e) => e instanceof VoiceError && e.retry && /missing from the site \(200, text\/html\)/.test(e.message));
+  await assert.rejects(loadRecording(async () => new Response(new Uint8Array(10), { headers: { 'Content-Type': 'audio/mpeg' } }), 'https://tiny.example', '/voice/test-call.mp3'), /can't be right/);
+  await assert.rejects(loadRecording(async () => { throw new TypeError('offline'); }, 'https://down.example', '/voice/test-call.mp3'), /could not be fetched/);
+  assert.equal((await loadRecording(audio, 'https://down.example', '/voice/test-call.mp3')).size, 5_000, 'A failed fetch is not kept: the next run fetches again');
+});
+
+test('Phone calls: the queue is worked through, each call reported back, and no phone number is logged', async () => {
+  const calls = [];
+  const done = [];
+  const logs = [];
+  const f = async (url, init) => {
+    if (String(url).startsWith('https://siesie.example/voice/')) return new Response(mp3(), { headers: { 'Content-Type': 'audio/mpeg' } });
+    calls.push({ to: init.body.get('recipients[]'), file: init.body.get('voice_file').name });
+    return calls.length === 1 ? reply(200, { status: 'success', data: { campaign_id: 'C-ok' } }) : reply(402, { status: 'error', message: 'Insufficient balance or invalid coverage!' });
+  };
+  const rpc = async (action, input) => {
+    if (action === 'voice_take') {
+      assert.deepEqual(input, { limit: 10 });
+      return [
+        { id: 1, kind: 'missed_call', phone: '233241000003' },
+        { id: 2, kind: 'new_request', phone: null },
+        { id: 3, kind: 'ring_everyone', phone: '233241000003' },
+        { id: 4, kind: 'new_request', phone: '0241000004' },
+      ];
+    }
+    done.push(input);
+    return { ok: true };
+  };
+  const summary = await sendQueuedVoiceCalls({ rpc, fetch: f, arkeselKey: 'k', site: 'https://siesie.example', log: (m) => logs.push(m) });
+  assert.deepEqual(summary, { called: 1, failed: 3, retry: 0 });
+  assert.deepEqual(calls, [{ to: '233241000003', file: 'missed-call.mp3' }, { to: '233241000004', file: 'new-request.mp3' }]);
+  assert.deepEqual(done, [{ items: [
+    { id: 1, ok: true, campaignId: 'C-ok' },
+    { id: 2, error: 'The worker has no Ghana phone number.' },
+    { id: 3, error: 'No recording for ring_everyone.' },
+    { id: 4, error: 'Arkesel 402: Insufficient balance or invalid coverage!', retry: false },
+  ] }]);
+  assert.ok(logs.length === 1 && !/\d{9}/.test(logs.join(' ')), 'Logs name the call, never the number');
+  let asked = false;
+  assert.deepEqual(await sendQueuedVoiceCalls({ rpc: async () => { asked = true; return []; }, fetch: f, site: 'https://siesie.example' }), { called: 0, failed: 0, retry: 0, off: true });
+  assert.equal(asked, false, 'Without an Arkesel key nothing is taken from the queue');
+});
+
+test('Phone calls: every message has a recording in public/voice, and each is a short MP3', async () => {
+  for (const [kind, path] of Object.entries(VOICE_RECORDINGS)) {
+    const bytes = await readFile(new URL('../public' + path, import.meta.url));
+    assert.ok(bytes.length > 10_000 && bytes.length < 500_000, `${kind}: ${bytes.length} bytes`);
+    const id3 = bytes.subarray(0, 3).toString('latin1') === 'ID3';
+    const frame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+    assert.ok(id3 || frame, `${kind} is an MP3`);
+  }
+});

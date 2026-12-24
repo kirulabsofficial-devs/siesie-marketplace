@@ -23,6 +23,11 @@ drop trigger if exists siesie_push_queue_kick on siesie_private.push_queue;
 create trigger siesie_push_queue_kick after insert on siesie_private.push_queue
   for each statement execute function siesie_private.kick_push();
 
+-- 1b. The same for a phone call to a worker (202612240003_voice_calls.sql). Run after that migration.
+drop trigger if exists siesie_voice_queue_kick on siesie_private.voice_queue;
+create trigger siesie_voice_queue_kick after insert on siesie_private.voice_queue
+  for each statement execute function siesie_private.kick_push();
+
 -- 2. Every minute, send anything the kick missed. A call that has stopped ringing is never sent late.
 select cron.schedule('siesie-push', '* * * * *', $$
   select net.http_post(
@@ -34,5 +39,7 @@ select cron.schedule('siesie-push', '* * * * *', $$
 $$);
 
 -- To stop:         select cron.unschedule('siesie-push'); drop trigger siesie_push_queue_kick on siesie_private.push_queue;
+--                  drop trigger siesie_voice_queue_kick on siesie_private.voice_queue;
+-- Phone calls:     select id, kind, status, attempts, created_at, campaign_id, error from siesie_private.voice_queue order by id desc limit 20;
 -- What was sent:   select id, kind, created_at, taken_at, sent, failed from siesie_private.push_queue order by id desc limit 20;
 -- Devices:         select count(*), count(*) filter (where last_ok_at is not null) as delivered_to from siesie_private.push_subscriptions;

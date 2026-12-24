@@ -3,6 +3,7 @@ import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
 import type { FileDeps } from "./files.ts";
 import type { PushDeps } from "./push.ts";
+import type { VoiceDeps } from "./voice.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 import { listedOrigins, originAllowed } from "./origin.ts";
 import { explainDbError } from "./errors.ts";
@@ -119,6 +120,22 @@ export function alertDeps(): AlertDeps {
       if (error) throw dbError(error);
       return data;
     },
+    log: (message) => console.error(message),
+  };
+}
+
+/** Makes queued phone calls through Arkesel (siesie-push). Off until ARKESEL_API_KEY is set. */
+export function voiceDeps(): VoiceDeps {
+  const client = service();
+  return {
+    rpc: async (action, input) => {
+      const { data, error } = await client.rpc("siesie_push_queue", { action, input });
+      if (error) throw dbError(error);
+      return data;
+    },
+    fetch: (input, init) => fetch(input, init),
+    arkeselKey: Deno.env.get("ARKESEL_API_KEY")?.trim() || undefined,
+    site: siteUrl(),
     log: (message) => console.error(message),
   };
 }

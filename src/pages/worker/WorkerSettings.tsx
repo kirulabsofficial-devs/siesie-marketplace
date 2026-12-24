@@ -10,7 +10,7 @@ import { PortfolioEditor } from "../../components/PortfolioEditor";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { useAction } from "../../components/Toast";
 import { IdentityVerification } from "../../components/IdentityVerification";
-import { PushSettings } from "../../components/PushNotifications";
+import { PushSettings, VoiceCallSettings } from "../../components/PushNotifications";
 import { WorkerReferralCard } from "../../components/WorkerReferralCard";
 import { useTitle } from "../../lib/hooks";
 import { NotFound } from "../NotFound";
@@ -25,6 +25,7 @@ export function WorkerSettings() {
     <div className="max-w-3xl">
       <IdentityVerification worker={worker} />
       <PushSettings userId={worker.id} className="mb-6" />
+      <VoiceCallSettings phone={worker.phone} className="mb-6" />
       <WorkerReferralCard worker={worker} className="mb-6" />
       <WorkerProfileForm worker={worker}
         before={<ProfilePhoto person={worker} subtitle={worker.services.map((s) => SERVICES[s].label).join(" · ") || worker.baseArea}

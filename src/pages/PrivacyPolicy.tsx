@@ -244,6 +244,9 @@ export function PrivacyPolicy() {
                 <li>
                   <strong>Push Notifications:</strong> If you turn on notifications, we keep the address and keys your browser&apos;s push service (Google, Mozilla, Apple or Microsoft) gives us for your device, so we can tell you about incoming and missed calls and new job requests, even when Siesie is closed. Each notification is encrypted for your device, so the push service carries it without being able to read it. You can turn notifications off in your Siesie profile or in your device&apos;s settings; logging out also removes your device.
                 </li>
+                <li>
+                  <strong>Phone Calls to Workers:</strong> If you are a worker, our SMS provider Arkesel phones the number on your profile and plays a short recorded message when you miss a call on Siesie or get a new job request, so you hear about it even without internet. We give Arkesel only your phone number and the recording. We never call between 9 pm and 6 am, and you can turn these calls off in your Siesie profile.
+                </li>
               </ul>
               <p>
                 This information is primarily needed to maintain the security and operation of our application(s), for troubleshooting, and for our internal analytics and reporting purposes.

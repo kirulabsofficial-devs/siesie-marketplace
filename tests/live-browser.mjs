@@ -978,6 +978,19 @@ try {
   await pushPage.getByText('Test sent. It should arrive on this device in a few seconds.').waitFor();
   assert.deepEqual((await db.query('select kind, endpoint from siesie_private.push_queue where user_id=$1', [pro])).rows, [{ kind: 'test', endpoint: phone }]);
   await alerts.scrollIntoViewIfNeeded(); await pushPage.screenshot({ path: 'test-results/push-settings.png' });
+  // Phone calls from Siesie: on until the worker turns them off, and a test call when they ask.
+  const voice = pushPage.getByRole('region', { name: 'Phone calls from Siesie' });
+  await voice.getByText('On', { exact: true }).waitFor();
+  await voice.getByRole('button', { name: 'Turn off phone calls' }).click();
+  await pushPage.getByText('Phone calls from Siesie are off.').waitFor();
+  await voice.getByText('Off. You still get texts, emails and notifications.').waitFor();
+  assert.equal((await db.query('select count(*)::int as n from siesie_private.voice_off where user_id=$1', [pro])).rows[0].n, 1);
+  await voice.getByRole('button', { name: 'Turn on phone calls' }).click();
+  await pushPage.getByText('Phone calls from Siesie are on.').waitFor();
+  await voice.getByRole('button', { name: 'Call me now to test' }).click();
+  await pushPage.getByText(/^Calling .+ now\. Pick up to hear the message\.$/).waitFor();
+  assert.deepEqual((await db.query('select kind, status from siesie_private.voice_queue where user_id=$1', [pro])).rows, [{ kind: 'test', status: 'queued' }]);
+  await voice.scrollIntoViewIfNeeded(); await pushPage.screenshot({ path: 'test-results/voice-settings.png' });
   // A real push, delivered to the real service worker by Chromium.
   const cdp = await proContext.newCDPSession(pushPage);
   const registrations = new Map();

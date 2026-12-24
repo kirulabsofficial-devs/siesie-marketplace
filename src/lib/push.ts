@@ -111,6 +111,19 @@ export async function turnOffPush(): Promise<PushStatus> {
   return "off";
 }
 
+/**
+ * Phone calls from Siesie, for workers: when they miss a Siesie call or get a new job request, Arkesel
+ * phones their number and plays a short message. Not tied to a device, and on until they turn it off.
+ * - on: the calls are on.
+ * - number: the profile has a Ghana phone number to call.
+ */
+export interface VoiceStatus { on: boolean; number: boolean }
+
+export const readVoiceStatus = () => rpc<VoiceStatus>("siesie_push", { action: "voice_status", input: {} });
+export const setVoiceCalls = (on: boolean) => rpc<VoiceStatus>("siesie_push", { action: "voice", input: { on } });
+/** Phones the worker now with the test message. Two an hour. */
+export const testVoiceCall = () => rpc<VoiceStatus>("siesie_push", { action: "voice_test", input: {} });
+
 /** Sends a test notification to this device only. */
 export async function testPush() {
   const subscription = await currentSubscription();
