@@ -232,12 +232,18 @@ export function App() {
     void refreshSession();
     const refresh = () => { if (document.visibilityState === "visible") void refreshSession(); };
     const logout = () => { void router.navigate("/", { replace: true, flushSync: true }); };
+    // A tapped notification (public/sw.js) opens its page in the Siesie that is already open.
+    const opened = (event: MessageEvent) => {
+      const message = event.data as { type?: unknown; url?: unknown } | null;
+      if (message?.type === "siesie:open" && typeof message.url === "string" && message.url.startsWith("/") && !message.url.startsWith("//")) void router.navigate(message.url);
+    };
     window.addEventListener("focus", refresh);
     window.addEventListener("siesie:logout", logout);
+    navigator.serviceWorker?.addEventListener("message", opened);
     const sessionTimer = setInterval(refresh, 20_000);
     sweepExpiredWindows();
     const t = setInterval(sweepExpiredWindows, 60_000);
-    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); stopUnlock(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); };
+    return () => { auth?.data.subscription.unsubscribe(); stopChat(); stopAssistant(); stopHomeCare(); stopMode(); stopUnlock(); clearInterval(t); clearInterval(sessionTimer); window.removeEventListener("focus", refresh); window.removeEventListener("siesie:logout", logout); navigator.serviceWorker?.removeEventListener("message", opened); };
   }, []);
 
   return (

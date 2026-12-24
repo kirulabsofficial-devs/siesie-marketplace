@@ -242,7 +242,7 @@ export function PrivacyPolicy() {
                   <strong>Geolocation Information:</strong> We may request access or permission to track location-based information from your mobile device, either continuously or while you are using our mobile application(s), to provide certain location-based services. If you wish to change our access or permissions, you may do so in your device&apos;s settings.
                 </li>
                 <li>
-                  <strong>Push Notifications:</strong> We may request to send you push notifications regarding your account or certain features of the application(s). If you wish to opt out from receiving these types of communications, you may turn them off in your device&apos;s settings.
+                  <strong>Push Notifications:</strong> If you turn on notifications, we keep the address and keys your browser&apos;s push service (Google, Mozilla, Apple or Microsoft) gives us for your device, so we can tell you about incoming and missed calls and new job requests, even when Siesie is closed. Each notification is encrypted for your device, so the push service carries it without being able to read it. You can turn notifications off in your Siesie profile or in your device&apos;s settings; logging out also removes your device.
                 </li>
               </ul>
               <p>

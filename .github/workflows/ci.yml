@@ -26,6 +26,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:consistency
       - run: npm run test:liveness
+      - run: npm run test:push
       - run: npm run test:api
       - run: npm run test:supabase
       - run: npm run test:payments

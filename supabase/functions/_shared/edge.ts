@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
 import type { FileDeps } from "./files.ts";
+import type { PushDeps } from "./push.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 import { listedOrigins, originAllowed } from "./origin.ts";
 import { explainDbError } from "./errors.ts";
@@ -13,6 +14,7 @@ import { explainDbError } from "./errors.ts";
 //   SIESIE_CRON_SECRET   shared with the pg_cron job in supabase/cron.sql
 //   Admin alerts (optional): RESEND_API_KEY, ALERT_EMAIL_FROM, ARKESEL_API_KEY, ARKESEL_SENDER_ID
 //   Feedback assistant (optional): ANTHROPIC_API_KEY. Without it, keyword rules read written answers.
+//   Push notifications: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (base64url), VAPID_SUBJECT (optional, mailto: or https:)
 
 export class ConfigError extends Error {}
 export class DbError extends Error {
@@ -117,6 +119,24 @@ export function alertDeps(): AlertDeps {
       if (error) throw dbError(error);
       return data;
     },
+    log: (message) => console.error(message),
+  };
+}
+
+/** Sends queued push notifications (siesie-push). The public key is the one the app subscribes with. */
+export function pushDeps(): PushDeps {
+  const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim();
+  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim();
+  if (!publicKey || !privateKey) throw new ConfigError("Push notifications are not set up: set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.");
+  const client = service();
+  return {
+    rpc: async (action, input) => {
+      const { data, error } = await client.rpc("siesie_push_queue", { action, input });
+      if (error) throw dbError(error);
+      return data;
+    },
+    fetch: (input, init) => fetch(input, init),
+    vapid: { publicKey, privateKey, subject: Deno.env.get("VAPID_SUBJECT")?.trim() || `mailto:${SUPPORT_EMAIL}` },
     log: (message) => console.error(message),
   };
 }

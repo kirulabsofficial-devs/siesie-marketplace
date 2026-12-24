@@ -1126,6 +1126,131 @@ try {
   pass("The partner bonus: earned once at the finished total, taken back if a payout fails, paid with the share, and always inside Siesie's commission while the worker's pay stays the same");
   }
 
+  // Push notifications: devices, what calls and requests queue, and the queue the Edge Function sends.
+  {
+    const push = async (who, pushAction, input = {}) => (await as(who, 'select public.siesie_push($1,$2::jsonb) as r', [pushAction, JSON.stringify(input)]))[0].r;
+    const pushQueue = (queueAction, input = {}) => db.transaction(async (tx) => {
+      await tx.exec('set local role service_role');
+      return (await tx.query('select public.siesie_push_queue($1,$2::jsonb) as r', [queueAction, JSON.stringify(input)])).rows[0].r;
+    });
+    const device = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/device-${n}:APA91b`, p256dh: 'B' + 'A'.repeat(86), auth: 'C'.repeat(22) });
+    const waiting = async () => (await db.query('select kind, data, topic, ttl, urgency from siesie_private.push_queue where user_id=$1 and taken_at is null order by id', [ids.worker])).rows;
+    const count = async (sql, params = []) => Number((await db.query(sql, params)).rows[0].n);
+    const missedNotices = () => count("select count(*) as n from public.siesie_notices where user_id=$1 and text like 'Missed % call from %'", [ids.worker]);
+    const missedEmails = () => count("select count(*) as n from public.siesie_emails where user_id=$1 and kind='missed_call'", [ids.worker]);
+    const callerName = (await db.query('select name from public.siesie_profiles where id=$1', [ids.customer])).rows[0].name;
+    // Earlier calls move out of the 5-minute limit on new calls.
+    await db.query("update public.siesie_calls set created_at=created_at-interval '10 minutes' where state not in ('ringing','accepted')");
+
+    await assert.rejects(push(null, 'status'), /permission denied/);
+    await assert.rejects(push('admin', 'status'), /customer or worker/);
+    await assert.rejects(push('worker', 'ring_everyone'), /Unknown notification action/);
+    for (const endpoint of ['https://evil.example/push', 'http://fcm.googleapis.com/fcm/send/x', 'https://fcm.googleapis.com.evil.example/x', 'https://user@fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://fcm.googleapis.com/x y']) {
+      await assert.rejects(push('worker', 'subscribe', { ...device(1), endpoint }), /can't get notifications/, endpoint);
+    }
+    await assert.rejects(push('worker', 'subscribe', { ...device(1), p256dh: 'short' }), /didn't work/);
+    await assert.rejects(push('worker', 'subscribe', { ...device(1), auth: 'x'.repeat(30) }), /didn't work/);
+    assert.deepEqual(await push('worker', 'status', { endpoint: device(1).endpoint }), { on: false, devices: 0 });
+
+    // Nobody who hasn't turned notifications on is queued anything; a caller hanging up before an answer is a missed call.
+    await db.query("update public.siesie_emails set created_at=created_at-interval '11 minutes' where kind='missed_call'");
+    const [noticesBefore, emailsBefore] = [await missedNotices(), await missedEmails()];
+    const quietId = crypto.randomUUID();
+    await call('customer', 'create', { callId: quietId, conversationId: c.id, mode: 'voice' });
+    await call('customer', 'end', { callId: quietId });
+    assert.equal((await call('worker', 'sync', { callId: quietId })).call.state, 'missed', 'Hanging up before an answer is a missed call, as on a phone');
+    assert.equal(await missedNotices(), noticesBefore + 1, 'The person called is told');
+    assert.equal(await missedEmails(), emailsBefore + 1, '...by email and text too');
+    assert.equal(await count('select count(*) as n from siesie_private.push_queue'), 0);
+
+    assert.deepEqual(await push('worker', 'subscribe', device(1)), { on: true, devices: 1 });
+    assert.deepEqual(await push('worker', 'subscribe', device(1)), { on: true, devices: 1 }, 'Subscribing again changes nothing');
+    for (let n = 2; n <= 7; n++) await push('worker', 'subscribe', device(n));
+    const kept = (await db.query('select endpoint from siesie_private.push_subscriptions where user_id=$1 order by id', [ids.worker])).rows.map((r) => r.endpoint);
+    assert.deepEqual(kept, [3, 4, 5, 6, 7].map((n) => device(n).endpoint), 'The 5 most recent devices are kept');
+    await push('customer', 'subscribe', device(7));
+    assert.equal((await push('worker', 'status', { endpoint: device(7).endpoint })).on, false, 'Logging into another account on the same phone moves the device');
+    assert.deepEqual(await push('customer', 'status', { endpoint: device(7).endpoint }), { on: true, devices: 1 });
+    assert.deepEqual(await push('customer', 'unsubscribe', { endpoint: device(7).endpoint }), { on: false, devices: 0 });
+    await push('customer', 'unsubscribe', { endpoint: device(6).endpoint });
+    assert.equal((await push('worker', 'status', { endpoint: device(6).endpoint })).on, true, "Only the device's own account can turn it off");
+    await assert.rejects(as('worker', 'select * from siesie_private.push_subscriptions'), /permission denied/);
+    await assert.rejects(as('worker', "select public.siesie_push_queue('take','{}')"), /permission denied/);
+    pass('Notifications: only browser push services and well-formed keys are accepted, 5 devices per person, a device follows whoever logs in, and only its account can turn it off');
+
+    // A call rings every device; answered or declined, that's the end of it.
+    const ringId = crypto.randomUUID();
+    await call('customer', 'create', { callId: ringId, conversationId: c.id, mode: 'video' });
+    let queued = await waiting();
+    assert.equal(queued.length, 1);
+    const { expiresAt, ...ringing } = queued[0].data;
+    assert.deepEqual([queued[0].kind, queued[0].urgency, queued[0].ttl, queued[0].topic], ['call', 'high', 45, ringId.replaceAll('-', '')]);
+    assert.deepEqual(ringing, { callId: ringId, conversationId: c.id, mode: 'video', from: callerName, role: 'worker' });
+    assert.ok(Math.abs(Number(expiresAt) - (Date.now() + 45_000)) < 10_000, 'It stops ringing when the call does');
+    await call('worker', 'accept', { callId: ringId });
+    await call('worker', 'end', { callId: ringId });
+    const declinedId = crypto.randomUUID();
+    await call('customer', 'create', { callId: declinedId, conversationId: c.id, mode: 'voice' });
+    await call('worker', 'decline', { callId: declinedId });
+    assert.deepEqual((await waiting()).map((q) => q.kind), ['call', 'call'], 'An answered or declined call is never a missed call');
+
+    // Missed: the caller hung up, or nobody answered in 45 seconds. Each replaces its ringing notification.
+    const hangUpId = crypto.randomUUID();
+    await call('customer', 'create', { callId: hangUpId, conversationId: c.id, mode: 'voice' });
+    await call('customer', 'end', { callId: hangUpId });
+    const timeoutId = crypto.randomUUID();
+    await call('customer', 'create', { callId: timeoutId, conversationId: c.id, mode: 'voice' });
+    await db.query("update public.siesie_calls set created_at=now()-interval '46 seconds' where id=$1", [timeoutId]);
+    assert.equal((await call('worker', 'sync', { callId: timeoutId })).call.state, 'missed');
+    queued = await waiting();
+    assert.deepEqual(queued.slice(2).map((q) => [q.kind, q.topic]), [
+      ['call', hangUpId.replaceAll('-', '')], ['missed_call', hangUpId.replaceAll('-', '')],
+      ['call', timeoutId.replaceAll('-', '')], ['missed_call', timeoutId.replaceAll('-', '')],
+    ]);
+    assert.deepEqual([queued[3].urgency, queued[3].ttl, queued[3].data.from, queued[3].data.expiresAt], ['normal', 86400, callerName, undefined]);
+    assert.equal(await missedNotices(), noticesBefore + 3);
+    assert.equal(await missedEmails(), emailsBefore + 1, 'Missed calls in a burst send one email and text, not one each');
+    pass('A call rings the worker\'s devices for as long as it rings; hanging up early or no answer leaves a missed call in its place, and missed-call texts are not repeated within 10 minutes');
+
+    // A new request tells the worker.
+    const requestId = 'SS-PUSH0001-0001';
+    assert.equal(await action('customer', 'request_booking', { ...booking, id: requestId, title: 'Fix the kitchen tiles', area: 'Osu' }), requestId);
+    const request = (await waiting()).at(-1);
+    assert.deepEqual([request.kind, request.urgency, request.ttl, request.topic], ['new_request', 'high', 86400, null]);
+    assert.deepEqual(request.data, { jobId: requestId, title: 'Fix the kitchen tiles', area: 'Osu', customer: callerName.split(' ')[0] });
+    pass('A new booking request tells the worker who asked, for what and where');
+
+    // The queue: each notification is taken once, with every device and the seconds it is still worth delivering.
+    const taken = await pushQueue('take', { limit: 100 });
+    assert.equal(taken.length, 7);
+    assert.ok(taken.every((t) => t.subscriptions.length === 4 && t.subscriptions.every((s) => s.endpoint.startsWith('https://fcm.googleapis.com/') && s.p256dh && s.auth)));
+    assert.ok(taken.filter((t) => t.kind === 'call').every((t) => t.ttl >= 1 && t.ttl <= 45));
+    assert.deepEqual(await pushQueue('take'), [], 'Each is taken once');
+    await db.query("insert into siesie_private.push_queue(user_id,kind,data,ttl,urgency,expires_at) values($1,'call','{}',45,'high',now()-interval '1 second')", [ids.worker]);
+    assert.deepEqual(await pushQueue('take'), [], 'A call that has stopped ringing is not sent');
+    const subs = (await db.query('select id from siesie_private.push_subscriptions where user_id=$1 order by id', [ids.worker])).rows.map((r) => Number(r.id));
+    await pushQueue('done', { items: [{ id: taken[0].id, sent: 2, failed: 2 }], ok: [subs[0]], gone: [subs[1]], failed: [subs[2]] });
+    assert.deepEqual((await db.query('select sent, failed from siesie_private.push_queue where id=$1', [taken[0].id])).rows[0], { sent: 2, failed: 2 });
+    const state = async () => (await db.query('select id, failures, last_ok_at is not null as ok from siesie_private.push_subscriptions where user_id=$1 order by id', [ids.worker])).rows.map((r) => [Number(r.id), r.failures, r.ok]);
+    assert.deepEqual(await state(), [[subs[0], 0, true], [subs[2], 1, false], [subs[3], 0, false]], 'A device its push service says is gone is forgotten');
+    for (let i = 0; i < 4; i++) await pushQueue('done', { failed: [subs[2]] });
+    assert.deepEqual((await state()).map(([id]) => id), [subs[0], subs[3]], '...and so is one that fails 5 times in a row');
+    await assert.rejects(pushQueue('flush'), /Unknown push queue action/);
+
+    // A test reaches only the device that asked, a few times at most.
+    await assert.rejects(push('worker', 'test', { endpoint: device(4).endpoint }), /Turn on notifications on this device first/);
+    await push('worker', 'test', { endpoint: device(6).endpoint });
+    const [check] = await pushQueue('take');
+    assert.deepEqual([check.kind, check.data, check.ttl, check.subscriptions.map((s) => s.endpoint)], ['test', { role: 'worker' }, 300, [device(6).endpoint]]);
+    await push('worker', 'test', { endpoint: device(6).endpoint });
+    await push('worker', 'test', { endpoint: device(6).endpoint });
+    await assert.rejects(push('worker', 'test', { endpoint: device(6).endpoint }), /wait a few minutes/);
+    await db.query("update siesie_private.push_queue set created_at=created_at-interval '4 days'");
+    await pushQueue('take');
+    assert.equal(await count('select count(*) as n from siesie_private.push_queue'), 0, 'The record of what was sent is cleared after 3 days');
+    pass('The push queue: taken once with every device, expired calls skipped, gone and failing devices forgotten, tests to one device and rate-limited, records cleared');
+  }
+
   // Comments and one phrase about a certificate aside, no message from the database says "pro" or "professional".
   const said = (await db.query("select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','siesie_private')")).rows
     .flatMap(({ proname, prosrc }) => prosrc.split('\n').filter((line) => !/^\s*--/.test(line) && /\b(pros?|professionals?)\b/i.test(line.replace('Your professional credential', '').replace(/PRO-|\^PRO/g, ''))).map((line) => `${proname}: ${line.trim()}`));

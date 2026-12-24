@@ -51,6 +51,7 @@ import { canSendIdentity, IDENTITY_DOC_OPTIONS, identityDocLabel, needsVideoCall
 import type { Challenge } from "../lib/liveness";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
+import { forgetPushDevice } from "../lib/push";
 import { creditDemoPartner, resetPartnerDemo } from "./partnerDemo";
 import { checkLiveSignup, emptyLiveDb, liveSnapshot, liveAction, clearLiveImages, removeImage, rpc, storagePath, uploadImage } from "./supabaseStore";
 import { requireSupabase } from "./supabase";
@@ -484,6 +485,8 @@ export async function signOut() {
   setSessionState({ pending: true });
   try {
     if (LIVE_BACKEND) {
+      // This device stops getting the account's calls and requests before the session goes.
+      await forgetPushDevice();
       const { error } = await requireSupabase().auth.signOut();
       if (error) throw error;
       clearLiveState();

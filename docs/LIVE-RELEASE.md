@@ -1,5 +1,14 @@
 # Live release status
 
+## Push notifications for calls and new requests: 24 December 2026
+
+- **What it is:** a worker turns on notifications for their phone. A call then rings it and a new request shows on it, even with Siesie closed; an unanswered call turns into a missed call. A caller hanging up before an answer now counts as a missed call, and missed-call emails and texts go out at most once every 10 minutes per person. See section 16 of `SUPABASE-LIVE.md`.
+- **Database:** `202612240002_push_notifications` applied in one transaction, after a read-only check (the line it patches in `siesie_call` matched exactly once, the missed-call email function matched the repository, none of the new objects existed, no call was in progress) and a rolled-back run on production with a made-up customer and worker: a non-push address was refused, hanging up early gave a missed call, and the worker's queue held the ring, the missed call and the new request.
+- **Verified afterwards:** `siesie_call` patched, both new tables have RLS on, both triggers enabled, signed-out callers can't use `siesie_push`, only the service role can use the queue; accounts (27), workers (11), jobs (9) and the live mode unchanged.
+- **Secrets:** `VAPID_PUBLIC_KEY` (the key in `src/lib/push.ts`), `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` set, after checking the private key signs for that public key.
+- **Edge Functions:** `siesie-push` deployed; without the cron secret it answers 403. `supabase/push.sql` run: notifications are sent as soon as they are queued, and every minute. One call made the way the schedule does returned `{"sent":0,"failed":0,"gone":0}`.
+- **Frontend:** goes live with the push to `main`. Still to check on a real phone: turn notifications on from the profile, send a test, then close Siesie and take a call.
+
 ## Siesie's own ID check, in place of Persona: 24 December 2026
 
 - **What it is:** workers photograph their ID and do a face check on their phone. A Siesie admin compares them, and the photos are deleted automatically as soon as the admin decides. See section 15 of `SUPABASE-LIVE.md`.

@@ -36,3 +36,7 @@ verify_jwt = true
 # Deletes ID photos after an admin decides. Called by pg_net and pg_cron with the cron secret only.
 [functions.siesie-files]
 verify_jwt = false
+
+# Sends push notifications (calls, missed calls, new requests). Called by pg_net and pg_cron with the cron secret only.
+[functions.siesie-push]
+verify_jwt = false

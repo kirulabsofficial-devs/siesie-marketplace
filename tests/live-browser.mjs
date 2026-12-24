@@ -7,6 +7,7 @@ import { build, preview } from 'vite';
 import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
 import { handleRequest } from '../supabase/functions/_shared/assistant.ts';
 import { deleteQueuedFiles } from '../supabase/functions/_shared/files.ts';
+import { composePush } from '../supabase/functions/_shared/push.ts';
 import { compose } from '../supabase/functions/_shared/mail/templates.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
@@ -86,12 +87,13 @@ const rpc = async (id, name, body) => {
     siesie_remove_portfolio_photo: ['select public.siesie_remove_portfolio_photo($1) as result', [body.photo_id]],
     siesie_check_signup: ['select public.siesie_check_signup($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
     siesie_submit_identity: ['select public.siesie_submit_identity($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
+    siesie_push: ['select public.siesie_push($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name], `Unexpected RPC: ${name}`);
   return (await as(id, ...routes[name]))[0].result;
 };
-async function context() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone', 'camera'] });
+async function context(using = browser) {
+  const ctx = await using.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone', 'camera'] });
   await ctx.addInitScript(() => {
     window.__media = []; window.__pcs = [];
     // Every note of a ringtone or chime starts oscillators: counting them tells us what is sounding.
@@ -926,6 +928,100 @@ try {
   await newProPage.getByRole('dialog', { name: /photo 1 of 4/ }).waitFor();
   await newProPage.screenshot({ path: 'test-results/portfolio-public.png' });
   console.log('PASS Workers add up to 5 photos of their work and remove them, files included; customers see them on the public profile');
+  // Notifications: a worker turns them on for their phone, sends a test, and the real service worker shows a push.
+  // Headless Chromium's shell has no notifications at all, so this runs in full Chromium (new headless mode).
+  const pushBrowser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+  const proContext = await context(pushBrowser);
+  await proContext.grantPermissions(['notifications'], { origin: base });
+  await proContext.addInitScript(() => {
+    // Headless Chromium has no push service: this stands in for the browser's side of a subscription, kept as a browser keeps it.
+    const saved = () => JSON.parse(localStorage.getItem('test.push') || 'null');
+    const subscription = (state) => state && {
+      endpoint: state.endpoint,
+      options: { applicationServerKey: Uint8Array.from(atob(state.key), (c) => c.charCodeAt(0)).buffer, userVisibleOnly: true },
+      toJSON: () => ({ endpoint: state.endpoint, expirationTime: null, keys: { p256dh: 'B' + 'A'.repeat(86) + '==', auth: 'C'.repeat(22) } }),
+      unsubscribe: async () => { localStorage.removeItem('test.push'); return true; },
+    };
+    PushManager.prototype.getSubscription = async () => subscription(saved());
+    PushManager.prototype.subscribe = async (options) => {
+      const state = { endpoint: 'https://fcm.googleapis.com/fcm/send/efua-phone:APA91b', key: btoa(String.fromCharCode(...new Uint8Array(options.applicationServerKey))), visible: options.userVisibleOnly };
+      localStorage.setItem('test.push', JSON.stringify(state));
+      return subscription(state);
+    };
+  });
+  const pushPage = await proContext.newPage(); lastPage = pushPage;
+  pushPage.on('pageerror', error => errors.push(error.message));
+  await pushPage.goto(base + '/login?as=worker&next=/work');
+  await pushPage.getByLabel('Email address', { exact: true }).fill(newProUser.email);
+  await pushPage.getByLabel('Password', { exact: true }).fill('TestPassword123!');
+  await pushPage.getByRole('button', { name: 'Log in', exact: true }).click();
+  await pushPage.waitForURL(url => url.pathname === '/work');
+  const phone = 'https://fcm.googleapis.com/fcm/send/efua-phone:APA91b';
+  const devicesOf = async () => (await db.query('select endpoint from siesie_private.push_subscriptions where user_id=$1', [pro])).rows.map((r) => r.endpoint);
+  const siesieKey = (await readFile('src/lib/push.ts', 'utf8')).match(/"(B[A-Za-z0-9_-]{86})"/)[1];
+  await pushPage.goto(base + '/work');
+  const pushPrompt = pushPage.getByRole('region', { name: "Don't miss calls and new requests" });
+  await pushPrompt.getByRole('button', { name: 'Turn on notifications' }).waitFor();
+  await pushPage.screenshot({ path: 'test-results/push-prompt.png' });
+  await pushPage.goto(base + '/work/profile');
+  const alerts = pushPage.getByRole('region', { name: 'Calls and requests on this device' });
+  await alerts.getByText('Off on this device.').waitFor();
+  await alerts.getByRole('button', { name: 'Turn on notifications' }).click();
+  await alerts.getByText(/^This device gets your calls and new requests\./).waitFor();
+  await pushPage.getByText('Notifications are on. Calls and new requests will reach this device.').waitFor();
+  assert.deepEqual(await devicesOf(), [phone]);
+  const subscribed = await pushPage.evaluate(() => JSON.parse(localStorage.getItem('test.push')));
+  assert.equal(subscribed.visible, true, 'Every push shows a notification');
+  assert.equal(Buffer.from(subscribed.key, 'base64').toString('base64url'), siesieKey, "Subscribed with Siesie's public key");
+  await alerts.getByRole('button', { name: 'Send a test notification' }).click();
+  await pushPage.getByText('Test sent. It should arrive on this device in a few seconds.').waitFor();
+  assert.deepEqual((await db.query('select kind, endpoint from siesie_private.push_queue where user_id=$1', [pro])).rows, [{ kind: 'test', endpoint: phone }]);
+  await alerts.scrollIntoViewIfNeeded(); await pushPage.screenshot({ path: 'test-results/push-settings.png' });
+  // A real push, delivered to the real service worker by Chromium.
+  const cdp = await proContext.newCDPSession(pushPage);
+  const registrations = new Map();
+  cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: list }) => { for (const r of list) registrations.set(r.registrationId, r); });
+  await cdp.send('ServiceWorker.enable');
+  let registration;
+  for (let i = 0; i < 50 && !registration; i++) { registration = [...registrations.values()].find((r) => r.scopeURL === base + '/' && !r.isDeleted); if (!registration) await pushPage.waitForTimeout(100); }
+  assert.ok(registration, 'The service worker is registered');
+  const request = composePush('new_request', { jobId: 'SS-TEST0001-0001', title: 'Retile the bathroom', area: 'East Legon', customer: 'Ama' });
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: registration.registrationId, data: JSON.stringify(request) });
+  let shown = null;
+  for (let i = 0; i < 50 && !shown; i++) {
+    shown = await pushPage.evaluate(async () => {
+      const notices = await (await navigator.serviceWorker.getRegistration('/')).getNotifications();
+      return notices.length ? notices.map((n) => ({ title: n.title, body: n.body, tag: n.tag, url: n.data?.url, silent: n.silent })) : null;
+    });
+    if (!shown) await pushPage.waitForTimeout(100);
+  }
+  assert.deepEqual(shown, [{ title: 'New job request', body: 'Ama in East Legon sent you a request: "Retile the bathroom". Tap to send your quote.', tag: 'job-SS-TEST0001-0001', url: '/work/jobs/SS-TEST0001-0001', silent: true }], 'Shown quietly, as Siesie is on screen');
+  await cdp.detach();
+  // Tapping it moves the open Siesie to the request; nothing outside Siesie opens.
+  await pushPage.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'siesie:open', url: '/work/jobs' } })));
+  await pushPage.waitForURL((url) => url.pathname === '/work/jobs');
+  await pushPage.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'siesie:open', url: '//evil.example/' } })));
+  await pushPage.goto(base + '/work');
+  await pushPage.getByRole('heading', { name: 'Your requests' }).waitFor();
+  assert.equal(await pushPrompt.count(), 0, 'No prompt once notifications are on');
+  // If the device drops off the account, opening Siesie puts it back.
+  await db.query('delete from siesie_private.push_subscriptions where user_id=$1', [pro]);
+  await pushPage.reload();
+  for (let i = 0; i < 50 && !(await devicesOf()).length; i++) await pushPage.waitForTimeout(100);
+  assert.deepEqual(await devicesOf(), [phone]);
+  await pushPage.goto(base + '/work/profile');
+  await alerts.getByRole('button', { name: 'Turn off' }).click();
+  await alerts.getByText('Off on this device.').waitFor();
+  assert.deepEqual(await devicesOf(), []);
+  assert.equal(await pushPage.evaluate(() => localStorage.getItem('test.push')), null, 'The browser subscription goes too');
+  await alerts.getByRole('button', { name: 'Turn on notifications' }).click();
+  await alerts.getByText(/^This device gets your calls and new requests\./).waitFor();
+  await pushPage.getByRole('button', { name: /^Log out/ }).first().click();
+  await pushPage.waitForURL((url) => url.pathname === '/');
+  assert.deepEqual(await devicesOf(), [], "After logging out, this phone doesn't get the account's calls");
+  } finally { await pushBrowser.close(); }
+  console.log('PASS Workers turn on notifications for calls and new requests, test them, and turn them off; a push shows on the real service worker; logging out takes the device off');
   assert.deepEqual(errors, []);
   console.log('PASS Incoming calls across pages, decline, permission denial, logout, cleanup and live/demo separation; no browser errors');
 } catch (error) { console.error(error); if (lastPage) { await lastPage.screenshot({ path: 'test-results/live-failure.png' }).catch(() => { }); console.error('Page at failure: ' + lastPage.url()); console.error(await lastPage.locator('body').innerText().catch(e => '(could not read the page: ' + e.message + ')')); } process.exitCode = 1; }

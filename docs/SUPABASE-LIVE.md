@@ -426,12 +426,39 @@ Not covered yet: photos uploaded to `verification/` and never sent (the worker c
 
 The face tracker is Apache-2.0 (`@mediapipe/tasks-vision` 1.5.0). The model is Google's `face_landmarker.task`, float16 version 1 (sha256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`), from `storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/`. The privacy policy describes the check and when photos are deleted.
 
+## 16. Push notifications: calls ring, and new requests arrive, with Siesie closed
+
+Built on 24 December 2026. Not live until the steps below are done. Before this, a call only rang while the worker had Siesie open, and a new request reached them by email and text only.
+
+**For a worker.** On the Requests page a card asks them to **Turn on notifications**; their profile has the same switch (**Calls and requests on this device**), a **Send a test notification** button and **Turn off**. Each phone or computer is turned on separately, up to 5 per person. Then:
+
+- **A call** shows "Incoming voice call · Ama Mensah is calling you on Siesie. Tap to answer." with the phone's notification sound, and keeps buzzing on Android until it's answered or stops. Tapping it opens the conversation, where the call is already ringing. If the caller hangs up or nobody answers in 45 seconds, it turns into "Missed voice call". A phone that was off and gets it late sees only the missed call.
+- **A new request** shows "New job request · Ama in East Legon sent you a request: "Retile the bathroom". Tap to send your quote." and opens the job.
+- With Siesie on screen, the notification is silent: the app rings and chimes itself.
+
+What a web notification can't do: play a ringtone on a loop the way WhatsApp does (that needs a native app), or reach an iPhone unless Siesie was added to the Home Screen (iOS 16.4 or later) and turned on from there. The app tells iPhone users this.
+
+**How it works.** The browser subscribes at its push service (Google for Chrome, Edge on Android and most Android browsers; Mozilla; Apple; Microsoft) with Siesie's public VAPID key, and `siesie_push` keeps the address and keys in `siesie_private.push_subscriptions`. Only those four push services are accepted. Triggers queue a notification in `siesie_private.push_queue` when a call starts, a call is missed, or a booking request arrives (nothing is queued for someone with notifications off). The `siesie-push` Edge Function encrypts each one for each device (RFC 8291, so the push service can't read it), signs it with the private key (RFC 8292), and sends it with a time limit: a call is only delivered while it is still ringing. A device its push service says is gone, or that fails 5 times in a row, is forgotten. `public/sw.js` shows what arrives. Logging out takes the device off the account, and logging into another account on the same phone moves it there only when that person turns notifications on. The code has no outside packages (`supabase/functions/_shared/webpush.ts`) and is checked against RFC 8291's worked example.
+
+**Calls now count as missed when the caller hangs up first**, as on a phone. The person called gets the in-app notice, the push, and the existing missed-call email and text. To keep that from becoming a flood, missed-call emails and texts go out at most once every 10 minutes per person.
+
+To switch it on, in this order:
+
+1. In the SQL editor run `supabase/migrations/202612240002_push_notifications.sql` once, after every earlier migration. It patches one line of `siesie_call` in place and stops with an error if the function differs from the repository.
+2. Set the Edge Function secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (`mailto:support@siesie.app`). The public key must be the one in `src/lib/push.ts` (or `VITE_PUSH_PUBLIC_KEY`, if set): browsers subscribe with that key, and push services refuse messages signed by any other. To make a new pair, generate a P-256 key and store the public key as 65 bytes base64url and the private key as its 32-byte `d`, base64url. Changing the pair later means everyone turns notifications on again.
+3. `supabase functions deploy siesie-push --no-verify-jwt`. It uses the `SIESIE_CRON_SECRET` the other functions already have.
+4. In the SQL editor run `supabase/push.sql` once: sends each notification as soon as it is queued, and every minute as a back-up.
+5. Redeploy the site.
+6. On a phone: log in as a worker, turn notifications on from the profile, tap **Send a test notification**, then close Siesie and have someone call you.
+
+What was sent: `select id, kind, created_at, taken_at, sent, failed from siesie_private.push_queue order by id desc limit 20;` (rows are cleared after 3 days). If nothing arrives, the `siesie-push` logs name the push service and its answer.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.
 - Identity images and booking/dispute images are in a private bucket. Access is limited to the owner, relevant booking participants (job images only), and admins. Signed URLs last five minutes. ID photos are deleted once an admin decides (section 15). Public portfolio images go in a separate bucket.
 - Live job, document and profile data stay in memory. Only the Supabase login session is persisted by the Auth SDK; demo state never authorizes a live request.
-- Chat and call signaling are polled while the app is open. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. Signals for expired calls that neither party reopens, and old call metadata, are cleared by the scheduled housekeeping in section 7.
+- Chat and call signaling are polled while the app is open; push notifications (section 16) reach a worker whose app is closed. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. Signals for expired calls that neither party reopens, and old call metadata, are cleared by the scheduled housekeeping in section 7.
 - One device can own each side of an answered call. Other tabs cannot send signals, obtain relay credentials or end that device's call.
 - Browsers never record a payment, payout or refund. Only Edge Functions holding the service-role key can call `siesie_payments`, and they act only on Paystack's answers: webhooks must carry a valid signature, every charge is re-verified with Paystack, and each update applies once however often Paystack retries. The one exception is a manual payout: it is recorded on a signed-in admin's word, through the same Edge Function, and only while the payout is waiting in manual mode. Checkout and transfer tables are not readable from the browser.
 - Payouts and refunds rely on Paystack's records for reconciliation. Compare Paystack's transactions and transfers with Admin → Transactions regularly.
@@ -442,6 +469,7 @@ The face tracker is Apache-2.0 (`@mediapipe/tasks-vision` 1.5.0). The model is G
 npm run typecheck
 npm run test:consistency
 npm run test:liveness
+npm run test:push
 npm run test:supabase
 npm run test:payments
 npm run test:live

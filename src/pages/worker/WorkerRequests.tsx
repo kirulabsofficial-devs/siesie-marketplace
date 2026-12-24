@@ -14,6 +14,7 @@ import { useReveal } from "../../lib/motion";
 import { AcceptDialog, DeclineDialog } from "./dialogs";
 import { CustomerTierTag } from "../../components/HomeCare";
 import { IdentityVerification } from "../../components/IdentityVerification";
+import { PushPrompt } from "../../components/PushNotifications";
 import { WorkerReferralStrip } from "../../components/WorkerReferralCard";
 
 export function WorkerRequests() {
@@ -40,6 +41,7 @@ export function WorkerRequests() {
   return (
     <div ref={ref}>
       <IdentityVerification worker={worker} />
+      <PushPrompt userId={userId} />
 
       <header data-reveal="fade">
         <p className="text-sm font-semibold text-ink-soft">Hi {firstName(worker.name)}</p>
