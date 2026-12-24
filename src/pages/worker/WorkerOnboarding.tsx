@@ -18,7 +18,6 @@ import {
   payoutOf, saveDraft, stepErrors, stepReady, STEPS, toProfile, type Certificate, type Draft, type StepErrors, type StepId,
 } from "../../lib/onboarding";
 import { readAsTyped } from "../../lib/serviceSearch";
-import { PERSONA_SIMULATED } from "../../lib/verification";
 import { isPartnerCode, normalizeWorkerReferralCode } from "../../lib/workerReferrals";
 
 const ASK: Record<StepId, { title: string; lead: ReactNode }> = {
@@ -37,9 +36,7 @@ const COMMON: ServiceId[] = ["cleaning", "tiling", "plumbing", "electrical", "ca
 
 const ID_NOTE = !LIVE_BACKEND
   ? "This is the prototype, so the ID check passes by itself."
-  : PERSONA_SIMULATED
-    ? "Next is a short ID check with our partner Persona. It is in test mode, so their page will say it's a test."
-    : "Next is a short ID check with our partner Persona. Have your Ghana Card or passport with you, and your phone for a selfie.";
+  : "Next is a short ID check: a photo of your ID, then a quick face check with your phone's camera.";
 
 type Set = (patch: Partial<Draft>) => void;
 interface StepProps { draft: Draft; set: Set; errors: StepErrors }

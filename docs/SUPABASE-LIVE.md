@@ -383,10 +383,53 @@ How it works:
 - **Waitlist mode.** The `/partner` page, applications and partner accounts all work. A partner's link leads to the waitlist form and the code is kept with that worker's place.
 - **Privacy.** Partners see their workers' names, services, ID-check status and job totals. They never see phone numbers, ID documents, customers or addresses. Applications hold a name, phone number, email address and business registration number, and only admins can read them. The privacy policy should say so.
 
+## 15. Siesie's ID check (in place of Persona)
+
+Built on 24 December 2026. Not live until the steps below are done. After signing up at `/join`, a worker goes to `/verify-id`, which asks one thing per screen:
+
+1. **Which ID.** Ghana Card, passport, driver's license, voter ID, or an NIA slip (checked by the team on a video call). Plus the number. A voter ID or NIA slip also needs the worker to confirm their payout MoMo is in their own name.
+2. **A photo of the ID.** Optional for an NIA slip.
+3. **A face check on their phone.** About 20 seconds: look straight, then blink, turn left and turn right, in a random order. It runs on the phone with Google's MediaPipe face tracker (`src/lib/faceTracker.ts`; the rules are in `src/lib/liveness.ts`). The engine comes with the build and the model is served from `/models/face_landmarker.task`, so nothing goes to Google. Three photos are sent: the straight look and both head turns. If the camera is blocked, busy or missing, or the check fails twice, the worker can send a selfie and be checked on a WhatsApp video call instead. On a computer with no camera, a QR code opens `/verify-id` on their phone.
+4. **Review and consent.** Then **Send to Siesie**, which uploads the photos to `siesie-private/<user id>/verification/` and calls `siesie_submit_identity`. If an upload fails halfway, the app deletes what it already sent.
+
+**What admins see** (Admin → Verifications): the ID photo, the selfie and both head turns side by side, which challenges were done and how long it took. Approve when it is the same person in all of them and the ID looks genuine. With no face check (a video call, an NIA slip, or an older submission), video-call the worker on WhatsApp first: approving then needs a note of at least 10 characters saying when.
+
+**Deleting the photos.** The moment an admin approves or sends a check back, a trigger takes the ID photo, selfie and face-check frames off the worker's record, notes when (`imagesDeletedAt`) and queues the files in `siesie_private.file_deletions`. The `siesie-files` Edge Function deletes them through the Storage API (SQL can't delete storage files), straight away through a pg_net trigger and again every 15 minutes. A file that won't delete is tried again after 5 minutes, up to 8 times. The queue rows stay as a record of when each file went. The ID type and number stay for as long as the account exists, so the same ID can't be used for a second account.
+
+**What the face check proves, and what it doesn't.** A printed photo can't blink, and turning a flat photo doesn't move the nose towards one cheek the way a head does, so it stops the easy tricks. It runs on the worker's phone, though, so someone who changes the app could fake its answers. That is why an admin still compares the photos before anyone is verified. Head-turn directions have so far only been checked with synthetic faces in tests: try it on a real phone before relying on it.
+
+To switch it on, in this order:
+
+1. In the SQL editor run `supabase/migrations/202612240001_siesie_id_check.sql` once, after every earlier migration. It patches `siesie_action` in place and stops with an error if the function differs from the repository.
+2. `supabase functions deploy siesie-files --no-verify-jwt`. It uses the `SIESIE_CRON_SECRET` the other functions already have.
+3. In the SQL editor run `supabase/files.sql` once.
+4. Redeploy the site.
+5. `supabase functions delete persona-verification`, and remove the `PERSONA_API_KEY` (or `PERSONA_ID`), `PERSONA_TEMPLATE_ID` and `PERSONA_WEBHOOK_SECRET` secrets. Turn off the webhook in Persona's dashboard. The `siesie_persona` SQL function stays for now: nothing calls it, and only the service role can.
+
+Photos from before this change, on workers who were already decided, are not deleted by the migration. To delete them too, run this once (it queues their files the same way):
+
+```sql
+do $$
+declare r record; ref text;
+begin
+  for r in select p.id, p.documents from public.siesie_worker_private p join public.siesie_workers w on w.id = p.id
+           where w.verification in ('verified', 'rejected') and (p.documents ? 'frontPhoto' or p.documents ? 'selfie' or p.documents ? 'livenessFrames') loop
+    for ref in select siesie_private.identity_images(r.documents) loop
+      perform siesie_private.queue_file_deletion(ref, 'Decided before the Siesie ID check');
+    end loop;
+    update public.siesie_worker_private set documents = (r.documents - 'frontPhoto' - 'selfie' - 'livenessFrames') || jsonb_build_object('imagesDeletedAt', now()::text) where id = r.id;
+  end loop;
+end $$;
+```
+
+Not covered yet: photos uploaded to `verification/` and never sent (the worker closed the app mid-send and the app's own cleanup didn't run). Nothing deletes those yet.
+
+The face tracker is Apache-2.0 (`@mediapipe/tasks-vision` 1.5.0). The model is Google's `face_landmarker.task`, float16 version 1 (sha256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`), from `storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/`. The privacy policy describes the check and when photos are deleted.
+
 ## Security and data behavior
 
 - Default-deny RLS and revoked direct browser table privileges; explicit security-definer RPCs enforce authenticated roles, ownership, membership and state transitions. Function search paths are fixed.
-- Identity images and booking/dispute images are in a private bucket. Access is limited to the owner, relevant booking participants (job images only), and admins. Signed URLs last five minutes. Public portfolio images go in a separate bucket.
+- Identity images and booking/dispute images are in a private bucket. Access is limited to the owner, relevant booking participants (job images only), and admins. Signed URLs last five minutes. ID photos are deleted once an admin decides (section 15). Public portfolio images go in a separate bucket.
 - Live job, document and profile data stay in memory. Only the Supabase login session is persisted by the Auth SDK; demo state never authorizes a live request.
 - Chat and call signaling are polled while the app is open. No Realtime publication needs to be enabled. Active call signals are deleted when a participant ends the call or either participant next observes expiry. Signals for expired calls that neither party reopens, and old call metadata, are cleared by the scheduled housekeeping in section 7.
 - One device can own each side of an answered call. Other tabs cannot send signals, obtain relay credentials or end that device's call.
@@ -398,6 +441,7 @@ How it works:
 ```powershell
 npm run typecheck
 npm run test:consistency
+npm run test:liveness
 npm run test:supabase
 npm run test:payments
 npm run test:live

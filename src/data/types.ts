@@ -116,7 +116,15 @@ export interface Worker {
     submittedAt: string;
     frontPhoto?: string;
     selfie?: string;
-    provider?: "persona" | "didit" | "manual";
+    /** siesie: Siesie's own ID check (an ID photo, a face check on the phone, and an admin's review). */
+    provider?: "siesie" | "persona" | "didit" | "manual";
+    /** Turned left, then right, from the face check. Gone once an admin has decided. */
+    livenessFrames?: string[];
+    /** How the worker showed they are a real person: the face check on their phone, or a WhatsApp video call with the team. */
+    liveness?: { method: "camera" | "video_call"; challenges?: string[]; seconds?: number; passedAt?: string };
+    /** When the ID photos and face-check frames were deleted, after the admin's decision. */
+    imagesDeletedAt?: string;
+    /** Left on workers who started Persona's check before Siesie had its own. */
     personaInquiryId?: string;
     personaStatus?: string;
     /** Left on pros Didit verified before Siesie moved to Persona. */

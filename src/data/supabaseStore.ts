@@ -56,7 +56,8 @@ async function hydrate(value: unknown, field = ""): Promise<unknown> {
   // A profile photo that can't be signed shows initials instead; it must never block the whole snapshot.
   if (typeof value === "string" && field === "avatar") return resolveImage(value).then((url) => url || undefined).catch(() => undefined);
   if (typeof value === "string") return ["src", "frontPhoto", "selfie", "photo"].includes(field) ? resolveImage(value) : value;
-  if (Array.isArray(value)) return Promise.all(value.map((item) => hydrate(item)));
+  // The face-check frames are a list of storage paths, signed like any other photo.
+  if (Array.isArray(value)) return Promise.all(value.map((item) => hydrate(item, field === "livenessFrames" ? "src" : "")));
   if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([key, item]) => [key, await hydrate(item, key)])));
   return value;
 }

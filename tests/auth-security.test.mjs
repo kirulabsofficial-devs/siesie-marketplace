@@ -59,35 +59,28 @@ test('after three failed logins each further one waits longer, up to five minute
   assert.equal(waitText(60_000), '1 minute');
 });
 
-// Identity check messages: success only from the server's own "verified", never from starting
-// or coming back from Persona (security report, 10 December 2026, section 3.2).
-test('ID check messages report verified only when the server says so', async () => {
-  const { verificationMessage, ID_CHECK_NOTE } = await import('../src/lib/verification.ts');
-  assert.equal(verificationMessage({ verification: 'verified', status: 'approved' }).tone, 'success');
-  for (const status of ['created', 'pending', 'completed', 'needs_review', undefined, null, 'something_new']) {
-    const message = verificationMessage({ verification: 'pending', status });
-    assert.equal(message.tone, 'info', `${status} is not a success`);
-    assert.doesNotMatch(message.text, /verified/i, `${status} never says verified`);
+// Siesie's ID check: who can send their ID, whose ID is with the team, and when an admin must video-call
+// first. The server holds the same rules (siesie_submit_identity and the review in siesie_action), and a
+// worker is only ever shown as verified from the server's own "verified".
+test('ID check state: who can send, who is waiting, and who needs a video call', async () => {
+  const { canSendIdentity, identityWithTeam, needsVideoCall, ID_CHECK_NOTE } = await import('../src/lib/verification.ts');
+  const w = (verification, ghanaCard) => ({ verification, ghanaCard });
+  assert.equal(canSendIdentity(w('not_submitted')), true);
+  assert.equal(canSendIdentity(w('rejected', { provider: 'siesie', liveness: { method: 'camera' } })), true, 'Sent back: send again');
+  assert.equal(canSendIdentity(w('pending', { provider: 'siesie' })), true, 'Signed up, ID not sent yet');
+  assert.equal(canSendIdentity(w('pending', { provider: 'persona', personaStatus: 'created' })), true, 'An unfinished Persona check is replaced');
+  for (const status of ['completed', 'needs_review', 'approved']) {
+    assert.equal(canSendIdentity(w('pending', { provider: 'persona', personaStatus: status })), false, `A finished Persona check (${status}) waits for an admin`);
   }
-  // Persona saying "approved" isn't enough on its own: the server must have recorded it.
-  assert.notEqual(verificationMessage({ verification: 'pending', status: 'approved' }).tone, 'success');
-  for (const [verification, status] of [['rejected', 'declined'], ['pending', 'failed'], ['pending', 'expired'], ['rejected', null]]) {
-    assert.equal(verificationMessage({ verification, status }).tone, 'error');
-  }
+  assert.equal(canSendIdentity(w('pending', { provider: 'siesie', selfie: 'storage://siesie-private/x' })), false);
+  assert.equal(canSendIdentity(w('verified', { provider: 'siesie' })), false);
+  assert.equal(identityWithTeam(w('pending', { provider: 'siesie', selfie: 's' })), true);
+  assert.equal(identityWithTeam(w('pending', { provider: 'siesie' })), false);
+  assert.equal(identityWithTeam(w('verified', { selfie: 's' })), false);
+  assert.equal(needsVideoCall(w('pending', { selfie: 's', docKind: 'ghana_card', liveness: { method: 'camera' } })), false);
+  assert.equal(needsVideoCall(w('pending', { selfie: 's', docKind: 'ghana_card', liveness: { method: 'video_call' } })), true);
+  assert.equal(needsVideoCall(w('pending', { selfie: 's', docKind: 'nia_slip', liveness: { method: 'camera' } })), true);
+  assert.equal(needsVideoCall(w('pending', { selfie: 's', frontPhoto: 'f' })), true, 'An older submission without a face check');
+  assert.equal(needsVideoCall(w('verified', { docKind: 'nia_slip' })), false, 'No photos, nothing to call about');
   assert.match(ID_CHECK_NOTE, /phone/);
-});
-
-// Persona approves a few seconds after someone finishes, so the return page asks again briefly.
-test('a finished ID check is asked about again until Persona decides', async () => {
-  const { settledCheck } = await import('../src/lib/verification.ts');
-  const run = async (answers) => {
-    let calls = 0;
-    const result = await settledCheck(async () => answers[Math.min(calls++, answers.length - 1)], { tries: 4, waitMs: 1 });
-    return { result, calls };
-  };
-  const pending = (status) => ({ verification: 'pending', status });
-  const approved = { verification: 'verified', status: 'approved' };
-  assert.deepEqual(await run([pending('completed'), pending('completed'), approved]), { result: approved, calls: 3 });
-  assert.equal((await run([pending('completed')])).calls, 4, 'gives up, and reports a review');
-  assert.equal((await run([pending('created')])).calls, 1, 'an unfinished check is not waited on');
 });

@@ -1,5 +1,14 @@
 # Live release status
 
+## Siesie's own ID check, in place of Persona: 24 December 2026
+
+- **What it is:** workers photograph their ID and do a face check on their phone. A Siesie admin compares them, and the photos are deleted automatically as soon as the admin decides. See section 15 of `SUPABASE-LIVE.md`.
+- **Database:** `202612240001_siesie_id_check` applied in one transaction, after a read-only check (each line it patches in `siesie_action` matched exactly once, and none of the new objects existed) and a rolled-back run on production with a made-up worker and admin.
+- **Verified afterwards:** the patched `siesie_action` and the new functions match the repository; signed-out callers can't send an ID; only the service role can use the deletion queue; accounts, workers, jobs and the live mode are unchanged.
+- **Edge Functions:** `siesie-files` deployed. `supabase/files.sql` run: deletions start straight away and run every 15 minutes. One call made the way the schedule does returned `{"deleted":0,"failed":0}`.
+- **Still to do:** delete the `persona-verification` function and the `PERSONA_API_KEY` and `PERSONA_TEMPLATE_ID` secrets (the old `DIDIT_API_KEY` and `DIDIT_WORKFLOW_ID` are still there too). One worker decided before this change still has ID photos stored: the SQL in section 15 deletes them.
+- **Frontend:** goes live with the push to `main`.
+
 ## Photos of past work, up to 5: 21 December 2026
 
 - **What it is:** workers add and remove up to 5 photos of their work on Your profile. See section 13 of `SUPABASE-LIVE.md`.

@@ -333,7 +333,7 @@ export function LiveLogin() {
     finally { setBusy(false); }
   }
 
-  // A new professional: Google or email, then the Persona ID check. Neither route skips the check.
+  // A new worker: Google or email, then the ID check. Neither route skips the check.
   const workerSignup = !team && role === "worker" && mode === "signup";
 
   return <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">

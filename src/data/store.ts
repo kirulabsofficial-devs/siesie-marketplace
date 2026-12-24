@@ -47,7 +47,8 @@ import {
   workerMapCoords,
 } from "../lib/geo";
 import { MAX_PORTFOLIO_PHOTOS, normalizeAltDocumentNumber, normalizeDocNumber, normalizeGhanaCard, normalizePayoutKey, normalizePhone, validateAccount, validateWorkerProfile } from "../lib/validation";
-import { identityDocLabel, verificationTierOf } from "../lib/verification";
+import { canSendIdentity, IDENTITY_DOC_OPTIONS, identityDocLabel, needsVideoCall, VIDEO_CALL_NOTE, verificationTierOf } from "../lib/verification";
+import type { Challenge } from "../lib/liveness";
 import { rankWorkers, readQuery } from "../lib/serviceSearch";
 import { LIVE_BACKEND } from "./runtime";
 import { creditDemoPartner, resetPartnerDemo } from "./partnerDemo";
@@ -1361,78 +1362,136 @@ export async function claimWorkerRole(referralCode?: string) {
   });
 }
 
-type IdentityCheck = { verification: string; status: string | null; inquiryId: string | null };
+/** What a worker sends for Siesie's ID check. The photos are JPEG data URLs taken on their phone. */
+export interface IdentitySubmission {
+  docKind: IdentityDocKind;
+  number: string;
+  /** The ID itself. Only the NIA slip and team check can go without. */
+  frontPhoto?: string;
+  selfie: string;
+  liveness:
+    | { method: "camera"; frames: [string, string]; challenges: Challenge[]; seconds: number }
+    | { method: "video_call" };
+  momoNameConfirmed?: boolean;
+  guarantorName?: string;
+  guarantorPhone?: string;
+}
 
+/** The prototype skips the ID check at sign-up, so a demo can go straight on to bookings. */
 function approveInPrototype(w: Worker, number?: string) {
   const at = now();
   w.verification = "verified";
-  w.verificationNote = "Verified by Persona (Government ID).";
+  w.verificationNote = "Verified in the prototype, which skips the ID check.";
   w.ghanaCard = {
     ...(w.ghanaCard ?? {}),
-    provider: "persona",
-    personaInquiryId: `inq_${uid("kyc").replace(/[^A-Za-z0-9]/g, "")}`,
-    personaStatus: "approved",
-    documentType: "Government ID",
-    number: number || w.ghanaCard?.number || "PERSONA-VERIFIED-ID",
+    provider: "siesie",
+    docKind: "ghana_card",
+    documentType: "Ghana Card",
+    number: number || w.ghanaCard?.number || "Prototype ID",
     submittedAt: w.ghanaCard?.submittedAt ?? at,
     verifiedAt: at,
-    verifiedName: w.name,
   };
 }
 
-/** Starts a Persona ID check for the signed-in professional and sends the browser to Persona. */
-export async function startIdentityVerification(callbackPath = "/work?persona=1"): Promise<{ inquiryId: string; url: string; status: string } | null> {
+/** The document number as the server keeps it, or an error the worker can act on. */
+function identityNumber(docKind: IdentityDocKind, raw: string): string {
+  if (docKind === "ghana_card") {
+    const card = normalizeGhanaCard(raw);
+    if (!/^GHA-\d{9}-\d$/.test(card)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
+    return card;
+  }
+  if (docKind === "nia_slip") return raw.trim().toUpperCase().slice(0, 30);
+  const number = normalizeAltDocumentNumber(raw);
+  if (!/^[A-Z0-9/-]{5,24}$/.test(number)) throw new ActionError("Enter a valid document number (5–24 letters or numbers).");
+  return number;
+}
+
+/**
+ * Sends Siesie's ID check for a Siesie admin to review. Live, the photos go to the worker's own private
+ * folder first; if the check then isn't accepted, they are deleted again, so no ID photo is left behind.
+ */
+export async function submitIdentityCheck(workerId: string, s: IdentitySubmission) {
+  const number = identityNumber(s.docKind, s.number);
+  const option = IDENTITY_DOC_OPTIONS.find((o) => o.kind === s.docKind);
+  if (!option) throw new ActionError("Choose a supported ID document type.");
+  if (option.needsFrontPhoto && !s.frontPhoto) throw new ActionError(`Add a photo of your ${identityDocLabel(s.docKind)}.`);
+  if (!s.selfie) throw new ActionError("Finish the face check first.");
+  if ((s.docKind === "voter_id" || s.docKind === "nia_slip") && !s.momoNameConfirmed) {
+    throw new ActionError("Confirm that your payout Mobile Money account is registered in your own legal name.");
+  }
+  const guarantorPhone = s.docKind === "nia_slip" && s.guarantorPhone?.trim() ? normalizePhone(s.guarantorPhone) : undefined;
+  if (guarantorPhone && !/^0[235]\d{8}$/.test(guarantorPhone)) throw new ActionError("Enter a valid Ghana mobile number for your guarantor.");
+  const guarantorName = s.docKind === "nia_slip" ? s.guarantorName?.trim().slice(0, 100) || undefined : undefined;
+  const liveness = s.liveness.method === "camera"
+    ? { method: "camera" as const, challenges: s.liveness.challenges, seconds: s.liveness.seconds }
+    : { method: "video_call" as const };
+
   if (LIVE_BACKEND) {
-    const callbackUrl = `${window.location.origin}${callbackPath.startsWith("/") ? callbackPath : `/${callbackPath}`}`;
-    const { data, error } = await requireSupabase().functions.invoke("persona-verification", {
-      body: { action: "create_session", callbackUrl },
-    });
-    if (error) {
-      const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
-      throw new ActionError(typeof reply?.error === "string" ? reply.error : "The ID check could not start. Please try again.");
+    if (normalizeDocNumber(number)) {
+      const check = await checkLiveSignup({ ghanaCardNumber: number });
+      if (!check.ok) throw new ActionError(check.message || "This Ghana Card or ID number is already registered to another account.");
     }
-    const result = data as { inquiryId: string; url: string; status: string };
+    const sent: string[] = [];
+    const send = async (src: string) => { const path = (await uploadImage(src, "verification"))!; sent.push(path); return path; };
+    try {
+      const frontPhoto = s.frontPhoto ? await send(s.frontPhoto) : undefined;
+      const selfie = await send(s.selfie);
+      const livenessFrames = s.liveness.method === "camera" ? [await send(s.liveness.frames[0]), await send(s.liveness.frames[1])] : [];
+      await rpc("siesie_submit_identity", {
+        input: {
+          docKind: s.docKind, documentNumber: number, selfie, livenessFrames, liveness,
+          ...(frontPhoto ? { frontPhoto } : {}),
+          ...(s.momoNameConfirmed ? { momoNameConfirmed: true } : {}),
+          ...(guarantorName ? { guarantorName } : {}),
+          ...(guarantorPhone ? { guarantorPhone } : {}),
+        },
+      });
+    } catch (e) {
+      await Promise.all(sent.map((path) => removeImage(path)));
+      throw e;
+    }
     await refreshSession();
-    // Only ever leave for Persona's own site. Anything else is a failure to report, not a success.
-    if (!result?.url || !/^https:\/\/([a-z0-9-]+\.)*withpersona\.com\//.test(result.url)) {
-      throw new ActionError("Persona didn't send a verification link. Please try again in a moment.");
-    }
-    window.location.assign(result.url);
-    return result;
+    return;
   }
   commit((d) => {
-    requireActor(d, "worker");
-    const w = findWorker(d, d.session!.userId);
-    if (!w) throw new ActionError("Worker not found.");
-    approveInPrototype(w);
-    notify(d, w.id, "Your ID is verified. Your profile is now live and visible to customers.");
-    for (const a of d.admins) notify(d, a.id, `${w.name} passed the Persona ID check (Government ID) and is now live.`);
-  });
-  return null;
-}
-
-/** Asks the server for Persona's decision, for instance on coming back from Persona. */
-export async function checkIdentityVerification(inquiryId?: string): Promise<IdentityCheck> {
-  if (LIVE_BACKEND) {
-    const { data, error } = await requireSupabase().functions.invoke("persona-verification", {
-      body: { action: "check_session", ...(inquiryId ? { inquiryId } : {}) },
-    });
-    if (error) {
-      const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
-      throw new ActionError(typeof reply?.error === "string" ? reply.error : "Could not check your ID verification.");
+    requireActor(d, "worker", workerId);
+    const w = findWorker(d, workerId)!;
+    if (!canSendIdentity(w)) throw new ActionError(w.verification === "verified" ? "You're already verified." : "Your ID is already with our team.");
+    const docKey = normalizeDocNumber(number);
+    if (docKey && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docKey)) {
+      throw new ActionError("This Ghana Card or ID number is already registered to another account.");
     }
-    await refreshSession();
-    return data as IdentityCheck;
-  }
-  const w = db.session ? findWorker(db, db.session.userId) : undefined;
-  return {
-    verification: w?.verification ?? "not_submitted",
-    status: w?.ghanaCard?.personaStatus ?? null,
-    inquiryId: w?.ghanaCard?.personaInquiryId ?? null,
-  };
+    w.verification = "pending";
+    w.verificationNote = undefined;
+    w.ghanaCard = {
+      provider: "siesie",
+      docKind: s.docKind,
+      documentType: identityDocLabel(s.docKind),
+      number: number || "NIA Slip / Team Check",
+      submittedAt: now(),
+      frontPhoto: s.frontPhoto,
+      selfie: s.selfie,
+      ...(s.liveness.method === "camera" ? { livenessFrames: [...s.liveness.frames] } : {}),
+      liveness: s.liveness.method === "camera" ? { ...liveness, passedAt: now() } : liveness,
+      ...(s.momoNameConfirmed ? { momoNameConfirmed: true } : {}),
+      guarantorName,
+      guarantorPhone,
+    };
+    for (const a of d.admins) notify(d, a.id, `${w.name} sent their ID for verification.`);
+  });
 }
 
-/** POST /workers (registration, then the Persona ID check) */
+/** Once an admin has decided, the ID photos and face-check frames leave the record. The server does the same. */
+function forgetIdentityImages(w: Worker) {
+  const card = w.ghanaCard;
+  if (!card || !(card.frontPhoto || card.selfie || card.livenessFrames?.length)) return;
+  delete card.frontPhoto;
+  delete card.selfie;
+  delete card.livenessFrames;
+  card.imagesDeletedAt = now();
+}
+
+/** POST /workers (registration, then the ID check) */
 export async function registerWorker(input: WorkerProfileInput) {
   const normalizedPhone = normalizePhone(input.phone);
   const normalizedCard = input.ghanaCardNumber ? normalizeGhanaCard(input.ghanaCardNumber) : "";
@@ -1499,7 +1558,7 @@ export async function registerWorker(input: WorkerProfileInput) {
       portfolio: [],
       joinedAt,
     });
-    // The prototype has no Persona: the ID check passes at once, as an approved inquiry would.
+    // The prototype skips the ID check, so a demo can carry on straight away.
     approveInPrototype(d.workers[d.workers.length - 1], normalizedCard);
     notify(d, id, "Your ID is verified. Your profile is now live and visible to customers.");
     if (referrer) {
@@ -1517,7 +1576,7 @@ export async function registerWorker(input: WorkerProfileInput) {
     }
     const partnerUser = creditDemoPartner(normalizedReferral, id, normalizedPhone);
     if (partnerUser) notify(d, partnerUser, `${firstName(rest.name)} joined Siesie with your partner link.`);
-    for (const a of d.admins) notify(d, a.id, `${rest.name} passed the Persona ID check (Government ID) and is now live.`);
+    for (const a of d.admins) notify(d, a.id, `${rest.name} joined the prototype and is now live.`);
     d.session = { role: "worker", userId: id };
   });
   clearPendingWorkerReferral();
@@ -1690,6 +1749,7 @@ export function reviewVerification(
         throw new ActionError("This Ghana Card or ID number is already registered to another account.");
       }
       const hasPhotos = Boolean((w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie) || (resolvedKind === "nia_slip" && w.ghanaCard?.selfie));
+      if (hasPhotos && needsVideoCall(w) && cleanNote.length < 10) throw new ActionError(VIDEO_CALL_NOTE);
       const providerPassed =
         (w.ghanaCard?.provider === "persona" || w.ghanaCard?.provider === "didit") &&
         /^(approved|completed|passed)$/i.test(w.ghanaCard?.personaStatus ?? w.ghanaCard?.diditStatus ?? "");
@@ -1705,7 +1765,7 @@ export function reviewVerification(
         (resolvedKind === "ghana_card" && isOverride && !normalizedNumber ? "Admin manual check" : identityDocLabel(resolvedKind));
       w.ghanaCard = {
         ...(w.ghanaCard ?? { number: "Admin Verified ID", submittedAt: verifiedAt }),
-        provider: providerPassed ? w.ghanaCard!.provider : "manual",
+        provider: providerPassed || (hasPhotos && w.ghanaCard?.provider === "siesie") ? w.ghanaCard!.provider : "manual",
         docKind: resolvedKind,
         number: normalizedNumber || w.ghanaCard?.number || (resolvedKind === "nia_slip" ? "NIA Slip / Team Check" : "Admin Verified ID"),
         documentType: docLabel,
@@ -1717,96 +1777,16 @@ export function reviewVerification(
       w.verification = "verified";
       w.verificationTier = verificationTierOf(w);
       w.verificationNote = cleanNote || "Verified by a Siesie admin.";
+      forgetIdentityImages(w);
       notify(d, workerId, "You're verified. Your profile is now visible to customers.");
     } else {
       if (w.verification === "rejected") throw new ActionError("This submission has already been declined.");
       if (cleanNote.length < 10) throw new ActionError("Explain what the worker needs to correct.");
       w.verification = "rejected";
       w.verificationNote = cleanNote;
+      forgetIdentityImages(w);
       notify(d, workerId, `Verification wasn't approved: ${cleanNote}. Update your documents and resubmit.`);
     }
-  });
-}
-
-export async function resubmitVerification(
-  workerId: string,
-  documentNumber: string,
-  documents?: {
-    docKind?: IdentityDocKind;
-    frontPhoto?: string;
-    selfie?: string;
-    momoNameConfirmed?: boolean;
-    guarantorName?: string;
-    guarantorPhone?: string;
-  },
-) {
-  const docKind: IdentityDocKind = documents?.docKind ?? "ghana_card";
-  let normalizedNumber = "";
-  if (docKind === "ghana_card") {
-    normalizedNumber = normalizeGhanaCard(documentNumber);
-    if (!/^GHA-\d{9}-\d$/.test(normalizedNumber)) throw new ActionError("Use the Ghana Card format GHA-123456789-0.");
-  } else if (docKind === "nia_slip") {
-    normalizedNumber = documentNumber.trim().toUpperCase().slice(0, 30) || "NIA Slip / Team Check";
-    if (!documents?.momoNameConfirmed) {
-      throw new ActionError("Confirm that your payout Mobile Money account is registered in your own legal name.");
-    }
-    if (!documents?.selfie) throw new ActionError("Add a clear selfie so our team can verify you.");
-  } else {
-    normalizedNumber = normalizeAltDocumentNumber(documentNumber);
-    if (!/^[A-Z0-9/-]{5,24}$/.test(normalizedNumber)) {
-      throw new ActionError("Enter a valid document number (5–24 letters or numbers).");
-    }
-    if (docKind === "voter_id" && !documents?.momoNameConfirmed) {
-      throw new ActionError("Confirm that your payout Mobile Money account is registered in your own legal name.");
-    }
-  }
-  const guarantorPhone = documents?.guarantorPhone?.trim() ? normalizePhone(documents.guarantorPhone) : undefined;
-  if (guarantorPhone && !/^0[235]\d{8}$/.test(guarantorPhone)) {
-    throw new ActionError("Enter a valid Ghana mobile number for your guarantor.");
-  }
-  const guarantorName = documents?.guarantorName?.trim().slice(0, 100) || undefined;
-
-  if (LIVE_BACKEND) {
-    if (normalizeDocNumber(normalizedNumber)) {
-      const check = await checkLiveSignup({ ghanaCardNumber: normalizedNumber });
-      if (!check.ok) throw new ActionError(check.message || "This Ghana Card or ID number is already registered to another account.");
-    }
-    return remoteAction("resubmit_verification", {
-      workerId,
-      docKind,
-      documentNumber: normalizedNumber,
-      ...(docKind === "ghana_card" ? { ghanaCardNumber: normalizedNumber } : {}),
-      ...(documents?.frontPhoto ? { frontPhoto: documents.frontPhoto } : {}),
-      ...(documents?.selfie ? { selfie: documents.selfie } : {}),
-      ...(documents?.momoNameConfirmed ? { momoNameConfirmed: true } : {}),
-      ...(guarantorName ? { guarantorName } : {}),
-      ...(guarantorPhone ? { guarantorPhone } : {}),
-    });
-  }
-  commit((d) => {
-    requireActor(d, "worker", workerId);
-    const w = findWorker(d, workerId)!;
-    if (w.verification !== "rejected" && w.verification !== "not_submitted") throw new ActionError("This submission is already under review.");
-    const docNumber = normalizeDocNumber(normalizedNumber);
-    if (docNumber && d.workers.some((other) => other.id !== workerId && normalizeDocNumber(other.ghanaCard?.number) === docNumber)) {
-      throw new ActionError("This Ghana Card or ID number is already registered to another account.");
-    }
-    w.verification = "pending";
-    w.verificationNote = undefined;
-    w.ghanaCard = {
-      ...(w.ghanaCard ?? {}),
-      provider: "manual",
-      docKind,
-      documentType: identityDocLabel(docKind),
-      frontPhoto: documents?.frontPhoto,
-      selfie: documents?.selfie,
-      momoNameConfirmed: documents?.momoNameConfirmed,
-      guarantorName,
-      guarantorPhone,
-      manualOverride: undefined,
-      number: normalizedNumber,
-      submittedAt: now(),
-    };
   });
 }
 

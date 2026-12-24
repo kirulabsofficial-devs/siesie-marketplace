@@ -6,7 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { applyCharge, handleWebhook, PaystackError, processPayouts, recordPayout, resolveDispute, retryPayout, startCheckout, bankCode } from '../supabase/functions/_shared/payments.ts';
 import { ghanaPhone, sendAdminAlerts } from '../supabase/functions/_shared/alerts.ts';
-import { createPersonaInquiry, governmentId, inquiryIdFromWebhook, personaSignatureValid, verifyPersonaInquiry } from '../supabase/functions/_shared/persona.ts';
+import { deleteQueuedFiles, isIdCheckFile } from '../supabase/functions/_shared/files.ts';
 import { flushEmails } from '../supabase/functions/_shared/mail/outbox.ts';
 
 const SECRET = 'sk_test_siesie_flow';
@@ -120,13 +120,19 @@ try {
   const phones = { customer: '0241234561', other: '0241234562', worker: '0241234563', admin: '0241234567' };
   for (const [who, id] of Object.entries(ids)) await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$3,$2)', [id, JSON.stringify({ role: who === 'worker' ? 'worker' : 'customer', name: who, phone: phones[who], area: 'East Legon' }), `${who}@example.com`]);
   await db.query("update public.siesie_profiles set role='admin' where id=$1", [ids.admin]);
-  for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
   await action('worker', 'register_worker', {
     name: 'Kwame Mensah', phone: '0241234563', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
     pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0241234563', name: 'Kwame Mensah' },
-    ghanaCardNumber: 'GHA-123456789-0', frontPhoto: `storage://siesie-private/${ids.worker}/verification/front.jpg`, selfie: `storage://siesie-private/${ids.worker}/verification/portrait.jpg`,
+    ghanaCardNumber: 'GHA-123456789-0',
   });
+  // Then sends their ID through Siesie's check (the files and data the app would send).
+  const idFile = (name) => `storage://siesie-private/${ids.worker}/verification/${name}.jpg`;
+  for (const name of ['front', 'portrait', 'left', 'right']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
+  await as('worker', 'select public.siesie_submit_identity($1::jsonb)', [JSON.stringify({
+    docKind: 'ghana_card', documentNumber: 'GHA-123456789-0', frontPhoto: idFile('front'), selfie: idFile('portrait'),
+    livenessFrames: [idFile('left'), idFile('right')], liveness: { method: 'camera', challenges: ['turn_left', 'turn_right', 'blink'], seconds: 25 },
+  })]);
   await action('admin', 'verify_worker', { workerId: ids.worker, approve: true, note: 'Documents checked' });
   // New projects start in manual mode (Paystack Starter). The automatic groups below switch to Paystack Transfers.
   assert.equal((await db.query('select payout_mode from public.siesie_settings')).rows[0].payout_mode, 'manual');
@@ -477,7 +483,7 @@ try {
   assert.equal(missedRow.sms_provider_id, 'ark_1');
   pass('Customers and workers are emailed and texted via Arkesel once at each key moment, with receipts, retries and nothing sent twice');
 
-  // ── Google OAuth worker role promotion & the Persona ID check ──
+  // ── Google OAuth worker role promotion & Siesie's ID check ──
   const googleProId = '40000000-0000-4000-8000-000000000001';
   ids.googlePro = googleProId;
   await db.query(
@@ -494,106 +500,54 @@ try {
     pricing: { mode: 'quote', from: 120, to: 450, unit: 'per job' }, availability: { days: [1, 2, 3, 4, 5], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0249998877', name: 'Kofi Mensah' },
   });
-  let personaStatus = 'completed';
-  const personaCalls = [];
-  const personaFetch = async (url, init) => {
-    personaCalls.push({ url: String(url), method: init?.method || 'GET', headers: init?.headers, body: init?.body ? JSON.parse(init.body) : null });
-    if (String(url) === 'https://api.withpersona.com/api/v1/inquiries' && init?.method === 'POST') {
-      return Response.json({
-        data: { type: 'inquiry', id: 'inq_KofiTest1001', attributes: { status: 'created' } },
-        meta: { 'one-time-link': 'https://inquiry.withpersona.com/verify?code=otl_test', 'one-time-link-short': 'https://perso.na/x' },
-      }, { status: 201 });
-    }
-    if (String(url) === 'https://api.withpersona.com/api/v1/inquiries/inq_KofiTest1001?include=verifications') {
-      return Response.json({
-        data: { type: 'inquiry', id: 'inq_KofiTest1001', attributes: { status: personaStatus, 'reference-id': googleProId } },
-        included: [{
-          type: 'verification/government-id',
-          id: 'ver_test',
-          attributes: { status: 'passed', 'id-class': 'id', 'identification-number': 'GHA-987654321-1', 'name-first': 'Kofi', 'name-last': 'Mensah' },
-        }],
-      });
-    }
-    throw new Error('Unexpected Persona URL: ' + url);
-  };
-  const personaDeps = {
-    rpc: async (name, input) => (await as('service', 'select public.siesie_persona($1,$2::jsonb) as result', [name, JSON.stringify(input)]))[0].result,
-    fetch: personaFetch,
-  };
-  const personaCfg = { apiKey: 'persona_production_test', templateId: 'itmpl_TestTemplate' };
-  const inquiry = await createPersonaInquiry(personaDeps, personaCfg, { workerId: googleProId, redirectUrl: 'https://siesie.app/work?persona=1' });
-  assert.equal(inquiry.inquiryId, 'inq_KofiTest1001');
-  assert.equal(inquiry.url, 'https://inquiry.withpersona.com/verify?code=otl_test');
-  assert.equal(personaCalls[0].headers.Authorization, 'Bearer persona_production_test');
-  assert.deepEqual(personaCalls[0].body, {
-    data: { attributes: { 'inquiry-template-id': 'itmpl_TestTemplate', 'redirect-uri': 'https://siesie.app/work?persona=1' } },
-    meta: { 'auto-create-account-reference-id': googleProId, 'auto-create-one-time-link': true },
-  });
-  // "completed" only means Kofi finished the flow: nobody goes live until Persona approves.
-  const reviewing = await verifyPersonaInquiry(personaDeps, personaCfg, { expectedWorkerId: googleProId });
-  assert.equal(reviewing.verification, 'pending');
-  assert.equal(reviewing.status, 'completed');
-  // Another signed-in pro can't apply Kofi's inquiry to their own account.
-  await assert.rejects(verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: 'inq_KofiTest1001', expectedWorkerId: ids.worker }), /another account/);
-  // Persona's webhook, signed with the shared secret, then brings the approval.
-  personaStatus = 'approved';
-  const webhookBody = JSON.stringify({ data: { type: 'event', id: 'evt_1', attributes: { name: 'inquiry.approved', payload: { data: { type: 'inquiry', id: 'inq_KofiTest1001' } } } } });
-  const t = '1765400000';
-  const v1 = createHmac('sha256', 'wbhsec_test').update(`${t}.${webhookBody}`).digest('hex');
-  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody, `t=${t},v1=${'0'.repeat(64)} t=${t},v1=${v1}`), true);
-  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody.replace('approved', 'declined'), `t=${t},v1=${v1}`), false);
-  assert.equal(await personaSignatureValid('wbhsec_test', webhookBody, null), false);
-  assert.equal(inquiryIdFromWebhook(JSON.parse(webhookBody)), 'inq_KofiTest1001');
-  const decisionResult = await verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: inquiryIdFromWebhook(JSON.parse(webhookBody)) });
-  assert.equal(decisionResult.verification, 'verified');
-  assert.equal(decisionResult.status, 'approved');
+  // Kofi sends his ID through Siesie's own check: an ID photo, a selfie and two head turns.
+  const kofiFile = (name) => `${googleProId}/verification/${name}.jpg`;
+  for (const name of ['front', 'selfie', 'left', 'right']) await as('googlePro', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [kofiFile(name)]);
+  await as('googlePro', 'select public.siesie_submit_identity($1::jsonb)', [JSON.stringify({
+    docKind: 'ghana_card', documentNumber: 'GHA-987654321-1',
+    frontPhoto: `storage://siesie-private/${kofiFile('front')}`, selfie: `storage://siesie-private/${kofiFile('selfie')}`,
+    livenessFrames: [`storage://siesie-private/${kofiFile('left')}`, `storage://siesie-private/${kofiFile('right')}`],
+    liveness: { method: 'camera', challenges: ['blink', 'turn_left', 'turn_right'], seconds: 18 },
+  })]);
+  assert.ok((await notices('admin')).includes('Kofi Mensah sent their ID for verification.'), 'Admins are told when the ID arrives');
+  await action('admin', 'verify_worker', { workerId: googleProId, approve: true, note: 'Ghana Card and face check match.' });
   const kofiDocs = (await db.query('select documents from public.siesie_worker_private where id=$1', [googleProId])).rows[0].documents;
-  assert.equal(kofiDocs.provider, 'persona');
+  assert.equal(kofiDocs.provider, 'siesie');
   assert.equal(kofiDocs.number, 'GHA-987654321-1');
-  assert.equal(kofiDocs.verifiedName, 'Kofi Mensah');
-  // A late "expired" for the same inquiry never takes a verified pro offline.
-  personaStatus = 'expired';
-  assert.equal((await verifyPersonaInquiry(personaDeps, personaCfg, { inquiryId: 'inq_KofiTest1001' })).verification, 'verified');
-  const adminNoticesAfterPersona = await notices('admin');
-  assert.ok(
-    adminNoticesAfterPersona.some((t) => t.includes('Kofi Mensah passed the Persona ID check (National ID card) and is now live.')),
-    'Admins are notified on the dashboard when Persona approves a worker',
-  );
-  // Field names arrive as the template wrote them, in snake_case.
-  assert.deepEqual(
-    governmentId({ attributes: { fields: { name_first: { type: 'string', value: 'Ama' }, name_last: { type: 'string', value: 'Owusu' }, identification_class: { type: 'string', value: 'pp' }, identification_number: { type: 'string', value: 'G1234567' } } } }),
-    { documentNumber: 'G1234567', documentType: 'Passport', fullName: 'Ama Owusu' },
-  );
-  // The sandbox returns one sample document for everyone: two pros must both get through, marked as simulated.
-  const sandboxCfg = { apiKey: 'persona_sandbox_test', templateId: 'itmpl_TestTemplate' };
-  for (const [n, id] of [[1, '40000000-0000-4000-8000-0000000000a1'], [2, '40000000-0000-4000-8000-0000000000a2']]) {
-    await db.query(
-      'insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',
-      [id, `sandbox${n}@test.com`, JSON.stringify({ full_name: `Sandbox Worker ${n}` })],
-    );
-    const inquiryId = `inq_Sandbox000${n}`;
-    const sandboxDeps = {
-      rpc: personaDeps.rpc,
-      fetch: async (url, init) => init?.method === 'POST'
-        ? Response.json({ data: { type: 'inquiry', id: inquiryId, attributes: { status: 'created' } }, meta: { 'one-time-link': 'https://withpersona.com/verify?code=otl_sandbox' } }, { status: 201 })
-        : Response.json({
-          data: { type: 'inquiry', id: inquiryId, attributes: { status: 'approved' } },
-          included: [{ type: 'verification/government-id', id: 'ver_sample', attributes: { status: 'passed', 'id-class': 'dl', 'name-first': 'ALEXANDER J', 'name-last': 'SAMPLE', 'identification-number': 'I1234562' } }],
-        }),
-    };
-    await createPersonaInquiry(sandboxDeps, sandboxCfg, { workerId: id, redirectUrl: 'https://siesie.app/work?persona=1' });
-    // A simulated pass never verifies anyone by itself: it waits for an admin.
-    const simulated = await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id });
-    assert.deepEqual([simulated.verification, simulated.status], ['pending', 'needs_review']);
-    await action('admin', 'verify_worker', { workerId: id, approve: true, note: '' });
-    assert.equal((await verifyPersonaInquiry(sandboxDeps, sandboxCfg, { expectedWorkerId: id })).verification, 'verified', 'An admin approval stands');
-    const docs = (await db.query('select documents from public.siesie_worker_private where id=$1', [id])).rows[0].documents;
-    assert.equal(docs.documentType, 'Simulated ID');
-    assert.equal(docs.number, 'Persona KYC');
-    assert.equal(docs.verifiedName, undefined);
-  }
-  pass('Persona sandbox checks work for several workers, are marked as simulated, and verify nobody until an admin approves');
-  pass('Google OAuth worker promotion and the Persona ID check activate the worker only on approval and notify admins');
+  assert.equal(kofiDocs.selfie, undefined);
+  assert.ok(kofiDocs.imagesDeletedAt);
+  pass('Google OAuth worker promotion and Siesie\'s ID check activate the worker on an admin\'s approval and notify admins');
+
+  // siesie-files deletes the queued files through the Storage API and records it.
+  const kofiObjects = async () => (await db.query("select name from storage.objects where bucket_id='siesie-private' and name like $1 order by name", [`${googleProId}/%`])).rows.map((r) => r.name);
+  const removed = [];
+  let storageDown = true;
+  const fileDeps = {
+    rpc: async (act, input) => (await as('service', 'select public.siesie_file_queue($1,$2::jsonb) as result', [act, JSON.stringify(input)]))[0].result,
+    remove: async (bucket, paths) => {
+      if (storageDown) return { error: 'Storage is unavailable' };
+      removed.push(...paths.map((path) => `${bucket}/${path}`));
+      await db.query('delete from storage.objects where bucket_id=$1 and name = any($2)', [bucket, paths]);
+      return {};
+    },
+  };
+  // A row that isn't an ID check file is never deleted, even if it reaches the queue.
+  await db.query("insert into siesie_private.file_deletions(bucket,path,reason) values('siesie-private',$1,'test')", [`${ids.customer}/jobs/SS-1/photo.jpg`]);
+  assert.deepEqual(await deleteQueuedFiles(fileDeps), { deleted: 0, failed: 9 }, 'Storage being down fails the run and keeps the files queued');
+  assert.equal((await kofiObjects()).length, 4);
+  storageDown = false;
+  assert.deepEqual(await deleteQueuedFiles(fileDeps), { deleted: 0, failed: 0 }, 'Failed files wait before the next try');
+  await db.query("update siesie_private.file_deletions set tried_at=now()-interval '6 minutes'");
+  assert.deepEqual(await deleteQueuedFiles(fileDeps), { deleted: 8, failed: 1 }, "Kwame's and Kofi's photos go; the other file is left alone");
+  assert.deepEqual(await kofiObjects(), []);
+  assert.deepEqual(removed.filter((r) => r.includes(googleProId)).sort(), ['front', 'left', 'right', 'selfie'].map((n) => `siesie-private/${kofiFile(n)}`));
+  assert.equal(removed.length, 8);
+  const fileRows = (await db.query('select path, deleted_at, last_error from siesie_private.file_deletions order by id')).rows;
+  assert.ok(fileRows.filter((f) => f.path.includes('/verification/')).every((f) => f.deleted_at && !f.last_error));
+  assert.match(fileRows.find((f) => f.path.includes('/jobs/')).last_error, /Not an ID check file/);
+  assert.equal(isIdCheckFile({ bucket: 'siesie-portfolio', path: kofiFile('front') }), false);
+  assert.equal(isIdCheckFile({ bucket: 'siesie-private', path: `${googleProId}/verification/../avatar/a.jpg` }), false);
+  pass('siesie-files deletes ID photos after the decision through the Storage API, retries later when storage fails, and never touches other files');
 
   console.log(`Completed ${checks} Paystack flow groups.`);
 } catch (error) { console.error(error); process.exitCode = 1; }

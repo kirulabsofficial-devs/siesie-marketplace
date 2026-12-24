@@ -131,6 +131,8 @@ const router = createRouter([{
         { path: "/workers/:id", element: <WorkerProfile /> },
         { path: "/login", element: <Login /> },
         { path: "/join", ...page(workerArea, "WorkerJoin") },
+        // Siesie's ID check. The page sends signed-out visitors to log in, and anyone else away.
+        { path: "/verify-id", ...page(workerArea, "WorkerVerify") },
         { path: "/partner", ...page(partnerPages, "BecomePartner") },
         { path: "/partner/apply", ...page(partnerPages, "PartnerApply") },
         { path: "/partners", element: <Navigate to="/partner" replace /> },

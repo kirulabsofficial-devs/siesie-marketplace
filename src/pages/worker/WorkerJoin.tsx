@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { Button } from "../../components/ui";
 import { useToast } from "../../components/Toast";
-import { claimWorkerRole, findCustomer, findWorker, getDb, registerWorker, signOut, startIdentityVerification, submitCredential, useDb, useSessionState, type WorkerProfileInput } from "../../data/store";
+import { claimWorkerRole, findCustomer, findWorker, getDb, registerWorker, signOut, submitCredential, useDb, useSessionState, type WorkerProfileInput } from "../../data/store";
 import { LIVE_BACKEND } from "../../data/runtime";
 import { useTitle } from "../../lib/hooks";
 import { certificateTitle, clearDraft, type Certificate } from "../../lib/onboarding";
@@ -71,13 +71,8 @@ export function WorkerJoin() {
       navigate("/work", { flushSync: true });
       return;
     }
-    setStatus("Opening the ID check…");
-    try {
-      await startIdentityVerification("/work?persona=1");
-    } catch (e) {
-      toast(`Profile saved, but the ID check didn't open: ${(e as Error).message} Tap Verify in your workspace to try again.`, "error");
-      navigate("/work", { flushSync: true });
-    }
+    // On to Siesie's own ID check: a photo of their ID and a face check on this phone.
+    navigate("/verify-id", { flushSync: true });
   }
   /** The profile is already saved by now, so a photo that won't upload never undoes it. */
   async function sendCertificates(certificates: Certificate[]) {
@@ -89,7 +84,8 @@ export function WorkerJoin() {
       catch (e) { left.push(c); reason = e instanceof Error ? e.message : ""; }
     }
     if (left.length) { setUnsent({ certificates: left, reason }); setStatus(""); return; }
-    setUnsent(null);
+    // Straight on, without clearing this screen first: clearing it would show the empty sign-up form for a
+    // moment, and its address would replace the ID check's.
     await checkId();
   }
   async function finish(profile: WorkerProfileInput, certificates: Certificate[]) {

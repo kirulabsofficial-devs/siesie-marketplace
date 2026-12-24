@@ -20,12 +20,12 @@ Siesie takes a **localized, security-first, purpose-built** approach engineered 
               │                       │                       │
     ┌─────────▼─────────┐   ┌─────────▼─────────┐   ┌─────────▼─────────┐
     │  Supabase Auth &  │   │  PostgreSQL RLS   │   │   Edge Functions  │
-    │   Persona ID Gate │   │  & Security RPCs  │   │  (Deno Runtime)   │
+    │ Siesie ID check   │   │  & Security RPCs  │   │  (Deno Runtime)   │
     └─────────┬─────────┘   └─────────┬─────────┘   └─────────┬─────────┘
               │                       │                       │
     ┌─────────▼─────────┐   ┌─────────▼─────────┐   ┌─────────▼─────────┐
     │ • Google OAuth    │   │ • siesie_snapshot │   │ • Paystack Escrow │
-    │ • Persona ID check│   │ • siesie_action   │   │ • MoMo Payouts    │
+    │ • Face check      │   │ • siesie_action   │   │ • MoMo Payouts    │
     │ • Anti-bot & Rate │   │ • siesie_chat     │   │ • Agora WebRTC ICE│
     │   Limit Hardening │   │ • siesie_call     │   │ • Siesie Assistant│
     └───────────────────┘   └───────────────────┘   └───────────────────┘

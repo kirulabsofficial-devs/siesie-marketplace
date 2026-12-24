@@ -52,7 +52,7 @@ export function PrivacyPolicy() {
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-ink-soft sm:text-sm">
           <span className="inline-flex items-center gap-1.5">
             <CalendarBlankIcon className="size-4 text-ink-faint" aria-hidden />
-            Last updated: October 16, 2026
+            Last updated: December 24, 2026
           </span>
           <span aria-hidden className="text-grout-deep">·</span>
           <span>Dekiru Company Limited (d/b/a Kirulabs)</span>
@@ -109,7 +109,7 @@ export function PrivacyPolicy() {
           <div className="rounded-xl border border-line bg-tile-dim p-4">
             <p className="font-bold text-ink">Do we process sensitive personal information?</p>
             <p className="mt-1 text-ink-soft">
-              We do not process sensitive personal information (such as racial or ethnic origins, sexual orientation, or religious beliefs).
+              Only for workers: to confirm who they are, we process a photo of their government ID and photos of their face, and we delete those photos as soon as our team decides. We do not process other sensitive personal information (such as sexual orientation or religious beliefs).
             </p>
           </div>
 
@@ -211,10 +211,19 @@ export function PrivacyPolicy() {
                 <li>contact or authentication data</li>
                 <li>billing addresses</li>
                 <li>debit/credit card numbers</li>
+                <li>for workers: the type and number of a government ID, a photo of it, and photos of their face (see Identity Check below)</li>
               </ul>
 
-              <h4 className="pt-2 font-bold text-ink">Sensitive Information</h4>
-              <p>We do not process sensitive information.</p>
+              <h4 id="identitycheck" className="scroll-mt-24 pt-2 font-bold text-ink">Identity Check (Workers Only)</h4>
+              <p>
+                Before customers can book a worker, the worker confirms who they are. We collect the type and number of their ID (Ghana Card, passport, driver&apos;s license, voter ID or NIA slip), a photo of the ID (optional for an NIA slip), and three photos of their face taken during a face check on their phone: looking straight at the camera, and turned to each side. A worker who can&apos;t do the face check sends a selfie instead, and our team checks them on a WhatsApp video call.
+              </p>
+              <p>
+                The face check runs on the worker&apos;s phone. It works out where the face is, which way it is turned and whether the eyes are open, and that information never leaves the phone. Only the three photos are sent.
+              </p>
+              <p>
+                Only Siesie&apos;s team can see the ID photo and the face photos. Customers never see them. As soon as our team approves or declines a worker&apos;s identity check, the ID photo and face photos are deleted automatically. We keep the type and number of the ID, so that the same ID can&apos;t be used for a second account, for as long as the worker has an account with us.
+              </p>
 
               <h4 className="pt-2 font-bold text-ink">Payment Data</h4>
               <p>
@@ -322,6 +331,9 @@ export function PrivacyPolicy() {
             <div className="mt-5 space-y-3">
               <p>
                 We will only keep your personal information for as long as it is necessary for the purposes set out in this Privacy Notice, unless a longer retention period is required or permitted by law (such as tax, accounting, or other legal requirements). No purpose in this notice will require us keeping your personal information for longer than <strong>the period of time in which users have an account with us</strong>.
+              </p>
+              <p>
+                Photos sent for a worker&apos;s identity check (the ID photo and the face photos) are kept only until our team approves or declines the check, and are then deleted automatically. See <a href="#identitycheck" className="font-bold text-brand hover:underline">Identity Check</a>.
               </p>
               <p>
                 When we have no ongoing legitimate business need to process your personal information, we will either delete or anonymise such information, or, if this is not possible (for example, because your personal information has been stored in backup archives), then we will securely store your personal information and isolate it from any further processing until deletion is possible.

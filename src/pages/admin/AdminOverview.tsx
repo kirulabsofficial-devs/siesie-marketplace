@@ -24,7 +24,7 @@ export function AdminOverview() {
     });
 
   const tasks = [
-    { title: "ID verifications", body: "Persona ID checks and verified workers.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
+    { title: "ID verifications", body: "ID checks to review, and verified workers.", count: verifiedWorkers.length, href: "/admin/verifications", icon: SealCheckIcon, urgent: false },
     { title: "Release payouts", body: "Confirmed jobs ready for payout.", count: db.jobs.filter((j) => j.status === "confirmed").length, href: "/admin/payouts", icon: PaperPlaneTiltIcon, urgent: false },
     { title: "Resolve disputes", body: "Active disputes with held funds.", count: db.jobs.filter((j) => j.status === "disputed").length, href: "/admin/disputes", icon: ScalesIcon, urgent: true },
   ];

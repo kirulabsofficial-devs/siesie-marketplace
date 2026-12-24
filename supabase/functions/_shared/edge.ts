@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { paystackApi, PaystackError, type Deps } from "./payments.ts";
 import type { AlertConfig, AlertDeps } from "./alerts.ts";
-import type { PersonaConfig, PersonaDeps } from "./persona.ts";
+import type { FileDeps } from "./files.ts";
 import { SUPPORT_EMAIL, type MailConfig, type MailDeps } from "./mail/outbox.ts";
 import { listedOrigins, originAllowed } from "./origin.ts";
 import { explainDbError } from "./errors.ts";
@@ -121,26 +121,18 @@ export function alertDeps(): AlertDeps {
   };
 }
 
-export function personaConfig(): PersonaConfig {
-  // PERSONA_ID is the name the sandbox key was first saved under. A live key goes in PERSONA_API_KEY.
-  const apiKey = Deno.env.get("PERSONA_API_KEY")?.trim() || Deno.env.get("PERSONA_ID")?.trim();
-  const templateId = Deno.env.get("PERSONA_TEMPLATE_ID")?.trim();
-  if (!apiKey) throw new ConfigError("PERSONA_API_KEY (or PERSONA_ID) is not set.");
-  if (!templateId) throw new ConfigError("PERSONA_TEMPLATE_ID is not set.");
-  return {
-    apiKey,
-    templateId,
-    webhookSecret: Deno.env.get("PERSONA_WEBHOOK_SECRET")?.trim() || undefined,
-  };
-}
-
-export function personaDeps(): PersonaDeps {
+/** Deletes ID check files once an admin has decided (siesie-files). */
+export function fileDeps(): FileDeps {
   const client = service();
   return {
     rpc: async (action, input) => {
-      const { data, error } = await client.rpc("siesie_persona", { action, input });
+      const { data, error } = await client.rpc("siesie_file_queue", { action, input });
       if (error) throw dbError(error);
       return data;
+    },
+    remove: async (bucket, paths) => {
+      const { error } = await client.storage.from(bucket).remove(paths);
+      return error ? { error: error.message } : {};
     },
     log: (message) => console.error(message),
   };

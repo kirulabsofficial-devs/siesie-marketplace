@@ -9,7 +9,7 @@ import { useAction } from "../../components/Toast";
 import { dateTime, phone } from "../../lib/format";
 import { useTitle } from "../../lib/hooks";
 import { useReveal } from "../../lib/motion";
-import { IDENTITY_DOC_OPTIONS, identityDocLabel, PERSONA_SIMULATED, simulatedCheckWaiting, verificationBadgeLabel } from "../../lib/verification";
+import { IDENTITY_DOC_OPTIONS, identityDocLabel, identityWithTeam, needsVideoCall, simulatedCheckWaiting, verificationBadgeLabel } from "../../lib/verification";
 import { findDuplicateMatches } from "./shared";
 
 export function AdminVerifications() {
@@ -43,7 +43,7 @@ export function AdminVerifications() {
     });
 
   const recentIdNotices = notices
-    .filter((n) => /passed the Persona ID check|verified via Didit|verified by Didit/i.test(n.text))
+    .filter((n) => /sent their ID for verification|passed the Persona ID check|verified via Didit|verified by Didit/i.test(n.text))
     .slice(0, 5);
 
   const listRef = useReveal<HTMLDivElement>([filter, list.length]);
@@ -59,16 +59,16 @@ export function AdminVerifications() {
     <div ref={listRef}>
       <PageHeader
         title="Identity verifications"
-        lead={PERSONA_SIMULATED ? "Persona is in test mode: it doesn't read anyone's ID, so you decide who is verified." : "Persona runs automatic checks, and admins can manually verify workers when Persona does not go through."}
+        lead="Workers send a photo of their ID and do a face check on their phone. You compare them here and decide."
       />
 
       <Tile flat className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-celadon/35 bg-celadon-wash/50 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-celadon-deep" aria-hidden />
           <div>
-            <p className="text-sm font-extrabold text-ink">{PERSONA_SIMULATED ? "Persona ID checks are simulated" : "Persona ID checks + admin override"}</p>
+            <p className="text-sm font-extrabold text-ink">Siesie ID check: photos deleted after you decide</p>
             <p className="mt-0.5 text-xs text-ink-mid">
-              {PERSONA_SIMULATED ? "After the test check, workers wait here until an admin approves them." : "Workers go live automatically when Persona approves, or you can manually verify any worker if Persona fails or times out."}
+              Approving or sending back deletes the ID photo, selfie and face-check frames. Only the document number is kept, so nobody can sign up twice with it.
             </p>
           </div>
         </div>
@@ -131,7 +131,7 @@ export function AdminVerifications() {
                   ) : w.verification === "pending" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-mid">
                       <ClockIcon className="size-3.5" aria-hidden />
-                      {isManualSubmission(w) ? "Manual check waiting" : simulatedCheckWaiting(w) ? "Waiting for your approval" : "ID check in progress"}
+                      {isManualSubmission(w) ? "Waiting for your review" : simulatedCheckWaiting(w) ? "Waiting for your approval" : "ID check not sent yet"}
                     </span>
                   ) : w.verification === "not_submitted" ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-grout px-2.5 py-1 text-xs font-bold text-ink-soft">
@@ -170,7 +170,7 @@ export function AdminVerifications() {
                     {w.verification === "verified"
                       ? "View verification record"
                       : isManualSubmission(w)
-                        ? "Review ID photos"
+                        ? "Review ID and face check"
                         : simulatedCheckWaiting(w)
                           ? "Approve or send back"
                           : "Review & verify"}
@@ -210,7 +210,13 @@ export function AdminVerifications() {
               <DefinitionRow term="Verification status">
                 <strong className="capitalize">{worker.verification === "verified" ? `Verified by ${provider(worker)}` : worker.verification.replace("_", " ")}</strong>
               </DefinitionRow>
-              <DefinitionRow term="Verification provider">{worker.ghanaCard?.manualOverride || worker.ghanaCard?.provider === "manual" || isManualSubmission(worker) ? "Manual check by a Siesie admin" : worker.ghanaCard?.provider === "didit" ? "Didit (before the move to Persona)" : "Persona (government ID and selfie)"}</DefinitionRow>
+              <DefinitionRow term="How they were checked">{howChecked(worker)}</DefinitionRow>
+              {worker.ghanaCard?.liveness && <DefinitionRow term="Real person">{livenessSummary(worker.ghanaCard.liveness)}</DefinitionRow>}
+              {(worker.ghanaCard?.imagesDeletedAt || isManualSubmission(worker)) && (
+                <DefinitionRow term="ID photos">
+                  {worker.ghanaCard?.imagesDeletedAt ? `Deleted ${dateTime(worker.ghanaCard.imagesDeletedAt)}, after the decision` : "Kept until you decide, then deleted automatically"}
+                </DefinitionRow>
+              )}
               <DefinitionRow term="Phone">{worker.phone ? phone(worker.phone) : "Not provided"}</DefinitionRow>
               {worker.email && <DefinitionRow term="Email">{worker.email}</DefinitionRow>}
               <DefinitionRow term="Document type">{worker.ghanaCard?.documentType ?? "Government ID"}</DefinitionRow>
@@ -253,7 +259,7 @@ export function AdminVerifications() {
             </dl>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-grout pt-4">
               <p className="text-xs text-ink-soft">
-                {PERSONA_SIMULATED ? "Persona's checks are simulated for now, so an admin approves each worker here." : "Admins can manually verify a worker here whenever Persona fails, expires, or cannot run."}
+                You can also verify a worker you have checked another way: choose the ID you saw and add a note.
               </p>
               {worker.verification === "verified" && (
                 <LinkButton variant="secondary" to={`/workers/${worker.id}`}>
@@ -271,19 +277,35 @@ export function AdminVerifications() {
 }
 
 function provider(w: Worker) {
-  return w.ghanaCard?.provider === "didit"
-    ? "Didit"
-    : w.ghanaCard?.provider === "manual" || w.ghanaCard?.manualOverride || w.ghanaCard?.documentType === "Simulated ID"
-      ? "a Siesie admin"
-      : "Persona";
+  const p = w.ghanaCard?.provider;
+  return p === "didit" ? "Didit" : p === "persona" && !w.ghanaCard?.manualOverride && w.ghanaCard?.documentType !== "Simulated ID" ? "Persona" : "a Siesie admin";
 }
 
-/** A pro's own ID/selfie submission (Ghana Card, Passport, Driver's License, Voter ID, or NIA Slip). */
+function howChecked(w: Worker) {
+  const card = w.ghanaCard;
+  if (card?.manualOverride) return "Checked by a Siesie admin another way";
+  if (card?.provider === "siesie") {
+    if (card.liveness?.method === "camera") return "Siesie ID check: ID photo and face check";
+    if (card.liveness?.method === "video_call") return "Siesie ID check, with a WhatsApp video call";
+    // Only the prototype marks someone verified without either: it skips the ID check so demos can go on.
+    return w.verification === "verified" ? "Skipped in the prototype" : "Not sent yet";
+  }
+  if (card?.provider === "manual" || isManualSubmission(w)) return "ID photo and selfie, checked by a Siesie admin";
+  if (card?.provider === "didit") return "Didit (before Siesie had its own check)";
+  if (card?.provider === "persona") return "Persona (before Siesie had its own check)";
+  return "Not checked yet";
+}
+
+const CHALLENGE_WORDS: Record<string, string> = { blink: "blinked", turn_left: "turned left", turn_right: "turned right" };
+function livenessSummary(l: NonNullable<NonNullable<Worker["ghanaCard"]>["liveness"]>) {
+  if (l.method === "video_call") return "Couldn't do the face check: needs a WhatsApp video call";
+  const did = (l.challenges ?? []).map((c) => CHALLENGE_WORDS[c] ?? c).join(", ");
+  return `Face check passed on their phone${did ? `: ${did}` : ""}${l.seconds ? `, in ${l.seconds} seconds` : ""}`;
+}
+
+/** Sent for review with photos: Siesie's ID check, or an older ID-and-selfie submission. */
 function isManualSubmission(w: Worker) {
-  return (
-    w.verification === "pending" &&
-    Boolean((w.ghanaCard?.frontPhoto && w.ghanaCard?.selfie) || (w.ghanaCard?.docKind === "nia_slip" && w.ghanaCard?.selfie))
-  );
+  return identityWithTeam(w);
 }
 
 function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }) {
@@ -297,7 +319,9 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   const card = worker.ghanaCard;
   const hasManualPhotos = isManualSubmission(worker);
   const simulated = simulatedCheckWaiting(worker);
-  const requiresOverrideNote = !hasManualPhotos && !simulated;
+  // No face check means someone on the team has seen them live before approving: say when, in the note.
+  const needsCall = hasManualPhotos && needsVideoCall(worker);
+  const requiresOverrideNote = (!hasManualPhotos && !simulated) || needsCall;
   const lastAnswer = card?.personaStatus ?? card?.diditStatus ?? "";
   const declinedBefore = worker.verification === "rejected" || /declined|failed|expired|abandoned/i.test(lastAnswer);
   const canApprove = !requiresOverrideNote || note.trim().length >= 10;
@@ -324,13 +348,15 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
   return (
     <section className="mb-6 border-b border-grout pb-6" aria-labelledby="manual-review-title">
       <h3 id="manual-review-title" className="display-narrow text-lg">
-        {hasManualPhotos ? `Manual ID check (${card?.documentType ?? "Government ID"})` : simulated ? "Confirm who this is" : "Manual admin verification"}
+        {hasManualPhotos ? `ID check (${card?.documentType ?? "Government ID"})` : simulated ? "Confirm who this is" : "Manual admin verification"}
       </h3>
       {hasManualPhotos ? (
         <p className="mt-1 text-sm text-ink-soft">
           {card?.docKind === "nia_slip"
-            ? `Check the selfie, confirm their payout MoMo name${worker.payout?.name ? ` (${worker.payout.name})` : ""}, and complete a quick WhatsApp video check before approving.`
-            : `Check that the ${card?.documentType ?? "ID"} is genuine, matches ${card?.number ?? "the submitted number"}, and shows the same person as the selfie.`}
+            ? `Confirm their payout MoMo name${worker.payout?.name ? ` (${worker.payout.name})` : ""} and do a quick WhatsApp video call${worker.phone ? ` on ${phone(worker.phone)}` : ""} before approving.`
+            : needsCall
+              ? `${card?.liveness ? "They couldn't do the face check on their phone." : "This was sent without the face check, from an older version of the app."} Call them on WhatsApp${worker.phone ? ` (${phone(worker.phone)})` : ""} and compare their face with the ${card?.documentType ?? "ID"} before approving.`
+              : `Check that the ${card?.documentType ?? "ID"} looks genuine, its number is ${card?.number ?? "the one they gave"}, and the same person is in the ID photo, the selfie and both head turns.`}
         </p>
       ) : simulated ? (
         <p className="mt-1 text-sm text-ink-soft">
@@ -344,26 +370,24 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
       {declinedBefore && (
         <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-bold text-kiln-deep">
           <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {lastAnswer
+          {lastAnswer && !hasManualPhotos
             ? `Persona's last status for this worker was "${lastAnswer}". Confirm their ID directly before overriding.`
             : "This worker's previous verification was declined. Confirm their ID directly before approving."}
         </p>
       )}
       {hasManualPhotos && card && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {card.frontPhoto && (
-            <figure>
-              <img src={card.frontPhoto} alt={`ID sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" />
-              <figcaption className="mt-1.5 text-xs text-ink-soft">{card.documentType ?? "ID photo"}</figcaption>
-            </figure>
-          )}
-          <figure>
-            {card.selfie ? <img src={card.selfie} alt={`Selfie sent by ${worker.name}`} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout object-contain" /> : <p className="text-sm text-ink-soft">The selfie couldn't be loaded.</p>}
-            <figcaption className="mt-1.5 text-xs text-ink-soft">Selfie</figcaption>
-          </figure>
-        </div>
+        <>
+          {card.liveness && <p className="mt-3 text-sm font-bold text-ink">{livenessSummary(card.liveness)}</p>}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {card.frontPhoto && <Shot src={card.frontPhoto} alt={`${card.documentType ?? "ID"} sent by ${worker.name}`} caption={card.documentType ?? "ID photo"} />}
+            <Shot src={card.selfie} alt={`Selfie of ${worker.name}`} caption={card.liveness?.method === "camera" ? "Looking straight (face check)" : "Selfie"} />
+            {card.livenessFrames?.[0] && <Shot src={card.livenessFrames[0]} alt={`${worker.name} turned to their left`} caption="Turned to their left" />}
+            {card.livenessFrames?.[1] && <Shot src={card.livenessFrames[1]} alt={`${worker.name} turned to their right`} caption="Turned to their right" />}
+          </div>
+          <p className="mt-3 text-xs text-ink-soft">These photos are deleted as soon as you approve or send this back.</p>
+        </>
       )}
-      {requiresOverrideNote && (
+      {requiresOverrideNote && !hasManualPhotos && (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="ID type checked">
             {(p) => (
@@ -395,7 +419,9 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
         optional={!requiresOverrideNote}
         hint={
           requiresOverrideNote
-            ? "Required (at least 10 characters): explain how you verified this worker or why they are being declined."
+            ? needsCall
+              ? "Required to approve (at least 10 characters): when you did the video call, and what you checked."
+              : "Required (at least 10 characters): explain how you verified this worker or why they are being declined."
             : "Needed to send it back: say what to fix, in at least 10 characters."
         }
         className="mt-4"
@@ -406,7 +432,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
             className="field"
             rows={2}
             maxLength={500}
-            placeholder={requiresOverrideNote ? "e.g., Checked Ghana Card in person and confirmed phone number" : undefined}
+            placeholder={needsCall ? "e.g., WhatsApp video call on 24 Dec, face matches the Ghana Card" : requiresOverrideNote ? "e.g., Checked Ghana Card in person and confirmed phone number" : undefined}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -414,7 +440,7 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
       </Field>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button busy={busy} disabled={!canApprove} onClick={() => decide(true)}>
-          {requiresOverrideNote ? "Verify worker" : "Approve"}
+          {requiresOverrideNote && !hasManualPhotos ? "Verify worker" : "Approve"}
         </Button>
         {worker.verification !== "rejected" && (
           <Button variant="danger" busy={busy} disabled={!canDecline} onClick={() => decide(false)}>
@@ -423,6 +449,15 @@ function ManualReview({ worker, onDone }: { worker: Worker; onDone: () => void }
         )}
       </div>
     </section>
+  );
+}
+
+function Shot({ src, alt, caption }: { src?: string; alt: string; caption: string }) {
+  return (
+    <figure>
+      {src ? <img src={src} alt={alt} className="aspect-[3/2] w-full rounded-[var(--radius-tile)] border border-grout bg-grout object-contain" /> : <p className="text-sm text-ink-soft">This photo couldn't be loaded.</p>}
+      <figcaption className="mt-1.5 text-xs text-ink-soft">{caption}</figcaption>
+    </figure>
   );
 }
 

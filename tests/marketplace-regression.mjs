@@ -92,10 +92,10 @@ try {
   await visit('/admin/verifications');
   const application = page.locator('section').filter({ has: page.getByRole('heading', { name: 'QA Sample Worker', exact: true }) });
   await application.getByRole('button', { name: 'View verification record' }).click();
-  await page.getByText('Persona (government ID and selfie)').waitFor();
+  await page.getByText('Skipped in the prototype', { exact: true }).waitFor();
   await visit('/workers/' + session.userId);
   await page.getByRole('heading', { name: 'QA Sample Worker', exact: true }).waitFor();
-  console.log('PASS Worker registration, Persona ID check, admin dashboard sign-ups & verification journey');
+  console.log('PASS Worker registration, the prototype skipping the ID check, admin dashboard sign-ups & verification journey');
 
   await role('worker'); await visit('/work/profile');
   await page.getByLabel('About your work').fill('Updated tiling profile with bathroom and kitchen installation experience.');

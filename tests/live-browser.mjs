@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 import { applyCharge, processPayouts, recordPayout, startCheckout } from '../supabase/functions/_shared/payments.ts';
 import { handleRequest } from '../supabase/functions/_shared/assistant.ts';
-import { createPersonaInquiry, verifyPersonaInquiry } from '../supabase/functions/_shared/persona.ts';
+import { deleteQueuedFiles } from '../supabase/functions/_shared/files.ts';
 import { compose } from '../supabase/functions/_shared/mail/templates.ts';
 
 // Isolated integration test: real PostgreSQL migrations, real UI and browser
@@ -48,28 +49,13 @@ const assistantDeps = {
   say: (input) => assistantService('say', input),
   log: () => { },
 };
-// Fake Persona sandbox: passing its page completes the inquiry, and Persona approves it a moment later.
-const inquiries = new Map();
-const personaConfig = { apiKey: 'persona_sandbox_test', templateId: 'itmpl_test' };
-const personaDeps = {
-  rpc: async (name, input) => db.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query('select public.siesie_persona($1,$2::jsonb) as result', [name, JSON.stringify(input)])).rows[0].result; }),
-  fetch: async (url, init) => {
-    if (init.method === 'POST') {
-      const id = `inq_LiveTest${inquiries.size + 1}`;
-      inquiries.set(id, { status: 'created', redirect: JSON.parse(init.body).data.attributes['redirect-uri'] });
-      return Response.json({ data: { type: 'inquiry', id, attributes: { status: 'created' } }, meta: { 'one-time-link': `https://withpersona.com/verify?code=${id}` } }, { status: 201 });
-    }
-    const id = new URL(url).pathname.split('/').at(-1), inquiry = inquiries.get(id), status = inquiry.status;
-    if (status === 'completed') inquiry.status = 'approved';
-    return Response.json({ data: { type: 'inquiry', id, attributes: { status } }, included: [{ type: 'verification/government-id', attributes: { status: 'passed', 'id-class': 'dl', 'name-first': 'ALEXANDER J', 'name-last': 'SAMPLE', 'identification-number': 'I1234562' } }] });
-  },
-};
 const errors = [];
 const samplePhoto = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3foAAAAASUVORK5CYII=', 'base64');
 const formSubmissions = [];
-// Uploaded files by storage path. failUploads makes the next ones fail, as a dropped connection would.
+// Uploaded files by storage path. failUploads makes the next ones fail, as a dropped connection would;
+// dropUpload makes only the nth upload from now fail.
 const files = new Map();
-let failUploads = 0;
+let failUploads = 0, dropUpload = 0;
 async function as(id, sql, params = []) {
   return db.transaction(async tx => {
     await tx.exec(`set local role ${id ? 'authenticated' : 'anon'}`);
@@ -99,6 +85,7 @@ const rpc = async (id, name, body) => {
     siesie_partner_admin: ['select public.siesie_partner_admin($1,$2::jsonb) as result', [body.action, JSON.stringify(body.input ?? {})]],
     siesie_remove_portfolio_photo: ['select public.siesie_remove_portfolio_photo($1) as result', [body.photo_id]],
     siesie_check_signup: ['select public.siesie_check_signup($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
+    siesie_submit_identity: ['select public.siesie_submit_identity($1::jsonb) as result', [JSON.stringify(body.input ?? {})]],
   };
   assert.ok(routes[name], `Unexpected RPC: ${name}`);
   return (await as(id, ...routes[name]))[0].result;
@@ -144,7 +131,7 @@ async function context() {
       if (url.pathname === '/auth/v1/user') return users.has(id) ? respond(users.get(id)) : respond({ msg: 'Invalid token' }, 401);
       if (url.pathname === '/auth/v1/logout') return respond({});
       if (req.method() === 'POST' && url.pathname.startsWith('/storage/v1/object/siesie-')) {
-        if (failUploads > 0) { failUploads--; return respond({ statusCode: '500', error: 'Internal', message: 'The connection dropped.' }, 500); }
+        if (failUploads > 0 || (dropUpload > 0 && --dropUpload === 0)) { failUploads = Math.max(0, failUploads - 1); return respond({ statusCode: '500', error: 'Internal', message: 'The connection dropped.' }, 500); }
         const [, bucket, name] = decodeURIComponent(url.pathname).match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
         // As that person, so the real storage rules decide whether the upload is allowed.
         await as(id, 'insert into storage.objects(bucket_id,name) values($1,$2)', [bucket, name]);
@@ -176,12 +163,6 @@ async function context() {
         if (!users.has(id)) return respond({ error: 'Log in to continue.' }, 401);
         return respond(await handleRequest(assistantDeps, id, body));
       }
-      if (url.pathname === '/functions/v1/persona-verification') {
-        if (!users.has(id)) return respond({ error: 'Log in to your worker account to verify your identity.' }, 401);
-        return respond(body.action === 'create_session'
-          ? await createPersonaInquiry(personaDeps, personaConfig, { workerId: id, redirectUrl: body.callbackUrl })
-          : await verifyPersonaInquiry(personaDeps, personaConfig, { inquiryId: body.inquiryId, expectedWorkerId: id }));
-      }
       if (url.pathname === '/functions/v1/call-ice') {
         await rpc(id, 'siesie_call', { action: 'relay', input: body });
         return respond({ iceServers: [{ urls: 'stun:127.0.0.1:9' }] });
@@ -191,12 +172,6 @@ async function context() {
   });
   // FormSubmit: record what would be emailed to support@siesie.app; nothing leaves the test.
   await ctx.route('https://formsubmit.co/**', async route => { formSubmissions.push(route.request().postDataJSON()); return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ success: 'true' }) }); });
-  // Finishing Persona's page: the inquiry completes and the browser goes back, as Persona does.
-  await ctx.route('https://withpersona.com/**', async route => {
-    const id = new URL(route.request().url()).searchParams.get('code'), inquiry = inquiries.get(id);
-    inquiry.status = 'completed';
-    return route.fulfill({ status: 302, headers: { location: `${inquiry.redirect}&inquiry-id=${id}&status=completed` } });
-  });
   // Paying on Paystack's page: mark it paid and send the browser back, as Paystack does.
   await ctx.route('https://checkout.paystack.com/**', async route => {
     const checkout = paidCheckouts.get(new URL(route.request().url()).pathname.slice(1));
@@ -226,7 +201,9 @@ try {
   await db.query("update public.siesie_workers set verification='verified',data=$1 where id=$2", [JSON.stringify({ services: ['tiling'], areas: ['East Legon'], baseArea: 'East Legon', bio: 'Experienced worker for bathroom tiling projects.', yearsExperience: 4, pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' }, portfolio: [] }), worker]);
   const conversation = (await rpc(customer, 'siesie_chat', { route: '/conversations', input: { peerId: worker } })).conversation.id;
   await mkdir('test-results', { recursive: true });
-  await build({ mode: 'live', logLevel: 'error', build: { outDir: 'test-results/live-build', emptyOutDir: true } });
+  // The test camera shows no face, so the face tracker is a stand-in driven by window.__fakeFace.
+  const fakeFaceTracker = fileURLToPath(new URL('./fixtures/fake-tasks-vision.mjs', import.meta.url));
+  await build({ mode: 'live', logLevel: 'error', resolve: { alias: [{ find: /^@mediapipe\/tasks-vision$/, replacement: fakeFaceTracker }] }, build: { outDir: 'test-results/live-build', emptyOutDir: true } });
   server = await preview({ mode: 'live', logLevel: 'error', build: { outDir: 'test-results/live-build' }, preview: { port: 0, host: '127.0.0.1' } });
   base = server.resolvedUrls.local[0].replace(/\/$/, '');
   browser = await chromium.launch({ headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
@@ -759,7 +736,7 @@ try {
   assert.equal(await bossPage.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'No sideways scroll on a phone');
   await bossPage.screenshot({ path: 'test-results/live-partner-hub.png', fullPage: true });
   console.log("PASS Partner Managers in live mode: a worker who signs up through the link appears on the partner's page");
-  // A new pro signs up through Persona's simulated check, and goes live only once an admin approves.
+  // A new worker signs up, sends their ID through Siesie's own check, and goes live once an admin approves.
   const pro = '20000000-0000-4000-8000-0000000000e9';
   const newProUser = account(pro, 'newpro@example.test', 'Efua Newpro', 'worker', '0241234577');
   await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [pro, newProUser.email, JSON.stringify(newProUser.user_metadata)]);
@@ -794,10 +771,10 @@ try {
   await next(); await asks('Where should we send your money?');
   assert.equal(await newProPage.getByLabel('Mobile money number').inputValue(), '0241234577', 'The number they gave is filled in');
   await next(); await asks('Is everything right?');
-  await newProPage.getByText('It is in test mode').waitFor();
+  await newProPage.getByText('Next is a short ID check', { exact: false }).waitFor();
   const kept = await newProPage.evaluate(() => localStorage.getItem('siesie.join.v1'));
   assert.ok(kept && !kept.includes('0241234577') && !kept.includes('data:image'), 'The draft on the device holds no phone or payment number and no certificate photo');
-  await newProPage.screenshot({ path: 'test-results/persona-join.png', fullPage: true });
+  await newProPage.screenshot({ path: 'test-results/join-review.png', fullPage: true });
   // The photo fails to upload: the profile is safe, nothing is lost, and trying again is one tap.
   failUploads = 1;
   await newProPage.getByRole('button', { name: 'Continue to ID check', exact: true }).click();
@@ -806,27 +783,113 @@ try {
   assert.equal((await db.query("select data->>'yearsExperience' years from public.siesie_workers where id=$1", [pro])).rows[0].years, '6');
   assert.equal(await newProPage.evaluate(() => localStorage.getItem('siesie.join.v1')), null, 'The draft is cleared once the profile is saved');
   await newProPage.getByRole('button', { name: 'Try again', exact: true }).click();
-  await newProPage.waitForURL(url => url.pathname === '/work');
-  await newProPage.getByText('Your ID check is being reviewed').waitFor();
-  await newProPage.screenshot({ path: 'test-results/persona-waiting.png' });
+  await newProPage.waitForURL(url => url.pathname === '/verify-id');
   const credentials = (await db.query("select data->'credentials' c from public.siesie_workers where id=$1", [pro])).rows[0].c;
   assert.deepEqual(credentials.map(c => [c.kind, c.title, c.status]), [['nvti_cotvet', 'NVTI Tiling Certificate II', 'pending']]);
   assert.ok(files.has(credentials[0].photo.replace('storage://', '')), 'The photo is in private storage');
   console.log('PASS Worker sign-up, one question at a time: errors in place, no number or photo kept on the device, and a certificate that fails to upload can be sent again without losing the profile');
+
+  // Siesie's ID check: a photo of the ID, then the face check, done as the screen asks.
   const verification = async () => (await db.query('select verification from public.siesie_workers where id=$1', [pro])).rows[0].verification;
-  assert.equal(await verification(), 'pending', 'A simulated pass verifies nobody');
-  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a worker who only passed the simulated check');
+  const idFilesOf = () => [...files.keys()].filter(f => f.startsWith(`siesie-private/${pro}/verification/`) && !f.endsWith(credentials[0].photo.split('/').at(-1)));
+  assert.equal(await verification(), 'pending', 'Signed up, ID not sent yet');
+  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Customers cannot see a worker before their ID is checked');
+  await asks('Which ID will you use?');
+  await next();
+  await newProPage.getByText('Use the Ghana Card format GHA-123456789-0.', { exact: true }).waitFor();
+  await newProPage.getByLabel('Ghana Card number').fill('gha 765432109 8');
+  await next(); await asks('Take a photo of your Ghana Card');
+  await next();
+  await newProPage.getByText('Take a photo of your Ghana Card.', { exact: true }).waitFor();
+  await newProPage.locator('input[type="file"]').setInputFiles({ name: 'card.png', mimeType: 'image/png', buffer: samplePhoto });
+  await newProPage.getByRole('img', { name: 'Your photo of your Ghana Card' }).waitFor();
+  await next(); await asks('Now a quick face check');
+  await next();
+  await newProPage.getByText('Finish the face check first.', { exact: true }).waitFor();
+  await newProPage.getByRole('button', { name: 'Start the face check', exact: true }).click();
+  await newProPage.getByText('Finish the face check first.', { exact: true }).waitFor({ state: 'detached' });
+  const setFace = f => newProPage.evaluate(face => { window.__fakeFace = face; }, { faces: 1, yaw: 0, eyes: [0.05, 0.05], ...f });
+  const prompt = newProPage.locator('.lv-prompt'), faceDone = newProPage.getByText('Face check done', { exact: true });
+  await prompt.waitFor();
+  await setFace({ faces: 2 });
+  await newProPage.getByText('Only you should be in the picture.', { exact: true }).waitFor();
+  await newProPage.screenshot({ path: 'test-results/id-check-face.png' });
+  const asked = [];
+  for (const until = Date.now() + 60_000; !(await faceDone.isVisible());) {
+    assert.ok(Date.now() < until, 'The face check finishes');
+    const now = (await prompt.textContent({ timeout: 500 }).catch(() => '')) ?? '';
+    if (now && asked.at(-1) !== now) asked.push(now);
+    if (now.includes('Blink')) { await setFace({ eyes: [0.85, 0.8] }); await newProPage.waitForTimeout(320); await setFace({}); }
+    else if (now.includes('to your left')) await setFace({ yaw: 0.6 });
+    else if (now.includes('to your right')) await setFace({ yaw: -0.6 });
+    else await setFace({});
+    await newProPage.waitForTimeout(120);
+  }
+  assert.equal(asked[0], 'Look straight at the camera');
+  assert.deepEqual(asked.slice(1).sort(), ['Blink slowly', 'Turn your head to your left', 'Turn your head to your right']);
+  await newProPage.getByRole('img', { name: 'Your photo from the face check' }).waitFor();
+  const tracker = await newProPage.evaluate(() => window.__faceTracker);
+  assert.equal(tracker.options.baseOptions.modelAssetPath, '/models/face_landmarker.task', 'The model comes from Siesie itself');
+  assert.equal(tracker.options.runningMode, 'VIDEO');
+  assert.ok(tracker.closed, 'The face tracker is closed once the check is done');
+  await stopped(newProPage);
+  await next(); await asks('Ready to send?');
+  await newProPage.getByRole('button', { name: 'Send to Siesie', exact: true }).click();
+  await newProPage.getByText("Tick this to send your photos to Siesie's team.", { exact: true }).waitFor();
+  await newProPage.getByLabel(/Siesie's team may look at these photos/).check();
+  await newProPage.screenshot({ path: 'test-results/id-check-review.png', fullPage: true });
+  // The connection drops halfway: what was sent is deleted again, and sending again works.
+  dropUpload = 2;
+  await newProPage.getByRole('button', { name: 'Send to Siesie', exact: true }).click();
+  await newProPage.getByText('The connection dropped.', { exact: false }).waitFor();
+  assert.deepEqual(idFilesOf(), [], 'Photos sent before the failure are deleted again');
+  assert.equal(await verification(), 'pending');
+  await newProPage.getByRole('button', { name: 'Send to Siesie', exact: true }).click();
+  await newProPage.getByRole('heading', { name: 'Your ID is with our team' }).waitFor();
+  await newProPage.screenshot({ path: 'test-results/id-check-sent.png' });
+  assert.equal(idFilesOf().length, 4, 'The ID photo, the selfie and both head turns');
+  const sentDocs = (await db.query('select documents from public.siesie_worker_private where id=$1', [pro])).rows[0].documents;
+  assert.equal(sentDocs.provider, 'siesie');
+  assert.equal(sentDocs.number, 'GHA-765432109-8');
+  assert.equal(sentDocs.liveness.method, 'camera');
+  assert.deepEqual(sentDocs.liveness.challenges, asked.slice(1).map(t => t.includes('Blink') ? 'blink' : t.includes('left') ? 'turn_left' : 'turn_right'), 'The order the worker was asked in');
+  assert.equal(sentDocs.livenessFrames.length, 2);
+  assert.ok(!(await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Still hidden from customers until an admin decides');
+  await newProPage.goto(base + '/work');
+  await newProPage.getByText('Your ID is with our team').first().waitFor();
+  console.log("PASS Siesie's ID check: an ID photo, then a face check that follows a random order of challenges, sent to the team; a failed send leaves nothing behind");
+
   lastPage = adminPage;
   await adminPage.goto(base + '/admin/verifications?worker=' + pro);
-  await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor();
+  await adminPage.getByRole('heading', { name: 'ID check (Ghana Card)' }).waitFor();
+  await adminPage.getByText(/^Face check passed on their phone: .*, in \d+ seconds$/).first().waitFor();
+  for (const name of ['Ghana Card sent by Efua Newpro', 'Selfie of Efua Newpro', 'Efua Newpro turned to their left', 'Efua Newpro turned to their right']) {
+    await adminPage.getByRole('img', { name, exact: true }).waitFor();
+  }
+  await adminPage.getByText('These photos are deleted as soon as you approve or send this back.').waitFor();
   await adminPage.getByText('NVTI Tiling Certificate II', { exact: true }).waitFor();
   await adminPage.getByRole('img', { name: 'NVTI Tiling Certificate II document' }).waitFor();
-  await adminPage.screenshot({ path: 'test-results/persona-admin.png' });
+  await adminPage.screenshot({ path: 'test-results/id-check-admin.png', fullPage: true });
   await adminPage.getByRole('button', { name: 'Approve', exact: true }).click();
-  await adminPage.getByRole('heading', { name: 'Confirm who this is' }).waitFor({ state: 'detached' });
+  await adminPage.getByRole('heading', { name: 'ID check (Ghana Card)' }).waitFor({ state: 'detached' });
   assert.equal(await verification(), 'verified');
   assert.ok((await rpc(null, 'siesie_snapshot', {})).workers.some(w => w.id === pro), 'Once approved, customers can find the worker');
-  console.log("PASS Persona's simulated check: a new worker signs up, waits for review on return, and goes live only when an admin approves");
+  const approvedDocs = (await db.query('select documents from public.siesie_worker_private where id=$1', [pro])).rows[0].documents;
+  assert.ok(!approvedDocs.frontPhoto && !approvedDocs.selfie && !approvedDocs.livenessFrames && approvedDocs.imagesDeletedAt, 'The record keeps no ID photos');
+  // siesie-files, with the real shared logic: the files go through the Storage API.
+  const deleted = await deleteQueuedFiles({
+    rpc: (action, input) => db.transaction(async tx => { await tx.exec('set local role service_role'); return (await tx.query('select public.siesie_file_queue($1,$2::jsonb) as result', [action, JSON.stringify(input)])).rows[0].result; }),
+    remove: async (bucket, paths) => { for (const path of paths) { await db.query('delete from storage.objects where bucket_id=$1 and name=$2', [bucket, path]); files.delete(bucket + '/' + path); } return {}; },
+  });
+  assert.deepEqual(deleted, { deleted: 4, failed: 0 });
+  assert.deepEqual(idFilesOf(), [], 'The ID photos are gone from storage');
+  assert.ok(files.has(credentials[0].photo.replace('storage://', '')), 'The certificate photo is left alone');
+  await adminPage.goto(base + '/admin/verifications?worker=' + pro);
+  await adminPage.getByText(/^Deleted .*, after the decision$/).waitFor();
+  await adminPage.getByText('Siesie ID check: ID photo and face check', { exact: true }).waitFor();
+  await adminPage.screenshot({ path: 'test-results/id-check-decided.png' });
+  await adminPage.keyboard.press('Escape');
+  console.log('PASS An admin compares the ID with the selfie and head turns, approves, and the ID photos leave the record and storage automatically');
   // Photos of past work: saved as they're chosen, 5 at most, and removable with their files.
   lastPage = newProPage;
   const shots = (n) => Array.from({ length: n }, (_, i) => ({ name: `IMG_000${i}.png`, mimeType: 'image/png', buffer: samplePhoto }));

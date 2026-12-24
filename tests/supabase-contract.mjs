@@ -58,12 +58,59 @@ try {
     name: 'Real Worker', phone: '0241000003', services: ['tiling'], baseArea: 'East Legon', areas: ['East Legon'], serviceRadiusKm: 15, serviceCenter: { lat: 5.635291, lng: -0.159482 }, bio: 'Tiling kitchens and bathrooms with careful attention to detail.', yearsExperience: 4,
     pricing: { mode: 'quote', from: 100, to: 500, unit: 'per job' }, availability: { days: [1, 2, 3], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0241000003', name: 'Real Worker' },
-    ghanaCardNumber: 'GHA-123456789-0', frontPhoto: photo('worker', 'verification', 'front'), selfie: photo('worker', 'verification', 'portrait'),
+    ghanaCardNumber: 'GHA-123456789-0',
   };
-  for (const name of ['front', 'portrait']) await as('worker', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/${name}.jpg`]);
+  const idFiles = async (who, names) => { for (const name of names) await as(who, "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids[who]}/verification/${name}.jpg`]); };
+  const submitId = async (who, input) => (await as(who, 'select public.siesie_submit_identity($1::jsonb) as r', [JSON.stringify(input)]))[0].r;
+  const faceCheck = (who, selfie = 'portrait') => ({
+    selfie: photo(who, 'verification', selfie),
+    livenessFrames: [photo(who, 'verification', 'left'), photo(who, 'verification', 'right')],
+    liveness: { method: 'camera', challenges: ['turn_right', 'blink', 'turn_left'], seconds: 21 },
+  });
+  const sentIdNotices = async (name) => Number((await db.query("select count(*) from public.siesie_notices n join public.siesie_profiles p on p.id=n.user_id where p.role='admin' and n.text=$1", [`${name} sent their ID for verification.`])).rows[0].count);
+  await idFiles('worker', ['front', 'portrait', 'left', 'right']);
   await assert.rejects(action('customer', 'register_worker', workerInput));
+  await assert.rejects(
+    action('worker', 'register_worker', { ...workerInput, frontPhoto: photo('worker', 'verification', 'front'), selfie: photo('worker', 'verification', 'portrait') }),
+    /Verify your ID/, 'ID photos only come in through the ID check',
+  );
   await action('worker', 'register_worker', workerInput);
-  assert.equal((await snapshot('worker')).workers[0].verification, 'pending');
+  let ownCard = (await snapshot('worker')).workers[0];
+  assert.equal(ownCard.verification, 'pending');
+  assert.equal(ownCard.ghanaCard.provider, 'siesie');
+  assert.equal(ownCard.ghanaCard.selfie, undefined);
+  assert.equal(await sentIdNotices('Real Worker'), 0, 'Signing up alone does not tell admins an ID was sent');
+  pass('Signing up leaves a worker waiting to send their ID, and ID photos cannot come in with the sign-up');
+
+  const idInput = { docKind: 'ghana_card', documentNumber: 'gha 123456789 0', frontPhoto: photo('worker', 'verification', 'front'), ...faceCheck('worker') };
+  await assert.rejects(submitId(null, idInput), /permission denied/);
+  await assert.rejects(submitId('customer', idInput), /Worker account required/);
+  await assert.rejects(submitId('worker', { ...idInput, liveness: { ...idInput.liveness, challenges: ['blink', 'blink', 'turn_left'] } }), /face check first/, 'Each challenge once');
+  await assert.rejects(submitId('worker', { ...idInput, liveness: { ...idInput.liveness, seconds: 0 } }), /face check first/);
+  await assert.rejects(submitId('worker', { ...idInput, livenessFrames: [idInput.livenessFrames[0]] }), /face check first/, 'Both head turns are needed');
+  await assert.rejects(submitId('worker', { ...idInput, livenessFrames: [idInput.selfie, idInput.livenessFrames[1]] }), /Upload your photos/, 'One photo cannot stand in for two');
+  await assert.rejects(submitId('worker', { ...idInput, livenessFrames: [idInput.livenessFrames[0], photo('worker', 'verification', 'never_uploaded')] }), /Upload your photos/);
+  await assert.rejects(submitId('worker', { ...idInput, frontPhoto: photo('otherWorker', 'verification', 'front') }), /Upload your photos/, "Someone else's files can't be used");
+  await assert.rejects(submitId('worker', { ...idInput, frontPhoto: undefined }), /photo of your Ghana Card/);
+  await assert.rejects(submitId('worker', { ...idInput, selfie: undefined }), /face check first/);
+  await assert.rejects(submitId('worker', { ...idInput, documentNumber: '12345' }), /GHA-123456789-0/);
+  await assert.rejects(submitId('worker', { ...idInput, docKind: 'library_card' }), /supported ID/);
+  await assert.rejects(submitId('worker', { ...idInput, liveness: { method: 'trust_me' } }), /face check or a video call/);
+  await assert.rejects(submitId('worker', { ...idInput, docKind: 'voter_id', documentNumber: 'V1234567' }), /Mobile Money/);
+  await submitId('worker', idInput);
+  ownCard = (await snapshot('worker')).workers[0].ghanaCard;
+  assert.equal(ownCard.provider, 'siesie');
+  assert.equal(ownCard.number, 'GHA-123456789-0');
+  assert.equal(ownCard.documentType, 'Ghana Card');
+  assert.equal(ownCard.livenessFrames.length, 2);
+  assert.deepEqual(ownCard.liveness.challenges, ['turn_right', 'blink', 'turn_left']);
+  assert.equal(ownCard.liveness.method, 'camera');
+  assert.ok(ownCard.liveness.passedAt);
+  assert.equal(await sentIdNotices('Real Worker'), 1, 'Admins hear once that the ID was sent');
+  await assert.rejects(submitId('worker', idInput), /already with our team/);
+  await assert.rejects(action('worker', 'resubmit_verification', { workerId: ids.worker, docKind: 'ghana_card', ghanaCardNumber: 'GHA-123456789-0', frontPhoto: idInput.frontPhoto, selfie: idInput.selfie }), /Verify your ID/);
+  pass("Siesie's ID check takes an ID photo, a selfie and both head turns from the worker's own uploads, and checks the face-check answers");
+
   assert.deepEqual((await snapshot(null)).workers, []);
   await assert.rejects(action('worker', 'verify_worker', { workerId: ids.worker, approve: true, note: '' }), /Admin/);
   await action('admin', 'verify_worker', { workerId: ids.worker, approve: true, note: 'Documents checked' });
@@ -76,9 +123,45 @@ try {
   assert.equal(customerSelf.area, 'Spintex');
   assert.equal(customerSelf.location.lat, 5.6295);
   assert.equal((await as('other', "select * from storage.objects where bucket_id='siesie-private'")).length, 0);
-  assert.equal((await as('admin', "select * from storage.objects where bucket_id='siesie-private'")).length, 2);
+  assert.equal((await as('admin', "select * from storage.objects where bucket_id='siesie-private'")).length, 4, 'The files stay until siesie-files deletes them');
   await assert.rejects(as('other', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.worker}/verification/forged.jpg`]), /row-level security/);
   pass('Worker registration and admin verification keep identity images, phone, payout and exact GPS data private');
+
+  // Once an admin decides, the ID photos leave the record and their files are queued for deletion.
+  const decided = (await snapshot('admin')).workers.find((w) => w.id === ids.worker).ghanaCard;
+  assert.equal(decided.provider, 'siesie', 'Approval keeps the Siesie ID check as the provider');
+  assert.equal(decided.frontPhoto, undefined); assert.equal(decided.selfie, undefined); assert.equal(decided.livenessFrames, undefined);
+  assert.ok(decided.imagesDeletedAt);
+  assert.equal(decided.number, 'GHA-123456789-0', 'The number stays, to stop a second sign-up with the same ID');
+  assert.equal(decided.liveness.method, 'camera');
+  const queuedFiles = async () => (await db.query('select id, bucket, path, attempts, deleted_at, last_error from siesie_private.file_deletions order by path')).rows;
+  assert.deepEqual((await queuedFiles()).map((f) => f.path), ['front', 'left', 'portrait', 'right'].map((n) => `${ids.worker}/verification/${n}.jpg`));
+  assert.ok((await queuedFiles()).every((f) => f.bucket === 'siesie-private' && f.deleted_at === null));
+  await assert.rejects(as('admin', 'select * from siesie_private.file_deletions'), /permission denied/);
+  await assert.rejects(as('admin', "select public.siesie_file_queue('take','{}'::jsonb)"), /permission denied/);
+  await assert.rejects(as('worker', "select public.siesie_file_queue('done','{\"ids\":[1]}'::jsonb)"), /permission denied/);
+  // Only ID check files can be queued, whatever reference is passed.
+  await db.query("select siesie_private.queue_file_deletion($1,'test')", [`storage://siesie-private/${ids.worker}/jobs/SS-1/photo.jpg`]);
+  await db.query("select siesie_private.queue_file_deletion($1,'test')", [`storage://siesie-portfolio/${ids.worker}/verification/x.jpg`]);
+  await db.query("select siesie_private.queue_file_deletion($1,'test')", [`storage://siesie-private/${ids.worker}/verification/../avatar/a.jpg`]);
+  assert.equal((await queuedFiles()).length, 4);
+  const fileQueue = async (act, input = {}) => db.transaction(async (tx) => {
+    await tx.exec('set local role service_role');
+    return (await tx.query('select public.siesie_file_queue($1,$2::jsonb) as r', [act, JSON.stringify(input)])).rows[0].r;
+  });
+  const taken = await fileQueue('take', { limit: 10 });
+  assert.equal(taken.length, 4);
+  assert.deepEqual(await fileQueue('take'), [], 'A file just taken waits before it is tried again');
+  await fileQueue('done', { ids: taken.slice(0, 3).map((f) => f.id) });
+  await fileQueue('failed', { items: [{ id: taken[3].id, error: 'Storage was busy' }] });
+  let rows = await queuedFiles();
+  assert.equal(rows.filter((f) => f.deleted_at).length, 3);
+  assert.equal(rows.find((f) => f.id === taken[3].id).last_error, 'Storage was busy');
+  await db.query("update siesie_private.file_deletions set tried_at=now()-interval '6 minutes' where id=$1", [taken[3].id]);
+  assert.deepEqual((await fileQueue('take')).map((f) => f.id), [taken[3].id], 'A failed file is tried again later');
+  await fileQueue('done', { ids: [taken[3].id] });
+  assert.ok((await queuedFiles()).every((f) => f.deleted_at && f.attempts >= 1));
+  pass('Approving an ID check strips the ID photo, selfie and face-check frames from the record and queues the files for deletion, through a service-only queue');
 
   // Duplicate sign-up & verification prevention, ID-check placeholder non-collision, and admin sign-up visibility
   const checkSignup = async (who, input) => (await as(who, 'select public.siesie_check_signup($1::jsonb) as r', [JSON.stringify(input)]))[0].r;
@@ -93,28 +176,20 @@ try {
     bio: 'Experienced plumber covering Osu and Airport Residential.', yearsExperience: 5,
     pricing: { mode: 'quote', from: 100, to: 400, unit: 'per job' }, availability: { days: [1, 2], note: '' },
     payout: { type: 'momo', network: 'mtn', number: '0241000004', name: 'Other Worker' },
-    ghanaCardNumber: 'GHA-222333444-5', frontPhoto: photo('otherWorker', 'verification', 'front'), selfie: photo('otherWorker', 'verification', 'portrait'),
+    ghanaCardNumber: 'GHA-222333444-5',
   };
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, ghanaCardNumber: 'gha 123456789 0' }), /Ghana Card or ID/);
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, phone: '+233 24 100 0003' }), /phone number/);
   await assert.rejects(action('otherWorker', 'register_worker', { ...otherWorkerBase, payout: { type: 'momo', network: 'mtn', number: '0241000003', name: 'Other Worker' } }), /payout account/);
-  const personaCall = async (act, input) => db.transaction(async (tx) => {
-    await tx.exec('set local role service_role');
-    return (await tx.query('select public.siesie_persona($1,$2::jsonb) as r', [act, JSON.stringify(input)])).rows[0].r;
-  });
+  // Persona's old function stays in the database for now, still for the service role only.
   await assert.rejects(as('otherWorker', "select public.siesie_persona('get_inquiry', '{}'::jsonb)"), /permission denied/);
-  await personaCall('record_inquiry', { workerId: ids.otherWorker, inquiryId: 'inq_PlaceHolder1', status: 'created' });
-  // Pros mid-check all hold the placeholder number: it must never count as a duplicate ID.
-  for (const placeholder of ['Persona KYC', 'Persona Verified ID', 'Didit KYC']) {
+  // Placeholder numbers (older checks, NIA slips) must never count as a duplicate ID.
+  for (const placeholder of ['Persona KYC', 'Persona Verified ID', 'Didit KYC', 'NIA Slip / Team Check']) {
     assert.equal((await db.query('select siesie_private.norm_doc_number($1) as n', [placeholder])).rows[0].n, '');
   }
-  // One pro can't take over an inquiry another pro started.
-  await assert.rejects(personaCall('record_inquiry', { workerId: ids.worker, inquiryId: 'inq_PlaceHolder1', status: 'created' }), /another account/);
-  await assert.rejects(personaCall('apply_decision', { workerId: ids.worker, inquiryId: 'inq_PlaceHolder1', status: 'approved' }), /another account/);
-  assert.equal((await personaCall('apply_decision', { inquiryId: 'inq_NotOurs00001', status: 'approved' })).ignored, true);
-  await assert.rejects(personaCall('apply_decision', { workerId: ids.otherWorker, inquiryId: 'inq_PlaceHolder1', status: 'approved', documentType: 'National ID card', documentNumber: 'GHA 123456789 0' }), /Ghana Card or ID/);
-  await db.query("update public.siesie_workers set verification='not_submitted', verification_note=null where id=$1", [ids.otherWorker]);
-  await db.query("update public.siesie_worker_private set documents='{}'::jsonb where id=$1", [ids.otherWorker]);
+  // Nobody sends an ID before setting up a worker profile.
+  await idFiles('otherWorker', ['left', 'right']);
+  await assert.rejects(submitId('otherWorker', { docKind: 'ghana_card', documentNumber: 'GHA-222333444-5', frontPhoto: photo('otherWorker', 'verification', 'front'), ...faceCheck('otherWorker') }), /Finish setting up/);
   const adminSnapshot = await snapshot('admin');
   assert.ok(adminSnapshot.workers.some((w) => w.id === ids.otherWorker && w.verification === 'not_submitted'), 'Admins see unsubmitted new worker sign-ups');
   assert.ok(adminSnapshot.customers.some((c) => c.id === ids.customer) && adminSnapshot.customers.some((c) => c.id === ids.other), 'Admins see all customer sign-ups');
@@ -730,14 +805,13 @@ try {
   assert.equal(unlockNotices.length, 1, 'Referrer receives unlock notification on reaching 3 worker referrals');
   pass('Worker referral program assigns unique codes, blocks self-referrals, keeps attribution private and immutable, and unlocks Storefront QR at 3 referrals');
 
-  // Admin manual verification override when Persona fails, declines, or never ran.
-  await personaCall('record_inquiry', { workerId: ids.otherWorker, inquiryId: 'inq_FailedCheck1', status: 'created' });
-  await personaCall('apply_decision', { workerId: ids.otherWorker, inquiryId: 'inq_FailedCheck1', status: 'declined' });
+  // Admin manual verification override when the ID check doesn't go through.
+  await action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: false, note: 'No ID check came through yet.' });
   assert.equal((await snapshot('admin')).workers.find((w) => w.id === ids.otherWorker).verification, 'rejected');
   await assert.rejects(
     action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: true, note: '' }),
     /at least 10 characters/,
-    'Manual override without Persona approval or photos requires an audit note',
+    'Manual override without an ID check requires an audit note',
   );
   await assert.rejects(
     action('admin', 'verify_worker', { workerId: ids.otherWorker, approve: true, note: 'Checked Ghana Card in person.', ghanaCardNumber: 'GHA-123456789-0' }),
@@ -759,41 +833,40 @@ try {
   const auditRows = (await db.query("select action, details from public.siesie_admin_audit where action in ('verify_worker_approve','verify_worker_decline')")).rows;
   assert.ok(auditRows.some((r) => r.action === 'verify_worker_approve' && r.details.manualOverride === true), 'Manual override approval is recorded in siesie_admin_audit');
   assert.ok(auditRows.some((r) => r.action === 'verify_worker_decline' && r.details.workerId === refIds.r1), 'Admin revoke/decline is recorded in siesie_admin_audit');
-  pass('Admins can manually verify pending, declined, or unsubmitted workers when Persona does not go through, with audit logging and duplicate-ID protection');
+  pass('Admins can manually verify pending, declined, or unsubmitted workers when the ID check does not go through, with audit logging and duplicate-ID protection');
 
   // Alternate IDs (Passport & NIA Slip/Team Check), honest verification tiers, commercial credentials,
   // 4-digit arrival PIN security, and structured review tags.
-  for (const name of ['pass_front', 'pass_selfie']) {
-    await as('r1', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.r1}/verification/${name}.jpg`]);
-  }
-  await action('r1', 'resubmit_verification', {
-    workerId: ids.r1,
-    docKind: 'passport',
-    documentNumber: 'G7654321',
-    frontPhoto: photo('r1', 'verification', 'pass_front'),
-    selfie: photo('r1', 'verification', 'pass_selfie'),
-    momoNameConfirmed: true,
-  });
+  for (const who of ['r1', 'r2']) await db.query('update public.siesie_workers set data=data||$2::jsonb where id=$1', [ids[who], JSON.stringify({ services: ['tiling'] })]);
+  await idFiles('r1', ['pass_front', 'pass_selfie', 'left', 'right']);
+  const passport = { docKind: 'passport', documentNumber: 'g765 4321', frontPhoto: photo('r1', 'verification', 'pass_front'), ...faceCheck('r1', 'pass_selfie') };
+  await assert.rejects(submitId('r1', { ...passport, docKind: 'ghana_card', documentNumber: 'GHA-123456789-0' }), /already registered/, 'One ID, one account');
+  await submitId('r1', passport);
+  assert.equal(await sentIdNotices('Kojo Mensah'), 1, 'Sent after being sent back: the status change tells admins, once');
   await action('admin', 'verify_worker', { workerId: ids.r1, approve: true, note: 'Passport checked cleanly.' });
+  const passportCard = (await snapshot('admin')).workers.find((w) => w.id === ids.r1).ghanaCard;
+  assert.equal(passportCard.number, 'G7654321'); assert.equal(passportCard.documentType, 'Passport'); assert.equal(passportCard.selfie, undefined);
   const guestPassportPro = (await snapshot(null)).workers.find((w) => w.id === ids.r1);
   assert.equal(guestPassportPro.verificationTier, 'id', 'Passport-verified worker exposes honest "id" tier publicly');
   assert.equal(guestPassportPro.ghanaCard, null, 'Private ID details remain hidden publicly');
 
   // NIA Slip / Team Video Check requires MoMo confirmation + selfie; exposes honest "vetted" tier publicly.
-  await as('r2', "insert into storage.objects(bucket_id,name) values('siesie-private',$1)", [`${ids.r2}/verification/selfie_only.jpg`]);
-  await assert.rejects(
-    action('r2', 'resubmit_verification', { workerId: ids.r2, docKind: 'nia_slip', selfie: photo('r2', 'verification', 'selfie_only'), momoNameConfirmed: false }),
-    /Mobile Money/,
-  );
-  await action('r2', 'resubmit_verification', {
-    workerId: ids.r2,
-    docKind: 'nia_slip',
-    selfie: photo('r2', 'verification', 'selfie_only'),
-    momoNameConfirmed: true,
-    guarantorName: 'Kwame Boateng',
-    guarantorPhone: '0245556677',
-  });
+  // Without the face check (here a video call instead), an admin calls first and says so in the note.
+  await idFiles('r2', ['selfie_only', 'selfie_two']);
+  const niaSlip = { docKind: 'nia_slip', selfie: photo('r2', 'verification', 'selfie_only'), livenessFrames: [], liveness: { method: 'video_call' }, momoNameConfirmed: false };
+  await assert.rejects(submitId('r2', niaSlip), /Mobile Money/);
+  await assert.rejects(submitId('r2', { ...niaSlip, momoNameConfirmed: true, livenessFrames: [photo('r2', 'verification', 'selfie_two')] }), /face check or a video call/);
+  await submitId('r2', { ...niaSlip, momoNameConfirmed: true, guarantorName: 'Kwame Boateng', guarantorPhone: '0245556677' });
+  assert.equal(await sentIdNotices('Esi Boateng'), 1);
+  await action('admin', 'verify_worker', { workerId: ids.r2, approve: false, note: 'The selfie is too dark, please take another.' });
+  const sentBack = (await snapshot('admin')).workers.find((w) => w.id === ids.r2).ghanaCard;
+  assert.equal(sentBack.selfie, undefined, 'Sending back deletes the photos too');
+  assert.ok(sentBack.imagesDeletedAt);
+  assert.ok((await queuedFiles()).some((f) => f.path === `${ids.r2}/verification/selfie_only.jpg` && !f.deleted_at));
+  await submitId('r2', { ...niaSlip, selfie: photo('r2', 'verification', 'selfie_two'), momoNameConfirmed: true, guarantorName: 'Kwame Boateng', guarantorPhone: '0245556677' });
+  await assert.rejects(action('admin', 'verify_worker', { workerId: ids.r2, approve: true, note: '' }), /video call/);
   await action('admin', 'verify_worker', { workerId: ids.r2, approve: true, note: 'Completed 2-min WhatsApp video check & MoMo match.' });
+  assert.equal((await snapshot('admin')).workers.find((w) => w.id === ids.r2).ghanaCard.provider, 'siesie');
   assert.equal((await snapshot(null)).workers.find((w) => w.id === ids.r2).verificationTier, 'vetted');
 
   // Certified / Commercial Pro credentials stay hidden until verified and never leak document photos publicly.
