@@ -469,7 +469,7 @@ The text, email and push notification still go out too. The rules:
 - On until the worker turns it off on their profile (**Phone calls from Siesie** → **Turn off phone calls**).
 - Arkesel rings once, with no second try after no answer. If Arkesel can't take the call, it is tried again on the next run, up to 3 times within 15 minutes, then dropped. A call Arkesel accepted is never made twice.
 
-**The recordings.** Arkesel's voice API plays an uploaded MP3 or WAV; it has no text-to-speech. So the message can't say who called. The current files were made with the Windows computer voice (Microsoft Zira), which may not say "Siesie" the way Ghanaians do. To change one, record a short MP3 (under 2 MB; 10 to 20 seconds keeps the cost down), put it in `public/voice/` with the same name and push to `main`. The `siesie-push` function fetches it from the live site and refuses anything that isn't audio.
+**The recordings.** Arkesel's voice API plays an uploaded MP3 or WAV; it has no text-to-speech. So the message can't say who called. The current files were generated with Kokoro-82M (`af_heart`, phone-band EQ) pronouncing "Siesie" naturally ("See-eh-see-eh"). To change one, record a short MP3 (under 2 MB; 10 to 20 seconds keeps the cost down), put it in `public/voice/` with the same name and push to `main`. The `siesie-push` function fetches it from the live site and refuses anything that isn't audio.
 
 **Cost.** Arkesel charges GHS 0.15 a minute from the Main Balance, per second and for answered calls only, so a 15-second message costs about GHS 0.04. Voice uses the Main Balance, not SMS credits: if calls fail with `Arkesel 402: Insufficient balance`, top up the Main Balance.
 
