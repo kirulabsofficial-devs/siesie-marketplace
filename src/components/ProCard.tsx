@@ -14,13 +14,13 @@ import { ServiceIcon } from "./ServiceRail";
 
 /**
  * Intentional stand-in for a missing photo: the service's icon on a quiet tiled
- * ground, with a line saying why. Never a broken-image icon or an empty box.
+ * ground. Never a broken-image icon or an empty box.
  */
-export function PhotoPlaceholder({ service, label = "Portfolio photos coming soon", className }: { service: ServiceId; label?: string; className?: string }) {
+export function PhotoPlaceholder({ service, label, className }: { service: ServiceId; label?: string; className?: string }) {
   return (
-    <div className={cn("photo-placeholder", className)} role="img" aria-label={`${SERVICES[service].label}: ${label}`}>
+    <div className={cn("photo-placeholder", className)} role="img" aria-label={label ? `${SERVICES[service].label}: ${label}` : SERVICES[service].label}>
       <ServiceIcon service={service} size={64} className="photo-placeholder-icon" />
-      <span className="photo-placeholder-label">{label}</span>
+      {label && <span className="photo-placeholder-label">{label}</span>}
     </div>
   );
 }

@@ -4,10 +4,11 @@ import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, ChatCircleIcon, Check
 import { BRAND, CREDENTIAL_KINDS, REVIEW_TAGS, SERVICES, WEEKDAYS } from "../config";
 import { findCustomer, findWorker, useDb, useSessionState, workerStats } from "../data/store";
 import { MessageLink } from "../components/MessageLink";
-import { Avatar, EmptyState, Gallery, IconButton, Segmented, Stars, Tile } from "../components/ui";
+import { Avatar, Button, EmptyState, Gallery, IconButton, Segmented, Stars, Tile } from "../components/ui";
 import { FavoriteButton, ShareProAndReferralCard } from "../components/HomeCare";
 import { PhotoPlaceholder, workerCoverPhoto } from "../components/ProCard";
 import { PortfolioGallery } from "../components/Lightbox";
+import { PortfolioEditor } from "../components/PortfolioEditor";
 import { SERVICE_TIERS, type ServiceTier } from "../data/serviceData";
 import { DEFAULT_SERVICE_RADIUS_KM, formatDistance, useGeoState, workerDistanceKm } from "../lib/geo";
 import { priceFrom } from "../lib/pricing";
@@ -84,6 +85,8 @@ export function WorkerProfile() {
   const certs = verifiedCredentials(worker);
   const certified = isCertifiedPro(worker);
   const isCustomer = useDb((d) => d.session?.role === "customer");
+  const isOwnProfile = useDb((d) => d.session?.role === "worker" && d.session.userId === id);
+  const [editingPortfolio, setEditingPortfolio] = useState(false);
   const { location } = useGeoState();
   const distanceText = worker && location ? formatDistance(workerDistanceKm(worker, location)) : "";
 
@@ -97,7 +100,7 @@ export function WorkerProfile() {
   const selectedTier = tiers.find((t) => t.id === selectedTierId) ?? tiers[0];
   const [coverFailed, setCoverFailed] = useState(false);
 
-  const ref = useReveal<HTMLDivElement>();
+  const ref = useReveal<HTMLDivElement>([ready, worker?.id]);
 
   useTitle(worker ? `${worker.name} · ${SERVICES[primary].label} · ${BRAND.name}` : BRAND.name);
 
@@ -128,7 +131,7 @@ export function WorkerProfile() {
       </div>
 
       <div className="profile-cover" data-reveal="fade">
-        {cover ? <img src={cover} alt={`Work by ${worker.name}`} onError={() => setCoverFailed(true)} /> : <PhotoPlaceholder service={primary} label="Portfolio photos coming soon" />}
+        {cover ? <img src={cover} alt={`Work by ${worker.name}`} onError={() => setCoverFailed(true)} /> : <PhotoPlaceholder service={primary} />}
       </div>
 
       <div className="profile-layout">
@@ -210,13 +213,25 @@ export function WorkerProfile() {
           </Tile>
 
           <section data-reveal className="profile-section">
-            <div className="profile-section-head">
-              <h2>Past work</h2>
-              {worker.portfolio.length > 0 && <span>{worker.portfolio.length} {worker.portfolio.length === 1 ? "photo" : "photos"}</span>}
-            </div>
-            {worker.portfolio.length
+            {(!isOwnProfile || worker.portfolio.length > 0) && (
+              <div className="profile-section-head">
+                <h2>Past work</h2>
+                <div className="flex items-center gap-3">
+                  {worker.portfolio.length > 0 && <span className="text-sm text-ink-soft">{worker.portfolio.length} {worker.portfolio.length === 1 ? "photo" : "photos"}</span>}
+                  {isOwnProfile && worker.portfolio.length > 0 && (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setEditingPortfolio((v) => !v)}>
+                      {editingPortfolio ? "Done" : "Edit photos"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+            {isOwnProfile && (worker.portfolio.length === 0 || editingPortfolio) && (
+              <PortfolioEditor worker={worker} className={worker.portfolio.length > 0 ? "mb-4" : undefined} />
+            )}
+            {worker.portfolio.length > 0
               ? <PortfolioGallery photos={worker.portfolio} owner={worker.name} />
-              : <EmptyState icon={<ImagesIcon size={32} weight="duotone" />} title={`${fn} hasn't added photos yet`} body="Ask for photos of similar jobs in a message before you book." />}
+              : !isOwnProfile && <EmptyState icon={<ImagesIcon size={32} weight="duotone" />} title={`${fn} hasn't added photos yet`} body="Ask for photos of similar jobs in a message before you book." />}
           </section>
 
           <Tile data-reveal className="profile-block">

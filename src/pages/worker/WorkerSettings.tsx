@@ -24,6 +24,7 @@ export function WorkerSettings() {
     <PageHeader title="Your profile" lead={`Verification: ${worker.verification === "verified" ? "verified" : worker.verification === "pending" ? "in progress" : worker.verification === "rejected" ? "not approved" : "not started"}.`} actions={worker.verification === "verified" && <LinkButton variant="secondary" to={`/workers/${worker.id}`}>View public profile</LinkButton>} />
     <div className="max-w-3xl">
       <IdentityVerification worker={worker} />
+      <PortfolioEditor worker={worker} className="mb-6" />
       <PushSettings userId={worker.id} className="mb-6" />
       <VoiceCallSettings phone={worker.phone} className="mb-6" />
       <WorkerReferralCard worker={worker} className="mb-6" />
@@ -32,7 +33,6 @@ export function WorkerSettings() {
           note="Customers see it on your profile, in search and in messages; without one they see your initials."
           save={(avatar) => updateWorkerPhoto(worker.id, avatar)} />}
         onSave={(v) => run(() => updateWorker(worker.id, { services: v.services, baseArea: v.baseArea, areas: v.areas, serviceRadiusKm: v.serviceRadiusKm, serviceCenter: v.serviceCenter, bio: v.bio, pricing: v.pricing, availability: v.availability, payout: v.payout }), "Profile saved.")} />
-      <PortfolioEditor worker={worker} className="mt-8" />
       <WorkerCredentialsSection worker={worker} />
     </div>
   </>;

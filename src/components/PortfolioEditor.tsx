@@ -75,8 +75,8 @@ export function PortfolioEditor({ worker, className }: { worker: Worker; classNa
         {photos.map((p, i) => (
           <li key={p.id} className="relative overflow-hidden rounded-[14px]">
             <PhotoTile photo={p} />
-            <button type="button" disabled={!!saving} onClick={() => setRemoving(p)} aria-label={`Remove photo ${i + 1}${p.caption ? `: ${p.caption}` : ""}`} className="group absolute right-0 top-0 grid size-11 place-items-center disabled:opacity-50">
-              <span className="grid size-7 place-items-center rounded-full bg-black/70 text-white group-hover:bg-black"><XIcon size={16} weight="bold" aria-hidden /></span>
+            <button type="button" disabled={!!saving} onClick={() => setRemoving(p)} aria-label={`Remove photo ${i + 1}${p.caption ? `: ${p.caption}` : ""}`} className="group absolute right-0 top-0 grid size-11 place-items-center rounded-bl-[14px] focus-visible:outline-3 focus-visible:outline-brand focus-visible:outline-offset-[-3px] disabled:opacity-50">
+              <span className="grid size-7 place-items-center rounded-full bg-black/70 text-white transition-colors group-hover:bg-black"><XIcon size={16} weight="bold" aria-hidden /></span>
             </button>
           </li>
         ))}
